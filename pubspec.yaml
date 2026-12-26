@@ -1,0 +1,13 @@
+name: aether_workspace
+publish_to: none
+environment:
+  sdk: ^3.14.3
+workspace:
+  - packages/aether_ui
+  - packages/aether_window
+  - apps/gallery
+  - packages/aether_designer
+  - apps/studio
+dev_dependencies:
+  flutter_lints: ^6.0.0
+

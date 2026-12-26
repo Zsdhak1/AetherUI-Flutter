@@ -1,0 +1,29 @@
+{
+  "os": "windows",
+  "dart": "3.14.3",
+  "mode": "flutter test / JIT / offscreen",
+  "medianBatches": 7,
+  "stepsPerBatch": 500000,
+  "springMedianUsPerStep": 0.024891,
+  "springMedianUsPerBatch": 12445.5,
+  "maxPositionDeltaByHz": {
+    "60": 0.0,
+    "90": 0.0,
+    "120": 0.0,
+    "144": 0.0,
+    "165": 0.0,
+    "240": 0.0
+  },
+  "paletteMissUs": 672.38,
+  "paletteHitUs": 0.10930999999999999,
+  "rows": 100000,
+  "viewportDp": [
+    400,
+    260
+  ],
+  "visibleRowBuildCount": 12,
+  "tickerMetric": "transientCallbackCount in isolated animation scene",
+  "activeTickersBeforePause": 3,
+  "activeTickersAfterPause": 0,
+  "buildCount": 1
+}

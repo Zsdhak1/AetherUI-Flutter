@@ -1,0 +1,1 @@
+{"name":"aether-studio-bridge","private":true,"type":"module","scripts":{"test":"cd ../../apps/studio && flutter test --no-pub test/bridge_test.dart"},"dependencies":{"@modelcontextprotocol/sdk":"1.32.3","zod":"4.6.7"}}

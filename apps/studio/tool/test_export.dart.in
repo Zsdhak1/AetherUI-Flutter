@@ -1,0 +1,12 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'studio_export.dart';
+void main(){
+ testWidgets('generated Dart artifact loads and navigates',(t)async{
+   await t.pumpWidget(const MaterialApp(home:StudioPage()));
+   await t.pumpAndSettle();
+   expect(find.text('机械臂工作站'),findsOneWidget);
+   await t.tap(find.text('连接设置'));await t.pumpAndSettle();
+   expect(find.text('返回设备概览'),findsOneWidget);
+ });
+}

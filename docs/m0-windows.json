@@ -1,0 +1,24 @@
+{
+    "os":  "windows",
+    "dart":  "3.14.3",
+    "palette_miss":  {
+                         "count":  180,
+                         "median_us":  627.8738888888889,
+                         "min_us":  597.1616666666666,
+                         "max_us":  700.0427777777778
+                     },
+    "palette_hit":  {
+                        "count":  100000,
+                        "median_us":  0.108637,
+                        "min_us":  0.105295,
+                        "max_us":  0.113211
+                    },
+    "spring_sample":  {
+                          "count":  500000,
+                          "median_us":  0.025591,
+                          "min_us":  0.0250494,
+                          "max_us":  0.0261924
+                      },
+    "flutter":  "3.50.3",
+    "environment":  "flutter test, Windows x64, debug, 1 warmup + 5 measured rounds"
+}

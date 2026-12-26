@@ -1,0 +1,15 @@
+name: aether_designer
+description: Design document, editing commands and Aether component runtime.
+publish_to: none
+version: 0.1.0
+resolution: workspace
+environment:
+  sdk: ^3.14.3
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  aether_ui: ^0.1.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
