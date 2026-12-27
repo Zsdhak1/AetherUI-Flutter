@@ -756,4 +756,159 @@ void main() {
       expect(await picked, DateTime(2026, 6, 15, 9, 15));
     },
   );
+
+  testWidgets(
+    'AetherColorPicker swatches emit once per change, guard duplicates, carry stable keys, and win gesture arena inside scroll view',
+    (t) async {
+      final changes = <Color>[];
+      final commits = <Color>[];
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      const swatches = [
+        Color(0xff111111),
+        Color(0xff222222),
+        Color(0xff333333),
+        Color(0xff444444),
+      ];
+      Color current = swatches.first;
+      await t.pumpWidget(
+        app(
+          SizedBox(
+            width: 240,
+            child: SingleChildScrollView(
+              controller: scroll,
+              scrollDirection: Axis.horizontal,
+              child: StatefulBuilder(
+                builder: (_, setState) => AetherColorPicker(
+                  value: current,
+                  swatches: swatches,
+                  onChanged: (c) {
+                    changes.add(c);
+                    setState(() => current = c);
+                  },
+                  onCommit: commits.add,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      // Verify stable ValueKey<(int, int)> on swatch Wrap children.
+      final wrap = t.widget<Wrap>(
+        find.descendant(
+          of: find.byType(AetherColorPicker),
+          matching: find.byType(Wrap),
+        ),
+      );
+      expect(wrap.children.length, swatches.length);
+      for (var i = 0; i < swatches.length; i++) {
+        expect(
+          wrap.children[i].key,
+          ValueKey<(int, int)>((i, swatches[i].toARGB32())),
+        );
+      }
+
+      // Single tap on a new swatch emits once and commits once.
+      await t.tap(find.bySemanticsLabel('#222222'));
+      await t.pumpAndSettle();
+      expect(changes, [swatches[1]]);
+      expect(commits, [swatches[1]]);
+
+      // Tapping the already-active swatch emits nothing.
+      await t.tap(find.bySemanticsLabel('#222222'));
+      await t.pumpAndSettle();
+      expect(changes, [swatches[1]]);
+      expect(commits, [swatches[1]]);
+
+      // Dragging horizontally across swatches stays inside picker and doesn't scroll parent.
+      changes.clear();
+      commits.clear();
+      final start = t.getCenter(find.bySemanticsLabel('#111111'));
+      final end = t.getCenter(find.bySemanticsLabel('#444444'));
+      final g = await t.startGesture(start);
+      await t.pump(const Duration(milliseconds: 20));
+      await g.moveTo(Offset.lerp(start, end, 0.5)!);
+      await t.pump(const Duration(milliseconds: 20));
+      await g.moveTo(end);
+      await t.pump(const Duration(milliseconds: 20));
+      await g.up();
+      await t.pumpAndSettle();
+      expect(scroll.offset, 0.0);
+      expect(changes.length, greaterThanOrEqualTo(2));
+      expect(changes.last, swatches[3]);
+      expect(commits, [swatches[3]]);
+    },
+  );
+
+  testWidgets(
+    'AetherColorWell emits onCommit on pointer release or close flush, skips stale commit on clear, and calls onClosed',
+    (t) async {
+      final changes = <Color>[];
+      final commits = <Color>[];
+      final closed = <Color>[];
+      var cleared = 0;
+      Color current = const Color(0xff2563eb);
+      await t.pumpWidget(
+        app(
+          StatefulBuilder(
+            builder: (_, setState) => AetherColorWell(
+              value: current,
+              onChanged: (c) {
+                changes.add(c);
+                setState(() => current = c);
+              },
+              onCommit: commits.add,
+              onClosed: closed.add,
+              onClear: () => setState(() => cleared++),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      // Open well, drag plane: multiple onChanged, single onCommit, no onClosed yet.
+      await tap(t, find.byType(AetherColorWell));
+      final plane = t.getCenter(key('Plane'));
+      final g = await t.startGesture(plane);
+      await g.moveBy(const Offset(-25, 10));
+      await t.pump(const Duration(milliseconds: 20));
+      await g.moveBy(const Offset(-25, 10));
+      await t.pump(const Duration(milliseconds: 20));
+      await g.up();
+      await t.pumpAndSettle();
+      expect(changes.length, greaterThanOrEqualTo(2));
+      expect(commits, [changes.last]);
+      expect(closed, isEmpty);
+
+      // Edit hex without submitting, then dismiss popover: flushes onCommit and calls onClosed.
+      commits.clear();
+      final hexField = find.descendant(
+        of: key('Hex'),
+        matching: find.byType(EditableText),
+      );
+      await t.enterText(hexField, '#10B981');
+      await t.pumpAndSettle();
+      expect(commits, isEmpty);
+      await t.tapAt(const Offset(780, 580));
+      await t.pumpAndSettle();
+      expect(commits, [const Color(0xff10b981)]);
+      expect(closed, [const Color(0xff10b981)]);
+
+      // Re-open, change color, then click Reset: no spurious onCommit, calls onClear & onClosed.
+      commits.clear();
+      closed.clear();
+      await tap(t, find.byType(AetherColorWell));
+      await t.enterText(
+        find.descendant(of: key('Hex'), matching: find.byType(EditableText)),
+        '#EF4444',
+      );
+      await t.pumpAndSettle();
+      await tap(t, find.text('Reset'));
+      expect(cleared, 1);
+      expect(commits, isEmpty);
+      expect(closed, hasLength(1));
+    },
+  );
 }

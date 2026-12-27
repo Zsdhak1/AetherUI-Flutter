@@ -505,14 +505,6 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
     final lab = AetherSurfaceLab.maybeOf(context);
     double amount() => lab?.handleLift(lift.value) ?? lift.value;
     Offset tug() => feel == null ? Offset.zero : Offset(0, flexY.value);
-    Offset labelTravel(double width) {
-      if (feel == null) return Offset.zero;
-      final x = position.value;
-      return Offset(
-        (x - x.clamp(0.0, widget.segments.length - 1.0)) * width,
-        flexY.value,
-      );
-    }
 
     final decorative = AetherTheme.performanceOf(context)
         .decorativeMotionEnabled;
@@ -927,15 +919,12 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
                                           mag,
                                           lift,
                                           lab?.preview,
-                                          if (feel != null) flexY,
-                                          if (feel != null) position,
                                         ]),
                                         matrix: (size) => isActive
                                             ? centeredMatrix(
                                                 size,
                                                 1 + .045 * amount(),
-                                                mag.offset * 1.3 +
-                                                    labelTravel(size.width),
+                                                mag.offset * 1.3,
                                               )
                                             : Matrix4.identity(),
                                         child: animated,

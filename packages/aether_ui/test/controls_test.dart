@@ -1566,4 +1566,68 @@ void otherControls() {
       expect(val, 1);
     },
   );
+
+  testWidgets(
+    'AetherSegmentedControl keeps segment labels anchored when dragging pill under AetherSurfaceLab',
+    (t) async {
+      var val = 2;
+      await mount(
+        t,
+        AetherSurfaceLab.preset(
+          AetherSurfacePreset.standard,
+          child: StatefulBuilder(
+            builder: (_, setState) => SizedBox(
+              width: 306,
+              child: AetherSegmentedControl<int>(
+                segments: const [
+                  AetherSegment(value: 0, label: 'A'),
+                  AetherSegment(value: 1, label: 'B'),
+                  AetherSegment(value: 2, label: 'C'),
+                ],
+                value: val,
+                onChanged: (v) => setState(() => val = v),
+              ),
+            ),
+          ),
+        ),
+      );
+      await advance(t);
+
+      RRect pill() => boxes(t, AetherSegmentedControl<int>).last.$1;
+      final restPill = pill();
+      final restLabelCenter = t.getCenter(find.text('C'));
+
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: restLabelCenter);
+      await mouse.down(restLabelCenter);
+      await mouse.moveBy(const Offset(90, 40));
+      await advance(t);
+
+      final draggedPill = pill();
+      expect(draggedPill.center.dx, greaterThan(restPill.center.dx + 8));
+      expect(draggedPill.center.dy, greaterThan(restPill.center.dy + 4));
+
+      final transforms = find.descendant(
+        of: find.byType(AetherSegmentedControl<int>),
+        matching: find.byType(MotionTransform),
+      );
+      expect(transforms, findsNWidgets(3));
+      for (final element in transforms.evaluate()) {
+        final widget = element.widget as MotionTransform;
+        final size = element.renderObject!.paintBounds.size;
+        final m = widget.matrix(size);
+        final center = size.center(Offset.zero);
+        expect(
+          (MatrixUtils.transformPoint(m, center) - center).distance,
+          lessThan(0.01),
+        );
+      }
+      final draggedLabelCenter = t.getCenter(find.text('C'));
+      expect((draggedLabelCenter - restLabelCenter).distance, lessThan(0.01));
+
+      await mouse.up();
+      await advance(t);
+      await mouse.removePointer();
+    },
+  );
 }
