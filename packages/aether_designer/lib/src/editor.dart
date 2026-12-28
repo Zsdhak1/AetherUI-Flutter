@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 
+import 'layout.dart';
 import 'model.dart';
 
 class Frame {
@@ -49,6 +50,14 @@ class Editor extends ChangeNotifier {
   Frame get visible => before ? current : pending ?? current;
   Sheet get page => visible.page;
   List<Layer> get selected => visible.selected;
+  List<Layer> get inSelectionOrder {
+    final byId = {for (final l in selected) l.id: l};
+    return [
+      for (final id in visible.selection)
+        if (byId[id] != null) byId[id]!,
+    ];
+  }
+
   bool get canUndo => pending == null && past.isNotEmpty;
   bool get canRedo => pending == null && future.isNotEmpty;
   void signal() {
@@ -67,7 +76,7 @@ class Editor extends ChangeNotifier {
     if (!page.layers.map((l) => l.id).toSet().containsAll(values)) {
       invalid('选区已失效');
     }
-    if (setEquals(values, current.selection)) return;
+    if (listEquals(values.toList(), current.selection.toList())) return;
     current.selection = values;
     signal();
   }
@@ -218,7 +227,7 @@ class Editor extends ChangeNotifier {
       if (l.flag('lockStyle') &&
           keys.any(
             (k) =>
-                !sharedKeys.contains(k) &&
+                (!sharedKeys.contains(k) || k == 'opacity') &&
                 !{
                   'text',
                   'value',
@@ -352,13 +361,20 @@ class Editor extends ChangeNotifier {
         final src = op == 'paste'
             ? asList(cmd['layers']).map((v) => Layer.parse(asMap(v))).toList()
             : nodes;
+        if (src.isEmpty) invalid('没有可粘贴的组件');
         final remap = <String, String>{};
+        final dx = number(cmd['dx'] ?? 16), dy = number(cmd['dy'] ?? 16);
         f.selection = {};
         for (final l in src) {
           final n = l.clone(fresh: true);
           if (n.group != '') n.group = remap.putIfAbsent(n.group, uid);
-          n.p['x'] = n.n('x') + 16;
-          n.p['y'] = n.n('y') + 16;
+          n.p['x'] = n.n('x') + dx;
+          n.p['y'] = n.n('y') + dy;
+          if (op == 'paste' &&
+              n.p.containsKey('target') &&
+              !f.doc.pages.any((p) => p.id == n.s('target'))) {
+            n.p['target'] = '';
+          }
           layers.add(n);
           f.selection.add(n.id);
         }
@@ -375,59 +391,32 @@ class Editor extends ChangeNotifier {
       case 'order':
         final dir = str(cmd['direction']);
         if (!['front', 'back', 'up', 'down'].contains(dir)) invalid('层级方向无效');
-        final first = layers.indexOf(nodes.first);
-        layers.removeWhere(nodes.contains);
-        final index = switch (dir) {
-          'front' => layers.length,
-          'back' => 0,
-          'up' => first + 1,
-          _ => first - 1,
-        };
-        layers.insertAll(index.clamp(0, layers.length), nodes);
-      case 'align':
-        final mode = str(cmd['mode']);
-        // Treat each group as a rigid unit when aligning or distributing it.
-        final grouped = <String, List<Layer>>{};
-        for (final l in nodes) {
-          final id = l.group.isEmpty ? 'layer:${l.id}' : 'group:${l.group}';
-          (grouped[id] ??= []).add(l);
-        }
-        final units = grouped.values
-            .map((members) => (rect: bounds(members), members: members))
-            .toList();
-        final box = units.length == 1 ? Offset.zero & p.size : bounds(nodes);
-        void shift(List<Layer> members, Offset by) {
-          for (final l in members) {
-            patch(l, {'x': l.rect.left + by.dx, 'y': l.rect.top + by.dy});
-          }
-        }
-        if (mode == 'spaceX' || mode == 'spaceY') {
-          if (units.length < 3) invalid('等距排列需要至少三个独立对象');
-          final horizontal = mode == 'spaceX';
-          double start(Rect r) => horizontal ? r.left : r.top;
-          double extent(Rect r) => horizontal ? r.width : r.height;
-          units.sort((a, b) => start(a.rect).compareTo(start(b.rect)));
-          final span = units.fold(0.0, (sum, n) => sum + extent(n.rect));
-          final gap = (extent(box) - span) / (units.length - 1);
-          double pos = start(box);
-          for (final u in units) {
-            final delta = pos - start(u.rect);
-            shift(u.members, horizontal ? Offset(delta, 0) : Offset(0, delta));
-            pos += extent(u.rect) + gap;
-          }
+        if (dir == 'front' || dir == 'back') {
+          layers.removeWhere((l) => ids.contains(l.id));
+          layers.insertAll(dir == 'front' ? layers.length : 0, nodes);
         } else {
-          for (final u in units) {
-            final r = u.rect;
-            shift(u.members, switch (mode) {
-              'left' => Offset(box.left - r.left, 0),
-              'centerX' => Offset(box.center.dx - r.center.dx, 0),
-              'right' => Offset(box.right - r.right, 0),
-              'top' => Offset(0, box.top - r.top),
-              'centerY' => Offset(0, box.center.dy - r.center.dy),
-              'bottom' => Offset(0, box.bottom - r.bottom),
-              _ => invalid('未知对齐方式'),
-            });
+          // Move each selected run by exactly one unselected layer.
+          final up = dir == 'up';
+          for (var k = 1; k < layers.length; k++) {
+            final i = up ? layers.length - 1 - k : k;
+            final j = i + (up ? 1 : -1);
+            if (ids.contains(layers[i].id) && !ids.contains(layers[j].id)) {
+              final tmp = layers[i];
+              layers[i] = layers[j];
+              layers[j] = tmp;
+            }
           }
+        }
+      case 'align':
+        final byId = {for (final l in nodes) l.id: l};
+        final destinations = arrange(
+          [for (final id in ids) byId[id]!],
+          p.size,
+          cmd,
+        );
+        for (final entry in destinations.entries) {
+          final l = byId[entry.key]!;
+          if (l.rect != entry.value) patch(l, geometry(entry.value));
         }
       default:
         invalid('未知指令 $op');

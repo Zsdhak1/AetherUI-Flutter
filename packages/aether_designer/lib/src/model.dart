@@ -22,6 +22,10 @@ const catalog = <String, Spec>{
       'text': '双击修改文字',
       'font': 22,
       'bold': false,
+      'italic': false,
+      'underline': false,
+      'tracking': 0,
+      'lineHeight': 1.18,
       'align': 'left',
       'color': '',
     },
@@ -31,7 +35,93 @@ const catalog = <String, Spec>{
     icon: AetherIcons.dashboard,
     w: 260,
     h: 156,
-    props: {'color': '#E4EAF4', 'radius': 20, 'border': false},
+    props: {
+      'color': '#E4EAF4',
+      'radius': 20,
+      'border': false,
+      'stroke': '',
+      'strokeWidth': 1,
+    },
+  ),
+  'ellipse': (
+    title: '椭圆',
+    icon: AetherIcons.radioButtonChecked,
+    w: 92,
+    h: 92,
+    props: {
+      'color': '#526DE8',
+      'border': false,
+      'stroke': '',
+      'strokeWidth': 1,
+    },
+  ),
+  'iconButton': (
+    title: '图标按钮',
+    icon: AetherIcons.touchApp,
+    w: 48,
+    h: 48,
+    props: {
+      'icon': 'settings',
+      'variant': 'tonal',
+      'tone': 'primary',
+      'enabled': true,
+      'circular': true,
+      'target': '',
+    },
+  ),
+  'fab': (
+    title: '悬浮按钮',
+    icon: AetherIcons.addBox,
+    w: 64,
+    h: 64,
+    props: {'icon': 'add', 'tone': 'primary', 'enabled': true, 'target': ''},
+  ),
+  'combo': (
+    title: '下拉选择',
+    icon: AetherIcons.arrowDropDown,
+    w: 228,
+    h: 48,
+    props: {
+      'text': '手动|辅助|自动',
+      'index': 0,
+      'enabled': true,
+      'searchable': true,
+    },
+  ),
+  'number': (
+    title: '数值框',
+    icon: AetherIcons.unfoldMore,
+    w: 168,
+    h: 48,
+    props: {'amount': 16, 'enabled': true},
+  ),
+  'textarea': (
+    title: '多行输入',
+    icon: AetherIcons.article,
+    w: 300,
+    h: 132,
+    props: {'text': '填写说明', 'enabled': true},
+  ),
+  'ring': (
+    title: '环形进度',
+    icon: AetherIcons.history,
+    w: 88,
+    h: 88,
+    props: {'value': .72, 'color': '', 'thickness': 6, 'percentage': true},
+  ),
+  'alert': (
+    title: '行内提示',
+    icon: AetherIcons.info,
+    w: 330,
+    h: 68,
+    props: {'text': '连接就绪', 'status': 'success'},
+  ),
+  'skeleton': (
+    title: '骨架占位',
+    icon: AetherIcons.viewList,
+    w: 200,
+    h: 22,
+    props: {'active': false},
   ),
   'icon': (
     title: '图标',
@@ -136,13 +226,16 @@ const catalog = <String, Spec>{
 
 const boundsKeys = {'x', 'y', 'w', 'h', 'anchorX', 'anchorY'};
 const protections = {'locked', 'aiLocked', 'lockBounds', 'lockStyle'};
-const sharedKeys = {'name', 'hidden', ...boundsKeys, ...protections};
+const sharedKeys = {'name', 'hidden', 'opacity', ...boundsKeys, ...protections};
 const anchors = ['start', 'center', 'end', 'stretch'];
 List<String> choices(String key, String type) => switch (key) {
   'icon' => [
     if (type == 'button') '',
     ...AetherIcons.values.map((i) => i.name),
   ],
+  'status' => AetherFeedbackTone.values.map((t) => t.name).toList(),
+  'variant' when type == 'iconButton' =>
+    AetherIconButtonVariant.values.map((v) => v.name).toList(),
   'variant' =>
     type == 'card'
         ? AetherCardVariant.values.map((i) => i.name).toList()
@@ -192,6 +285,7 @@ class Layer {
       'w': spec.w,
       'h': spec.h,
       'hidden': false,
+      'opacity': 1.0,
       for (final k in protections) k: false,
       'anchorX': 'start',
       'anchorY': 'start',
@@ -233,25 +327,34 @@ class Layer {
       final v = p[k];
       if (protections.contains(k) || k == 'hidden' || spec.props[k] is bool) {
         if (v is! bool) invalid('$k 必须是布尔值');
-      } else if ({'x', 'y', 'w', 'h'}.contains(k) || spec.props[k] is num) {
+      } else if ({'x', 'y', 'w', 'h'}.contains(k) ||
+          k == 'opacity' ||
+          spec.props[k] is num) {
         final value = number(v);
         final (lo, hi) = switch (k) {
           'w' || 'h' => (4, 8192),
           'font' => (8, 256),
-          'value' => (0, 1),
+          'value' || 'opacity' => (0, 1),
+          'tracking' => (-2, 24),
+          'lineHeight' => (0.8, 3),
+          'strokeWidth' => (.5, 32),
+          'amount' => (-99999, 99999),
           'radius' => (0, 500),
           'thickness' => (1, 128),
           'index' => (0, 7),
           _ => (-16384, 16384),
         };
-        if (value < lo || value > hi || k == 'index' && v is! int) {
+        if (value < lo ||
+            value > hi ||
+            (k == 'index' || k == 'amount') && v is! int) {
           invalid('$k 超出范围 $lo – $hi');
         }
       } else {
         final value = str(v);
         if (k == 'name') caption(value);
-        if (k == 'color' &&
-            !(value.isEmpty && type != 'panel') &&
+        if ((k == 'color' || k == 'stroke') &&
+            !(value.isEmpty &&
+                (k == 'stroke' || (type != 'panel' && type != 'ellipse'))) &&
             !isColor(value)) {
           invalid('颜色格式 #RRGGBB');
         }
@@ -266,7 +369,7 @@ class Layer {
         }
       }
     }
-    if (type == 'segments') {
+    if (type == 'segments' || type == 'combo') {
       final items = s('text').split('|');
       if (items.length < 2 ||
           items.length > 8 ||
@@ -391,7 +494,7 @@ class Design {
         if (!ids.add(l.id)) invalid('图层 ID 重复');
         l.check();
         if (l.type == 'image') assets += l.s('asset').length;
-        if (l.type == 'button' &&
+        if (l.p.containsKey('target') &&
             l.s('target') != '' &&
             !pages.any((p) => p.id == l.s('target'))) {
           invalid('跳转目标不存在');

@@ -9,6 +9,7 @@ const alignments = <String, (I, String)>{
   'top': (I.alignVerticalTop, '顶对齐'),
   'centerY': (I.alignVerticalCenter, '垂直居中'),
   'bottom': (I.alignVerticalBottom, '底对齐'),
+  'center': (I.myLocation, '水平和垂直居中'),
   'spaceX': (I.horizontalDistribute, '水平等距'),
   'spaceY': (I.verticalDistribute, '垂直等距'),
 };
@@ -216,16 +217,15 @@ extension _Shell on _StudioState {
                           selected: brush != null,
                         ),
                         split(),
+                        if (w >= 1120 && e.selected.length > 1)
+                          SizedBox(width: 158, child: alignTarget()),
+                        if (w >= 1120 && e.selected.length > 1)
+                          const SizedBox(width: 8),
                         for (final item in alignments.entries)
                           tool(
                             item.value.$1,
                             item.value.$2,
-                            e.selected.length >=
-                                    (item.key.startsWith('space') ? 3 : 1)
-                                ? () => run('align', {
-                                    'mode': item.key,
-                                  }, item.value.$2)
-                                : null,
+                            canAlign(item.key) ? () => align(item.key) : null,
                           ),
                         split(),
                         tool(
@@ -303,12 +303,15 @@ extension _Shell on _StudioState {
                 Expanded(
                   child: Artboard(
                     key: art,
+                    onBounds:(r)=>liveBounds.value=r,
                     editor: e,
                     captureKey: captureKey,
                     submit: submit,
                     insert: insert,
                     edit: editLayer,
-                    menu: canvasMenu,
+                    menu: (p) =>
+                        canvasMenu(p, at: art.currentState?.contextPoint),
+                    referenceId: alignmentRef == 'key' ? referenceId : null,
                     grid: grid && !reviewing,
                     snap: snap,
                     hand: hand,
@@ -521,7 +524,8 @@ extension _Shell on _StudioState {
         '保存             Ctrl+S': () => unawaited(save()),
         '另存为          Ctrl+Shift+S': () => unawaited(save('aether', true)),
         '导出…': exportMenu,
-        '打开示例': () => unawaited(replace('example')),
+        '示例 · 设备工作站': () => unawaited(replace('example')),
+        '示例 · WOD 关节监测': () => unawaited(replace('telemetry')),
         '版本历史': history,
         '浅色 / 深色工作区': widget.toggle,
         '快捷键': shortcuts,
@@ -536,12 +540,12 @@ extension _Shell on _StudioState {
       'Flutter 页面 · Dart': () => unawaited(save('dart')),
     }, Offset(MediaQuery.sizeOf(context).width - 320, 54)),
   );
-  void canvasMenu(Offset pos) {
+  void canvasMenu(Offset pos, {Offset? at}) {
     unawaited(
       menu({
         if (e.selected.isNotEmpty) ...{
           '复制       Ctrl+C': copy,
-          '创建副本  Ctrl+D': () => run('duplicate'),
+          '创建副本  Ctrl+D': duplicate,
           '剪切       Ctrl+X': () {
             copy();
             run('delete');
@@ -559,7 +563,13 @@ extension _Shell on _StudioState {
           },
           '删除       Delete': () => run('delete'),
         },
-        if (clipboard.isNotEmpty) '粘贴       Ctrl+V': paste,
+        if (clipboard.isNotEmpty) ...{
+          if (at != null) '粘贴到这里': () => paste(at: at),
+          '粘贴       Ctrl+V': () => paste(),
+          '原位粘贴   Ctrl+Shift+V': () => paste(inPlace: true),
+        },
+        if (e.selected.isNotEmpty)
+          '缩放到选区   Ctrl+1': () => art.currentState?.zoomToSelection(),
         '适应画布': () => art.currentState?.reset(),
       }, pos),
     );
@@ -670,7 +680,7 @@ extension _Shell on _StudioState {
     popup(
       '快捷键',
       const Text(
-        '拖入或点击添加 · 双击改文字\nShift 多选 · Ctrl 拖动复制\n方向键微调 · Shift 加速 10 倍\nCtrl+C / X / V 复制、剪切、粘贴\nCtrl+D 创建副本 · Ctrl+G 组合\nCtrl+Shift+G 取消组合\nCtrl+Z / Y 撤销与重做\n滚轮缩放 · 空格拖动画布\nAlt 暂停吸附 · Ctrl+0 适应画布\nF5 交互预览 · Esc 返回\nCtrl+S 保存 · Ctrl+Shift+S 另存为',
+        '拖入或点击添加 · 双击改文字\nShift 多选 · Ctrl 拖动复制\n方向键微调 · Shift 加速 10 倍\nCtrl+C / X / V 复制、剪切、粘贴\nCtrl+D 重复上次复制位移 · Ctrl+G 组合\nCtrl+Shift+V 原位粘贴 · Ctrl+L 锁定\nCtrl+[ / ] 调整图层 · 同时按 Shift 置底或置顶\nTab 循环选中 · F2 改文字 · Ctrl+B 加粗\nShift 限制移动方向 / 等比缩放 · Esc 取消拖动\nCtrl+1 缩放到选区 · Ctrl+± 缩放\nCtrl+Shift+G 取消组合\nCtrl+Z / Y 撤销与重做\n滚轮缩放 · 空格拖动画布\nAlt 暂停吸附 · Ctrl+0 适应画布\nF5 交互预览 · Esc 返回\nCtrl+S 保存 · Ctrl+Shift+S 另存为',
       ),
     ),
   );

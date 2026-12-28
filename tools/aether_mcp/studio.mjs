@@ -37,14 +37,25 @@ async function connect(method,args) {
 const id=z.string().min(1);
 const ids=z.array(id).optional().describe('Omit for current selection.');
 const props=z.record(z.string(),z.union([z.string(),z.number(),z.boolean()]));
-const mode=z.enum(['left','centerX','right','top','centerY','bottom','spaceX','spaceY']);
+const mode=z.enum(['left','centerX','right','top','centerY','bottom','center','spaceX','spaceY','centersX','centersY','gapX','gapY','sameWidth','sameHeight','sameSize','row','column','grid','bounds']);
+const layout={
+  ids,mode,
+  reference:z.enum(['selection','page','key']).optional().describe('Align within the selection, to the artboard, or to keyId. A single object aligns to page.'),
+  keyId:id.optional().describe('Reference layer among ids for alignment or size matching. Defaults to first selected.'),
+  gap:z.number().min(0).max(4096).optional().describe('Distance for gapX or gapY.'),
+  gapX:z.number().min(0).max(4096).optional(),
+  gapY:z.number().min(0).max(4096).optional(),
+  columns:z.number().int().positive().optional().describe('Grid uses ids or selection order.'),
+  x:z.number().optional(),y:z.number().optional(),w:z.number().positive().optional(),h:z.number().positive().optional()
+};
 const create={type:id,props:props.optional()};
 const edit=z.discriminatedUnion('op',[
  z.object({op:z.literal('add'),...create}),
  z.object({op:z.literal('patch'),ids,props}),
  z.object({op:z.literal('move'),ids,dx:z.number(),dy:z.number()}),
- z.object({op:z.literal('align'),ids,mode}),
- z.object({op:z.enum(['delete','duplicate','group','ungroup']),ids}),
+ z.object({op:z.literal('align'),...layout}),
+ z.object({op:z.enum(['delete','group','ungroup']),ids}),
+ z.object({op:z.literal('duplicate'),ids,dx:z.number().optional(),dy:z.number().optional()}),
  z.object({op:z.literal('order'),ids,direction:z.enum(['front','back','up','down'])}),
  z.object({op:z.literal('page'),action:z.enum(['add','duplicate']),name:id.optional()})
 ]);
@@ -60,7 +71,7 @@ const tools={
  create_component:['Insert one component.',{...batch,...create}],
  update_properties:['Change properties of current selection or supplied IDs.',{...batch,ids,props}],
  move_resize:['Change absolute x,y,w,h of layers in dp.',{...batch,ids,x:z.number().optional(),y:z.number().optional(),w:z.number().optional(),h:z.number().optional()}],
- align_distribute:['Align layers or equalize spacing.',{...batch,ids,mode}],
+ align_distribute:['Arrange rigid groups, match size, align, distribute, or resize the combined selection with bounds. For gapX/gapY pass gap. For row, column and grid pass gapX/gapY. Always use current revision.',{...batch,...layout}],
  group_components:['Group the selected layers.',{...batch,ids}],
  undo_transaction:['Undo only the latest committed AI edit, with exact revision.',{revision:id}]
 };
@@ -82,7 +93,7 @@ if(process.argv[2]==='cli'){
     console.log(JSON.stringify(await run(process.argv[3],JSON.parse(text)),null,2));
   }catch(err){console.error(err.message);process.exitCode=1;}
 }else{
- const server=new McpServer({name:'aether-studio',version:'0.1.0'});
+ const server=new McpServer({name:'aether-studio',version:'0.2.0'});
  for (const [name,[description,shape]] of Object.entries(tools)){
    server.registerTool(name,{description,inputSchema:{instance:z.number().int().optional(),...shape},
      annotations:{readOnlyHint:!shape.revision,openWorldHint:false}},async args=>{

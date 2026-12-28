@@ -6,6 +6,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'snapping.dart';
+
 typedef Submit = void Function(List<Json>, String);
 List<Offset> handles(Rect r) => [
   r.topLeft,
@@ -31,6 +33,8 @@ class Artboard extends StatefulWidget {
     required this.grid,
     required this.snap,
     required this.hand,
+    this.referenceId,
+    this.onBounds,
   });
   final Editor editor;
   final GlobalKey captureKey;
@@ -40,6 +44,8 @@ class Artboard extends StatefulWidget {
   final ValueChanged<Offset> menu;
   final ValueChanged<double> onZoom;
   final bool grid, snap, hand;
+  final String? referenceId;
+  final ValueChanged<Rect?>? onBounds;
   @override
   State<Artboard> createState() => ArtboardState();
 }
@@ -50,6 +56,108 @@ class ArtboardState extends State<Artboard> {
   double zoom = 1, fit = 1;
   Size viewport = Size.zero;
   Offset? down, last, marqueeEnd;
+  Offset? contextPoint;
+  Offset initialPan = Offset.zero;
+  Set<String> initialSelection = {};
+  bool pressedSelected = false;
+  String? pressId;
+  List<GapMark> measurements = [];
+  SnapEngine? guides;
+  Rect? dragBox;
+  bool shiftToggle = false;
+  String? deferredDoubleClick;
+  Offset? lastClickPosition;
+  String? hoverId;
+  Rect? dropRect;
+  Offset? dropAt;
+  void dropUpdate(DragTargetDetails<String> details) {
+    final spec = catalog[details.data];
+    if (spec == null) return;
+    final local = (context.findRenderObject()! as RenderBox).globalToLocal(
+      details.offset,
+    );
+    final raw = toPage(local);
+    final size = Size(spec.w, spec.h);
+    final snapper = SnapEngine(e.page.size, [
+      for (final l in e.page.layers)
+        if (!l.hidden) l.rect,
+    ]);
+    Rect rect = Rect.fromCenter(
+      center: raw,
+      width: size.width,
+      height: size.height,
+    );
+    if (widget.snap && !HardwareKeyboard.instance.isAltPressed) {
+      final result = snapper.place(rect, zoom * fit, grid: widget.grid);
+      rect = result.rect;
+      vx = result.x.line;
+      hy = result.y.line;
+      measurements = [...result.x.gaps, ...result.y.gaps];
+    } else {
+      vx = hy = null;
+      measurements = [];
+    }
+    final x = rect.left.clamp(0.0, math.max(0.0, e.page.width - spec.w));
+    final y = rect.top.clamp(0.0, math.max(0.0, e.page.height - spec.h));
+    setState(() {
+      dropRect = Offset(x.roundToDouble(), y.roundToDouble()) & size;
+      dropAt = dropRect!.center;
+    });
+  }
+
+  void discardDrop() {
+    if (!mounted || dropRect == null) return;
+    setState(() {
+      dropRect = null;
+      dropAt = null;
+      vx = hy = null;
+      measurements = [];
+    });
+  }
+
+  bool get copying => ctrl && handle < 0 && changes.isNotEmpty;
+  bool get dragging => pointer != null;
+  void cancelDrag() {
+    if (!dragging) return;
+    e.busy = false;
+    if (panning) pan = initialPan;
+    e.select(initialSelection, individual: true);
+    clearDrag();
+  }
+
+  void clearDrag() {
+    widget.onBounds?.call(null);
+    setState(() {
+      pointer = null;
+      down = null;
+      marqueeEnd = null;
+      vx = hy = null;
+      changes = {};
+      measurements = [];
+      guides = null;
+      dragBox = null;
+      initialSelection = {};
+      pressedSelected = false;
+      pressId = null;
+    });
+  }
+
+  void zoomToSelection() {
+    if (selection == null) {
+      reset();
+      return;
+    }
+    final r = selection!;
+    final z = math
+        .min((viewport.width - 90) / r.width, (viewport.height - 90) / r.height)
+        .clamp(.05, 5.0)
+        .toDouble();
+    setState(() {
+      zoom = z / fit;
+      pan = (e.page.size.center(Offset.zero) - r.center) * z;
+    });
+  }
+
   int? pointer;
   bool boxing = false, ctrl = false, panning = false, additive = false;
   int handle = -1;
@@ -116,11 +224,27 @@ class ArtboardState extends State<Artboard> {
         ][index % 4];
       }
     }
-    if (next != hover) setState(() => hover = next);
+    final hit = e.page.layers.reversed
+        .where((l) => !l.hidden && !l.locked && l.rect.contains(point))
+        .firstOrNull;
+    final id = e.visible.selection.contains(hit?.id) ? null : hit?.id;
+    if (next != hover || id != hoverId)
+      setState(() {
+        hover = next;
+        hoverId = id;
+      });
   }
 
   void start(PointerDownEvent event) {
     if (pointer != null || e.pending != null || e.busy) return;
+    hoverId = null;
+    contextPoint = null;
+    initialPan = pan;
+    initialSelection = {...e.current.selection};
+    pressedSelected = false;
+    shiftToggle = false;
+    deferredDoubleClick = null;
+    pressId = null;
     FocusManager.instance.primaryFocus?.unfocus();
     final loc = event.localPosition;
     final pos = toPage(loc);
@@ -140,7 +264,10 @@ class ArtboardState extends State<Artboard> {
       }
       Layer? hit;
       for (final l in e.page.layers.reversed) {
-        if (!l.hidden && l.rect.contains(pos)) {
+        if (!l.hidden &&
+            !l.locked &&
+            l.rect.contains(pos) &&
+            (Offset.zero & e.page.size).contains(pos)) {
           hit = l;
           break;
         }
@@ -148,27 +275,30 @@ class ArtboardState extends State<Artboard> {
       if (handle < 0) {
         if (hit != null) {
           final already = e.current.selection.contains(hit.id);
-          if (already && additive) {
-            e.select(
-              e.current.selection.difference(e.current.expanded([hit.id])),
-            );
-            return;
-          }
+          pressId = hit.id;
+          pressedSelected = already;
+          shiftToggle =
+              already && additive && !ctrl && event.buttons == kPrimaryButton;
           if (!already) {
             e.select({if (additive) ...e.current.selection, hit.id});
           }
           final now = DateTime.now();
-          if (clicked == hit.id &&
+          if (!ctrl &&
+              !additive &&
+              clicked == hit.id &&
               lastClick != null &&
+              lastClickPosition != null &&
+              (loc - lastClickPosition!).distance < 5 &&
               now.difference(lastClick!).inMilliseconds < 340 &&
               event.buttons == kPrimaryButton &&
               !hit.locked) {
-            clicked = null;
-            widget.edit(hit);
-            return;
+            deferredDoubleClick = hit.id;
           }
-          clicked = hit.id;
+          clicked = ctrl || additive || event.buttons != kPrimaryButton
+              ? null
+              : hit.id;
           lastClick = now;
+          lastClickPosition = loc;
         } else {
           clicked = null;
           if (!additive) e.select({});
@@ -176,52 +306,24 @@ class ArtboardState extends State<Artboard> {
         }
       }
       if (event.buttons == kSecondaryButton) {
+        contextPoint = pos;
         widget.menu(event.position);
         return;
       }
+    }
+    if (!boxing && !panning && e.selected.isNotEmpty) {
+      dragBox = bounds(e.selected);
+      guides = SnapEngine(e.page.size, [
+        for (final l in e.page.layers)
+          if (!l.hidden &&
+              (!e.current.selection.contains(l.id) || ctrl && handle < 0))
+            l.rect,
+      ]);
     }
     pointer = event.pointer;
     down = pos;
     last = loc;
     e.busy = true;
-  }
-
-  double adjust(double a, double b, bool horizontal) {
-    if (!widget.snap || HardwareKeyboard.instance.isAltPressed) return 0;
-    final limit = 5 / (zoom * fit);
-    final refs = <double>[
-      0,
-      horizontal ? e.page.width : e.page.height,
-      (horizontal ? e.page.width : e.page.height) / 2,
-    ];
-    for (final l in e.page.layers) {
-      if (!l.hidden && !e.current.selection.contains(l.id)) {
-        final r = l.rect;
-        refs.addAll(
-          horizontal
-              ? [r.left, r.center.dx, r.right]
-              : [r.top, r.center.dy, r.bottom],
-        );
-      }
-    }
-    var distance = limit + .001;
-    double? guide;
-    for (final source in [a, (a + b) / 2, b]) {
-      for (final ref in refs) {
-        final delta = ref - source;
-        if (delta.abs() < distance.abs()) {
-          distance = delta;
-          guide = ref;
-        }
-      }
-    }
-    if (horizontal) {
-      vx = guide;
-    } else {
-      hy = guide;
-    }
-    if (guide != null) return distance;
-    return widget.grid ? (a / 8).round() * 8 - a : 0;
   }
 
   void drag(PointerMoveEvent event) {
@@ -244,18 +346,43 @@ class ArtboardState extends State<Artboard> {
       return;
     }
     if (frozen || e.selected.isEmpty) return;
-    final box = bounds(e.selected);
-    var dest = box.shift(delta);
+    final box = dragBox!;
+    final keyboard = HardwareKeyboard.instance;
+    final snapping = widget.snap && !keyboard.isAltPressed;
+    final scale = fit * zoom;
+    measurements = [];
+    Rect dest;
     if (handle < 0) {
-      delta += Offset(
-        adjust(dest.left, dest.right, true),
-        adjust(dest.top, dest.bottom, false),
-      );
+      final lock = keyboard.isShiftPressed;
+      final freezeX = lock && delta.dy.abs() > delta.dx.abs();
+      final freezeY = lock && !freezeX;
+      if (freezeX) delta = Offset(0, delta.dy);
+      if (freezeY) delta = Offset(delta.dx, 0);
       dest = box.shift(delta);
+      if (snapping) {
+        final result = guides!.place(
+          dest,
+          scale,
+          grid: widget.grid,
+          freezeX: freezeX,
+          freezeY: freezeY,
+        );
+        dest = result.rect;
+        vx = result.x.line;
+        hy = result.y.line;
+        measurements = [...result.x.gaps, ...result.y.gaps];
+      }
     } else {
       final point = handles(box)[handle] + delta;
-      final x = point.dx + adjust(point.dx, point.dx, true);
-      final y = point.dy + adjust(point.dy, point.dy, false);
+      final dx = snapping
+          ? guides!.edge(point.dx, point.dx, true, scale, grid: widget.grid)
+          : noHit;
+      final dy = snapping
+          ? guides!.edge(point.dy, point.dy, false, scale, grid: widget.grid)
+          : noHit;
+      final x = point.dx + dx.shift, y = point.dy + dy.shift;
+      vx = dx.line;
+      hy = dy.line;
       final left = [0, 6, 7].contains(handle),
           right = [2, 3, 4].contains(handle);
       final top = [0, 1, 2].contains(handle),
@@ -283,58 +410,79 @@ class ArtboardState extends State<Artboard> {
         );
       }
     }
-    setState(() {
-      for (final l in e.selected) {
-        final r = l.rect;
-        final sx = dest.width / box.width, sy = dest.height / box.height;
-        changes[l.id] = Rect.fromLTWH(
-          dest.left + (r.left - box.left) * sx,
-          dest.top + (r.top - box.top) * sy,
-          math.max(4, r.width * sx),
-          math.max(4, r.height * sy),
-        );
-      }
-    });
+    final minW = e.selected
+        .map((l) => box.width * 4 / l.rect.width)
+        .reduce(math.max);
+    final minH = e.selected
+        .map((l) => box.height * 4 / l.rect.height)
+        .reduce(math.max);
+    if (dest.width < minW || dest.height < minH) {
+      final w = math.max(minW, dest.width), h = math.max(minH, dest.height);
+      dest = Rect.fromLTWH(
+        [0, 6, 7].contains(handle) ? box.right - w : dest.left,
+        [0, 1, 2].contains(handle) ? box.bottom - h : dest.top,
+        w,
+        h,
+      );
+      vx = hy = null;
+    }
+    setState(() => changes = transformBounds(e.selected, box, dest));
+    widget.onBounds?.call(dest);
   }
 
   void finish(PointerEvent event) {
     if (pointer != event.pointer) return;
-    pointer = null;
+    if (event is! PointerUpEvent) {
+      cancelDrag();
+      return;
+    }
     e.busy = false;
-    if (event is PointerUpEvent) {
-      if (boxing && marqueeEnd != null) {
-        final rect = Rect.fromPoints(down!, marqueeEnd!);
-        e.select({
-          if (additive) ...e.current.selection,
-          for (final l in e.page.layers)
-            if (!l.hidden && !l.locked && rect.overlaps(l.rect)) l.id,
-        });
-      } else if (changes.isNotEmpty) {
-        if (ctrl && handle == -1) {
-          final l = e.selected.first;
-          final move = changes[l.id]!.topLeft - l.rect.topLeft;
-          widget.submit([
-            {'op': 'duplicate'},
-            {'op': 'move', 'dx': move.dx - 16, 'dy': move.dy - 16},
-          ], '复制并移动');
-        } else {
-          widget.submit([
-            for (final entry in changes.entries)
+    if (boxing && marqueeEnd != null) {
+      final rect = Rect.fromPoints(down!, marqueeEnd!);
+      e.select({
+        if (additive) ...initialSelection,
+        for (final l in e.page.layers)
+          if (!l.hidden && !l.locked && rect.overlaps(l.rect)) l.id,
+      });
+    } else if (changes.isNotEmpty) {
+      final moved =
+          changes[e.selected.first.id]!.topLeft - e.selected.first.rect.topLeft;
+      if (copying) {
+        widget.submit([
+          {'op': 'duplicate', 'dx': moved.dx, 'dy': moved.dy},
+        ], '复制并移动');
+      } else {
+        final commands = <Json>[
+          for (final l in e.selected)
+            if (l.rect != changes[l.id])
               {
                 'op': 'patch',
-                'ids': [entry.key],
-                'props': geometry(entry.value),
+                'ids': [l.id],
+                'props': geometry(changes[l.id]!),
               },
-          ], handle == -1 ? '移动' : '缩放');
-        }
+        ];
+        if (commands.isNotEmpty)
+          widget.submit(commands, handle < 0 ? '移动' : '缩放');
+      }
+    } else if (handle < 0 && pressId != null && !panning) {
+      if (deferredDoubleClick == pressId) {
+        final target = e.page.layers.firstWhere((l) => l.id == pressId);
+        clicked = null;
+        clearDrag();
+        widget.edit(target);
+        return;
+      }
+      if (ctrl || shiftToggle) {
+        e.select(
+          pressedSelected
+              ? initialSelection.difference(e.current.expanded([pressId!]))
+              : {...initialSelection, pressId!},
+        );
+      } else if (pressedSelected && !additive) {
+        e.select([pressId!]);
       }
     }
-    setState(() {
-      changes = {};
-      down = null;
-      marqueeEnd = null;
-      vx = hy = null;
-    });
+    clearDrag();
   }
 
   @override
@@ -370,19 +518,50 @@ class ArtboardState extends State<Artboard> {
       });
       final c = AetherTheme.colorsOf(context);
       final sel = selection;
+      final ref = e.selected
+          .where((l) => !l.hidden && l.id == widget.referenceId)
+          .firstOrNull;
+      final referenceBox = ref == null
+          ? null
+          : bounds(
+              e.selected.where(
+                (l) =>
+                    !l.hidden &&
+                    (l.id == ref.id || l.group != '' && l.group == ref.group),
+              ),
+            );
       Rect project(Rect r) =>
           (origin + r.topLeft * s) & Size(r.width * s, r.height * s);
+      final hovered = page.layers
+          .where((l) => l.id == hoverId && !l.hidden && !l.locked)
+          .firstOrNull;
+      final rects = layoutUnits(e.selected.where((l) => !l.hidden))
+          .map(
+            (u) => project(
+              u.members
+                  .map((l) => changes[l.id] ?? l.rect)
+                  .reduce((a, b) => a.expandToInclude(b)),
+            ),
+          )
+          .toList();
       return DragTarget<String>(
+        onMove: dropUpdate,
+        onLeave: (_) => discardDrop(),
         onWillAcceptWithDetails: (v) =>
-            catalog.containsKey(v.data) && e.pending == null,
+            (catalog.containsKey(v.data) || v.data.startsWith('block:')) &&
+            e.pending == null,
         onAcceptWithDetails: (v) {
           final pos = toPage(
             (context.findRenderObject()! as RenderBox).globalToLocal(v.offset),
           );
-          widget.insert(v.data, pos);
+          widget.insert(v.data, dropAt ?? pos);
+          discardDrop();
         },
         builder: (_, candidates, _) => MouseRegion(
           onHover: hoverAt,
+          onExit: (_) {
+            if (hoverId != null && mounted) setState(() => hoverId = null);
+          },
           cursor: widget.hand ? SystemMouseCursors.grab : hover,
           child: Listener(
             key: const ValueKey('canvas'),
@@ -392,6 +571,7 @@ class ArtboardState extends State<Artboard> {
             onPointerUp: finish,
             onPointerCancel: finish,
             onPointerSignal: (event) {
+              if (dragging) return;
               if (event is PointerScrollEvent) {
                 if (HardwareKeyboard.instance.isShiftPressed) {
                   setState(() => pan -= Offset(event.scrollDelta.dy, 0));
@@ -431,6 +611,7 @@ class ArtboardState extends State<Artboard> {
                         design: e.visible.doc,
                         page: page,
                         overrides: changes,
+                        copyPreview: copying,
                       ),
                     ),
                   ),
@@ -442,12 +623,17 @@ class ArtboardState extends State<Artboard> {
                         page: origin & Size(page.width * s, page.height * s),
                         scale: s,
                         grid: widget.grid,
-                        rects: [
-                          for (final l in e.selected)
-                            if (!l.hidden) project(changes[l.id] ?? l.rect),
-                        ],
+                        rects: rects,
+                        hover: !dragging && hovered != null && e.pending == null
+                            ? project(hovered.rect)
+                            : null,
+                        ghost: dropRect == null ? null : project(dropRect!),
                         box: sel == null ? null : project(sel),
-                        color: frozen ? c.danger : c.primary,
+                        color: frozen
+                            ? c.danger
+                            : e.visible.doc.dark
+                            ? const Color(0xff86cfff)
+                            : const Color(0xff4758db),
                         locked: frozen,
                         x: vx == null ? null : origin.dx + vx! * s,
                         y: hy == null ? null : origin.dy + hy! * s,
@@ -455,6 +641,12 @@ class ArtboardState extends State<Artboard> {
                             ? null
                             : project(Rect.fromPoints(down!, marqueeEnd!)),
                         drop: candidates.isNotEmpty,
+                        measure: measurements,
+                        dragging: changes.isNotEmpty,
+                        copying: copying,
+                        refBox: referenceBox == null
+                            ? null
+                            : project(referenceBox),
                       ),
                     ),
                   ),
@@ -481,6 +673,12 @@ class _Guides extends CustomPainter {
     this.y,
     this.marquee,
     required this.drop,
+    required this.measure,
+    required this.dragging,
+    required this.copying,
+    required this.refBox,
+    required this.hover,
+    required this.ghost,
   });
   final Rect page;
   final double scale;
@@ -488,6 +686,49 @@ class _Guides extends CustomPainter {
   final List<Rect> rects;
   final Rect? box, marquee;
   final Color color;
+  final List<GapMark> measure;
+  final bool dragging, copying;
+  final Rect? refBox, hover, ghost;
+  String display(double n) =>
+      n.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
+  void chip(
+    Canvas canvas,
+    Size viewport,
+    Offset anchor,
+    String text,
+    Color fill,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: const TextStyle(
+          color: Color(0xffffffff),
+          fontSize: 11,
+          fontFamily: 'Segoe UI Variable Text',
+          fontFamilyFallback: ['Microsoft YaHei UI', 'Roboto'],
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final w = painter.width + 12, h = painter.height + 6;
+    final left = (anchor.dx - w / 2)
+        .clamp(2.0, math.max(2.0, viewport.width - w - 2))
+        .toDouble();
+    final top = (anchor.dy - h / 2)
+        .clamp(2.0, math.max(2.0, viewport.height - h - 2))
+        .toDouble();
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(left, top, w, h),
+        const Radius.circular(5),
+      ),
+      Paint()..color = fill,
+    );
+    painter.paint(canvas, Offset(left + 6, top + 3));
+    painter.dispose();
+  }
+
   final double? x, y;
   @override
   void paint(Canvas canvas, Size size) {
@@ -520,10 +761,32 @@ class _Guides extends CustomPainter {
       canvas.restore();
     }
     if (drop) canvas.drawRect(page, p);
+    if (ghost case final Rect r) {
+      canvas.drawRect(r, Paint()..color = color.withValues(alpha: .17));
+      canvas.drawRect(r, p);
+      chip(
+        canvas,
+        size,
+        r.bottomCenter + const Offset(0, 20),
+        '${display(r.width / scale)} × ${display(r.height / scale)}',
+        const Color(0xff28334d),
+      );
+    }
+    if (hover case final Rect r) {
+      canvas.drawRect(r, p..color = color.withValues(alpha: .6));
+    }
     for (final r in rects) {
       canvas.drawRect(r, p..color = color.withValues(alpha: .62));
     }
     p.color = color;
+    if (refBox != null && !dragging)
+      canvas.drawRect(
+        refBox!,
+        Paint()
+          ..color = const Color(0xffea9743)
+          ..strokeWidth = 2
+          ..style = PaintingStyle.stroke,
+      );
     if (box case final Rect b) {
       canvas.drawRect(b, p);
       if (!locked) {
@@ -540,8 +803,45 @@ class _Guides extends CustomPainter {
     }
     p.color = const Color(0xffff4a9b);
     p.strokeWidth = 1;
-    if (x != null) canvas.drawLine(Offset(x!, 0), Offset(x!, size.height), p);
-    if (y != null) canvas.drawLine(Offset(0, y!), Offset(size.width, y!), p);
+    if (x != null)
+      canvas.drawLine(
+        Offset(x!, math.max(0, page.top)),
+        Offset(x!, math.min(size.height, page.bottom)),
+        p,
+      );
+    if (y != null)
+      canvas.drawLine(
+        Offset(math.max(0, page.left), y!),
+        Offset(math.min(size.width, page.right), y!),
+        p,
+      );
+    for (final m in measure) {
+      final a = page.topLeft + m.from * scale, b = page.topLeft + m.to * scale;
+      final horizontal = a.dy == b.dy;
+      final t = horizontal ? const Offset(0, 4) : const Offset(4, 0);
+      canvas.drawLine(a, b, p);
+      canvas.drawLine(a - t, a + t, p);
+      canvas.drawLine(b - t, b + t, p);
+      chip(
+        canvas,
+        size,
+        (a + b) / 2 + (horizontal ? const Offset(0, -14) : const Offset(21, 0)),
+        display(m.value),
+        const Color(0xffb82270),
+      );
+    }
+    if (dragging && box != null) {
+      final b = box!;
+      final label =
+          '${copying ? "＋  " : ""}X ${display((b.left - page.left) / scale)}   Y ${display((b.top - page.top) / scale)}    ${display(b.width / scale)} × ${display(b.height / scale)}';
+      chip(
+        canvas,
+        size,
+        b.bottomCenter + const Offset(0, 22),
+        label,
+        const Color(0xee26324e),
+      );
+    }
   }
 
   @override

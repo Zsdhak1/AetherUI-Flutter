@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'model.dart';
 
 /// The editor, PNG capture and exported screens use this same component registry.
-class DesignSurface extends StatelessWidget {
+class DesignSurface extends StatefulWidget {
   const DesignSurface({
     super.key,
     required this.design,
@@ -16,6 +16,7 @@ class DesignSurface extends StatelessWidget {
     this.onAction,
     this.onNavigate,
     this.overrides = const {},
+    this.copyPreview = false,
     this.viewport,
   });
   final Design design;
@@ -23,14 +24,67 @@ class DesignSurface extends StatelessWidget {
   final bool interactive;
   final ValueChanged<String>? onAction, onNavigate;
   final Map<String, Rect> overrides;
+  final bool copyPreview;
   final Size? viewport;
   @override
-  Widget build(BuildContext context) {
-    final size = viewport ?? page.size;
-    final theme = AetherThemeData(
+  State<DesignSurface> createState() => _DesignSurfaceState();
+}
+
+/// On a pointer move only rectangles change. Reuse the immutable widget
+/// subtrees and the theme until a document revision changes the layers.
+class _DesignSurfaceState extends State<DesignSurface> {
+  late AetherThemeData theme;
+  late List<Widget> children;
+  void rebuild() {
+    final design = widget.design;
+    theme = AetherThemeData(
       seedColor: colorOf(design.seed),
       brightness: design.dark ? Brightness.dark : Brightness.light,
     );
+    children = [for (final l in widget.page.layers) content(l)];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    rebuild();
+  }
+
+  @override
+  void didUpdateWidget(DesignSurface oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.page != widget.page ||
+        oldWidget.design != widget.design ||
+        oldWidget.interactive != widget.interactive)
+      rebuild();
+  }
+
+  Widget content(Layer l) => ClipRect(
+    child: ExcludeFocus(
+      excluding: !widget.interactive,
+      child: IgnorePointer(
+        ignoring: !widget.interactive,
+        child: Opacity(
+          opacity: l.n('opacity'),
+          child: Component(
+            layer: l,
+            interactive: widget.interactive,
+            onTap: () {
+              if (l.p.containsKey('target') && l.s('target') != '')
+                widget.onNavigate?.call(l.s('target'));
+              widget.onAction?.call(l.id);
+            },
+          ),
+        ),
+      ),
+    ),
+  );
+  @override
+  Widget build(BuildContext context) {
+    final page = widget.page;
+    final size = widget.viewport ?? page.size;
+    final overrides = widget.overrides;
+    final copyPreview = widget.copyPreview;
     final delta = Size(size.width - page.width, size.height - page.height);
     return SizedBox.fromSize(
       size: size,
@@ -46,31 +100,23 @@ class DesignSurface extends StatelessWidget {
               child: Stack(
                 clipBehavior: Clip.hardEdge,
                 children: [
-                  for (final l in page.layers)
+                  for (final (index, l) in page.layers.indexed)
                     if (!l.hidden)
                       Positioned.fromRect(
                         key: ValueKey(l.id),
-                        rect: overrides[l.id] ?? anchored(l, delta),
-                        child: ClipRect(
-                          child: ExcludeFocus(
-                            excluding: !interactive,
-                            child: IgnorePointer(
-                              ignoring: !interactive,
-                              child: Component(
-                                layer: l,
-                                interactive: interactive,
-                                onTap: () {
-                                  if (l.type == 'button' &&
-                                      l.s('target') != '') {
-                                    onNavigate?.call(l.s('target'));
-                                  }
-                                  onAction?.call(l.id);
-                                },
-                              ),
-                            ),
-                          ),
-                        ),
+                        rect:
+                            (copyPreview ? null : overrides[l.id]) ??
+                            anchored(l, delta),
+                        child: children[index],
                       ),
+                  if (copyPreview)
+                    for (final l in page.layers)
+                      if (!l.hidden && overrides.containsKey(l.id))
+                        Positioned.fromRect(
+                          rect: overrides[l.id]!,
+                          key: ValueKey('ghost-${l.id}'),
+                          child: content(l),
+                        ),
                 ],
               ),
             ),
@@ -144,20 +190,30 @@ class _ComponentState extends State<Component> {
               color: color ?? palette.onSurface,
               fontSize: l.n('font'),
               fontWeight: l.flag('bold') ? FontWeight.w700 : FontWeight.w400,
-              height: 1.18,
+              height: l.n('lineHeight'),
+              letterSpacing: l.n('tracking'),
+              fontStyle: l.flag('italic') ? FontStyle.italic : FontStyle.normal,
+              decoration: l.flag('underline')
+                  ? TextDecoration.underline
+                  : TextDecoration.none,
             ),
             overflow: TextOverflow.ellipsis,
             maxLines: 16,
           ),
         );
+      case 'ellipse':
+        final stroke=l.flag('border')?l.n('strokeWidth'):0.0;
+        return ClipOval(child:ColoredBox(color:stroke==0?color!:l.s('stroke').isEmpty?palette.outlineVariant:colorOf(l.s('stroke')),
+          child:Padding(padding:EdgeInsets.all(stroke),child:ClipOval(child:ColoredBox(color:color!)))));
       case 'panel':
         return DecoratedBox(
           decoration: BoxDecoration(
-            color: color,
+            color:color,
             borderRadius: BorderRadius.circular(l.n('radius')),
-            border: l.flag('border')
-                ? Border.all(color: palette.outlineVariant)
-                : null,
+            border:l.flag('border')?Border.all(
+              color:l.s('stroke').isEmpty?palette.outlineVariant:colorOf(l.s('stroke')),
+              width:l.n('strokeWidth'),
+            ):null,
           ),
         );
       case 'card':
@@ -210,6 +266,45 @@ class _ComponentState extends State<Component> {
         return Center(
           child: AetherDivider(axis: Axis.values.byName(l.s('axis'))),
         );
+      case 'ring':
+        return LayoutBuilder(
+          builder: (_, b) {
+            final size = b.biggest.shortestSide;
+            return Center(
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  AetherBusyIndicator(
+                    size: size,
+                    value: number(value),
+                    running: false,
+                    morphing: false,
+                    strokeWidth: math.min(size / 4, l.n('thickness')),
+                    color: color ?? palette.primary,
+                    showTrack: true,
+                  ),
+                  if (l.flag('percentage'))
+                    Text(
+                      '${(number(value) * 100).round()}%',
+                      style: TextStyle(
+                        color: color ?? palette.onSurface,
+                        fontSize: size * .18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      case 'skeleton':
+        return LayoutBuilder(
+          builder: (_, b) => AetherSkeleton(
+            width: b.maxWidth,
+            height: b.maxHeight,
+            active: widget.interactive && l.flag('active'),
+          ),
+        );
       case 'progress':
         return Center(
           child: AetherProgressBar(
@@ -221,6 +316,46 @@ class _ComponentState extends State<Component> {
         );
     }
     final control = switch (l.type) {
+      'iconButton' => AetherIconButton(
+        icon: icon,
+        semanticLabel: l.name,
+        tone: tone,
+        circular: l.flag('circular'),
+        variant: AetherIconButtonVariant.values.byName(l.s('variant')),
+        onPressed: enabled ? widget.onTap : null,
+      ),
+      'fab' => AetherFab(
+        icon: icon!,
+        tone: tone,
+        onPressed: enabled ? widget.onTap : null,
+      ),
+      'combo' => AetherComboBox<int>(
+        items: List.generate(label.split('|').length, (i) => i),
+        labelFor: (i) => label.split('|')[i],
+        value: value! as int,
+        enabled: enabled,
+        searchable: l.flag('searchable'),
+        searchHintText: '搜索',
+        onChanged: setValue,
+      ),
+      'number' => AetherSpinBox(
+        value: (simulated ?? p['amount'])! as int,
+        from: -99999,
+        to: 99999,
+        onChanged: enabled ? setValue : null,
+      ),
+      'textarea' => AetherTextArea(
+        hintText: label,
+        enabled: enabled,
+        minLines: 2,
+        maxLines: 3,
+        showCounter: false,
+      ),
+      'alert' => AetherInlineAlert(
+        message: label,
+        compact: true,
+        tone: AetherFeedbackTone.values.byName(l.s('status')),
+      ),
       'button' => AetherButton(
         label: label,
         variant: AetherButtonVariant.values.byName(l.s('variant')),
@@ -270,13 +405,29 @@ class _ComponentState extends State<Component> {
         final minWidth = switch (l.type) {
           'segments' => label.split('|').length * 86.0,
           'button' => icon == null ? 84.0 : 118.0,
-          'input' => 130.0,
+          'input' || 'combo' || 'number' => 155.0,
+          'fab' => 56.0,
+          'iconButton' => 40.0,
+          'alert' || 'textarea' => 240.0,
           'slider' => 100.0,
           _ => 80.0,
         };
         final w = math.max(minWidth, b.maxWidth);
-        final h = math.max(l.type == 'input' ? 54.0 : 44.0, b.maxHeight);
-        final centered = {'badge', 'tag', 'switch', 'check'}.contains(l.type);
+        final h = math.max(switch (l.type) {
+          'input' || 'combo' || 'number' => 56.0,
+          'fab' => 56.0,
+          'alert' => 64.0,
+          'textarea' => 112.0,
+          _ => 44.0,
+        }, b.maxHeight);
+        final centered = {
+          'badge',
+          'tag',
+          'switch',
+          'check',
+          'fab',
+          'iconButton',
+        }.contains(l.type);
         return FittedBox(
           fit: BoxFit.scaleDown,
           child: SizedBox(
@@ -284,7 +435,7 @@ class _ComponentState extends State<Component> {
             height: h,
             child: centered
                 ? Center(child: control)
-                : l.type == 'button'
+                : l.type == 'button' || l.type == 'alert'
                 ? control
                 : Column(
                     mainAxisAlignment: MainAxisAlignment.center,

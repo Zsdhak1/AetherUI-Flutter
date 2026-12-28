@@ -34,7 +34,9 @@ try{
  const selection=await call('get_selection');
  const cli=JSON.parse(execFileSync(process.execPath,[studio,'cli','get_selection','{}'],{encoding:'utf8'}));
  assert.equal(cli.revision,revision);
- assert.equal(Object.keys((await call('list_components')).components).length,15);
+ const components=(await call('list_components')).components;
+ assert.equal(Object.keys(components).length,24);
+ assert.ok(components.ring && components.combo && components.number);
  assert.ok((await call('export_flutter')).dart.includes('DesignPlayer'));
  await call('get_canvas_preview');
  await call('validate_layout');
@@ -46,11 +48,12 @@ try{
  assert.equal(unauthorized.status,403);
  const denied=state.pages[0].layers[0].id;
  await call('apply_edits',{revision,label:'out of scope',edits:[{op:'move',dx:1,dy:2},{op:'patch',ids:[denied],props:{x:550}}]},true);
+ await call('align_distribute',{revision,label:'scope',mode:'sameWidth',ids:[selection.layers[0].id,denied]},true);
  await call('create_component',{revision,label:'no insert',type:'text'},true);
  await call('update_properties',{revision,label:'unlock',props:{aiLocked:false}},true);
  await call('move_resize',{revision:'expired',label:'old',x:500},true);
  assert.equal((await call('get_selection')).revision,revision);
- const reply=await call('apply_edits',{revision,label:'统一连接按钮',edits:[{op:'move',dx:6,dy:4},{op:'patch',props:{text:'设备参数'}}]});
+ const reply=await call('apply_edits',{revision,label:'统一连接按钮',edits:[{op:'align',mode:'bounds',x:selection.layers[0].props.x+6,y:selection.layers[0].props.y+4},{op:'patch',props:{text:'设备参数'}}]});
  assert.equal(reply.status,'waiting_for_user_review');
  const pending=await call('get_selection');
  assert.equal(pending.layers[0].props.text,'设备参数');

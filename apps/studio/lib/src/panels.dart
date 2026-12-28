@@ -1,6 +1,21 @@
 part of '../main.dart';
 
 const chinese = {
+  'opacity': '不透明度',
+  'stroke': '描边颜色',
+  'strokeWidth': '描边宽度',
+  'tracking': '字间距',
+  'lineHeight': '行高倍数',
+  'italic': '斜体',
+  'underline': '下划线',
+  'percentage': '显示百分比',
+  'amount': '数值',
+  'status': '提示类别',
+  'info': '信息',
+  'active': '预览时动效',
+  'circular': '圆形',
+  'standard': '标准',
+  'searchable': '支持搜索',
   'text': '文字',
   'font': '字号',
   'color': '颜色',
@@ -142,14 +157,30 @@ extension _Panels on _StudioState {
           child: AetherSegmentedControl<int>(
             size: small,
             segments: const [
-              AetherSegment(value: 0, label: '组件', icon: I.widgets),
-              AetherSegment(value: 1, label: '图层', icon: I.layers),
+              AetherSegment(value: 0, label: '组件'),
+              AetherSegment(value: 2, label: '组合块'),
+              AetherSegment(value: 1, label: '图层'),
             ],
             value: tab,
             onChanged: (v) => update(() => tab = v),
           ),
         ),
-        if (tab == 0) ...[
+        if (tab == 2) ...[
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+              children: [
+                button(
+                  '打开关节示例',
+                  () => unawaited(replace('telemetry')),
+                  icon: I.dashboard,
+                ),
+                heading('拖入画布 · 可取消组合'),
+                for (final b in StudioBlock.values) blockPreview(b),
+              ],
+            ),
+          ),
+        ] else if (tab == 0) ...[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: AetherTextField(
@@ -166,7 +197,19 @@ extension _Panels on _StudioState {
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
               children: [
                 for (final (group, types) in const [
-                  ('基础', ['text', 'panel', 'icon', 'image', 'divider', 'card']),
+                  (
+                    '基础',
+                    [
+                      'text',
+                      'panel',
+                      'icon',
+                      'image',
+                      'divider',
+                      'card',
+                      'ellipse',
+                      'iconButton',
+                    ],
+                  ),
                   (
                     '交互',
                     [
@@ -176,9 +219,16 @@ extension _Panels on _StudioState {
                       'slider',
                       'input',
                       'segments',
+                      'combo',
+                      'number',
+                      'fab',
+                      'textarea',
                     ],
                   ),
-                  ('状态', ['progress', 'badge', 'tag']),
+                  (
+                    '状态',
+                    ['progress', 'ring', 'badge', 'tag', 'alert', 'skeleton'],
+                  ),
                 ])
                   if (found.any((e) => types.contains(e.key))) ...[
                     heading(group),
@@ -203,70 +253,92 @@ extension _Panels on _StudioState {
             ),
           ),
         ] else ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: AetherTextField(
+              controller: layerFilter,
+              size: small,
+              leadingIcon: I.search,
+              clearable: true,
+              hintText: '搜索图层',
+              onChanged: (_) => update(() {}),
+            ),
+          ),
           Expanded(
             child: ListView(
               children: [
                 for (final l in e.page.layers.reversed)
-                  Material(
-                    color: e.visible.selection.contains(l.id)
-                        ? c.primaryContainer
-                        : Colors.transparent,
-                    child: InkWell(
-                      onTap: () => guard(() {
-                        final prev = e.current.selection;
-                        e.select(
-                          HardwareKeyboard.instance.isShiftPressed
-                              ? (prev.contains(l.id)
-                                    ? prev.difference({l.id})
-                                    : {...prev, l.id})
-                              : {l.id},
-                          individual: true,
-                        );
-                      }),
-                      onSecondaryTapDown: (d) {
-                        guard(() => e.select([l.id]));
-                        canvasMenu(d.globalPosition);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
-                        child: Row(
-                          children: [
-                            AetherIcon(
-                              l.group == '' ? catalog[l.type]!.icon : I.layers,
-                              size: 16,
-                              color: c.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 7),
-                            Expanded(
-                              child: Text(
-                                l.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: l.hidden ? c.outline : c.onSurface,
-                                  fontSize: 12,
+                  if (layerFilter.text.trim().isEmpty ||
+                      l.name.toLowerCase().contains(
+                        layerFilter.text.trim().toLowerCase(),
+                      ) ||
+                      catalog[l.type]!.title.contains(layerFilter.text.trim()))
+                    Material(
+                      color: e.visible.selection.contains(l.id)
+                          ? c.primaryContainer
+                          : Colors.transparent,
+                      child: InkWell(
+                        onTap: () => guard(() {
+                          final prev = e.current.selection;
+                          e.select(
+                            HardwareKeyboard.instance.isShiftPressed
+                                ? (prev.contains(l.id)
+                                      ? prev.difference({l.id})
+                                      : {...prev, l.id})
+                                : {l.id},
+                            individual: true,
+                          );
+                        }),
+                        onSecondaryTapDown: (d) {
+                          guard(() => e.select([l.id]));
+                          canvasMenu(d.globalPosition);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+                          child: Row(
+                            children: [
+                              AetherIcon(
+                                l.group == ''
+                                    ? catalog[l.type]!.icon
+                                    : I.layers,
+                                size: 16,
+                                color: c.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(
+                                  l.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: l.hidden ? c.outline : c.onSurface,
+                                    fontSize: 12,
+                                  ),
                                 ),
                               ),
-                            ),
-                            if (l.flag('aiLocked'))
-                              AetherIcon(I.shield, color: c.primary, size: 13),
-                            tool(
-                              l.hidden ? I.visibilityOff : I.visibility,
-                              l.hidden ? '显示' : '隐藏',
-                              l.locked
-                                  ? null
-                                  : () => patch({'hidden': !l.hidden}, l),
-                            ),
-                            tool(
-                              l.locked ? I.lock : I.lockOpen,
-                              l.locked ? '解锁' : '锁定',
-                              () => patch({'locked': !l.locked}, l),
-                            ),
-                          ],
+                              if (l.flag('aiLocked'))
+                                AetherIcon(
+                                  I.shield,
+                                  color: c.primary,
+                                  size: 13,
+                                ),
+                              tool(
+                                l.hidden ? I.visibilityOff : I.visibility,
+                                l.hidden ? '显示' : '隐藏',
+                                l.locked
+                                    ? null
+                                    : () => patch({'hidden': !l.hidden}, l),
+                              ),
+                              tool(
+                                l.locked ? I.lock : I.lockOpen,
+                                l.locked ? '解锁' : '锁定',
+                                () => patch({'locked': !l.locked}, l),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
               ],
             ),
           ),
@@ -282,11 +354,82 @@ extension _Panels on _StudioState {
                 '下移一层',
                 () => run('order', {'direction': 'down'}),
               ),
-              tool(I.contentCopy, '复制图层', () => run('duplicate')),
+              tool(I.contentCopy, '复制图层', duplicate),
               tool(I.delete, '删除图层', () => run('delete')),
             ]),
         ],
       ],
+    );
+  }
+
+  Widget blockPreview(StudioBlock b) {
+    final layers = blockLayers(b, dark: e.visible.doc.dark);
+    final size = bounds(layers).size;
+    final page = Sheet(
+      b.title,
+      width: size.width + 24,
+      height: size.height + 24,
+      layers: layers,
+    );
+    for (final l in layers) {
+      l.p.addAll(geometry(l.rect.shift(const Offset(12, 12))));
+    }
+    final type = 'block:${b.name}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Draggable<String>(
+        data: type,
+        dragAnchorStrategy: pointerDragAnchorStrategy,
+        feedback: Material(
+          borderRadius: BorderRadius.circular(8),
+          color: c.primaryContainer,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(b.title),
+          ),
+        ),
+        child: Material(
+          color: c.surfaceContainer,
+          borderRadius: BorderRadius.circular(10),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: ValueKey(type),
+            onTap: () => insert(type),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: 78,
+                  width: double.infinity,
+                  child: IgnorePointer(
+                    child: FittedBox(
+                      fit: BoxFit.contain,
+                      child: DesignSurface(design: e.visible.doc, page: page),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          b.title,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      AetherIcon(I.add, size: 16, color: c.primary),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -361,42 +504,34 @@ extension _Panels on _StudioState {
         labels?[item] ?? chinese[item] ?? (item == '' ? '无' : item);
     return setting(
       label,
-      DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: value,
-          isDense: true,
-          icon: const AetherIcon(I.expandMore, size: 16),
-          isExpanded: true,
-          menuMaxHeight: 320,
-          items: [
-            for (final item in items)
-              DropdownMenuItem(
-                value: item,
-                child: Row(
-                  children: [
-                    if (label == '图标' && item != '') ...[
-                      AetherIcon(I.values.byName(item), size: 16),
-                      const SizedBox(width: 5),
-                    ],
-                    Expanded(
-                      child: Text(
-                        display(item),
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-          onChanged: (v) {
-            if (v != null) change(v);
-          },
-        ),
+      AetherComboBox<String>(
+        key: ValueKey('option-$label'),
+        items: items,
+        value: value,
+        size: small,
+        searchable: items.length > 8,
+        searchHintText: '输入关键词',
+        leadingIcon: label == '图标' && value.isNotEmpty
+            ? I.values.byName(value)
+            : null,
+        labelFor: display,
+        onChanged: (item) {
+          if (item != null) change(item);
+        },
       ),
     );
   }
 
+  Widget well(String value, ValueChanged<String> set) => AetherColorWell(
+    value: value.isEmpty ? c.primary : colorOf(value),
+    showHex: false,
+    alphaEnabled: false,
+    size: small,
+    onChanged: (_) {},
+    onCommit: (color) => set(
+      '#' + color.toARGB32().toRadixString(16).substring(2).toUpperCase(),
+    ),
+  );
   Widget swatches(
     String value,
     ValueChanged<String> change, {
@@ -460,7 +595,7 @@ extension _Panels on _StudioState {
           Expanded(
             child: PropertyField(
               fmt(n),
-              (v) => guard(() => change(k, double.parse(v))),
+              (v) => guard(() => change(k, AetherNumericParser.parse(v))),
               key: ValueKey(k),
             ),
           ),
@@ -473,6 +608,16 @@ extension _Panels on _StudioState {
         children: [cell(k1, first), const SizedBox(width: 9), cell(k2, second)],
       ),
     );
+  }
+
+  Widget boundsFields(Rect initial,void Function(String,double) change){
+    return ValueListenableBuilder<Rect?>(valueListenable:liveBounds,builder:(_,live,_){
+      final r=live??initial;
+      return Column(children:[
+        pair('X','Y',r.left,r.top,change),
+        pair('W','H',r.width,r.height,change),
+      ]);
+    });
   }
 
   Widget inspector() {
@@ -494,7 +639,7 @@ extension _Panels on _StudioState {
             Expanded(
               child: Text(
                 l == null
-                    ? (layers.isEmpty ? '画布设置' : '已选 ${layers.length} 项')
+                    ? (layers.isEmpty ? '画布设置' : '${unitCount} 对象 · ${layers.length} 层')
                     : catalog[l.type]!.title,
                 style: const TextStyle(
                   fontSize: 15,
@@ -503,7 +648,7 @@ extension _Panels on _StudioState {
               ),
             ),
             if (layers.isNotEmpty) ...[
-              tool(I.contentCopy, '复制', () => run('duplicate')),
+              tool(I.contentCopy, '复制', duplicate),
               tool(I.delete, '删除', () => run('delete')),
             ],
           ],
@@ -539,7 +684,15 @@ extension _Panels on _StudioState {
                 ),
             ],
           ),
-          heading('背景色'),
+          Row(
+            children: [
+              Expanded(child: heading('背景色')),
+              well(
+                page.background,
+                (v) => run('resizePage', {'background': v}),
+              ),
+            ],
+          ),
           PropertyField(
             page.background,
             (v) => run('resizePage', {'background': v}),
@@ -553,7 +706,12 @@ extension _Panels on _StudioState {
           ),
           const SizedBox(height: 16),
           line(),
-          heading('Aether UI 主题'),
+          Row(
+            children: [
+              Expanded(child: heading('Aether UI 主题')),
+              well(e.visible.doc.seed, (v) => run('theme', {'seed': v})),
+            ],
+          ),
           PropertyField(e.visible.doc.seed, (v) => run('theme', {'seed': v})),
           const SizedBox(height: 10),
           swatches(e.visible.doc.seed, (v) => run('theme', {'seed': v})),
@@ -585,47 +743,20 @@ extension _Panels on _StudioState {
             heading('图层名称'),
             PropertyField(l.name, (v) => patch({'name': v}, l)),
             heading('位置与尺寸'),
-            pair(
-              'X',
-              'Y',
-              l.n('x'),
-              l.n('y'),
-              (k, v) => patch({k.toLowerCase(): v}, l),
-            ),
-            pair(
-              'W',
-              'H',
-              l.n('w'),
-              l.n('h'),
-              (k, v) => patch({k.toLowerCase(): v}, l),
-            ),
+            boundsFields(l.rect,(k,v)=>patch({k.toLowerCase():v},l)),
             const SizedBox(height: 10),
             line(),
             heading('组件属性'),
-            for (final key in catalog[l.type]!.props.keys) property(l, key),
+            for (final key in catalog[l.type]!.props.keys)
+              if (!{'stroke', 'strokeWidth'}.contains(key) || l.flag('border'))
+                property(l, key),
+            property(l, 'opacity'),
             const SizedBox(height: 10),
             line(),
             heading('尺寸适配'),
             for (final key in ['anchorX', 'anchorY']) property(l, key),
           ] else ...[
-            heading('对齐与分布'),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                for (final a in alignments.entries)
-                  tool(
-                    a.value.$1,
-                    a.value.$2,
-                    () => run('align', {'mode': a.key}, a.value.$2),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            button('组合', () => run('group')),
-            const SizedBox(height: 6),
-            button('取消组合', () => run('ungroup')),
-            const SizedBox(height: 12),
+            groupInspector(),
             for (final k in [
               'color',
               'tone',
@@ -634,6 +765,11 @@ extension _Panels on _StudioState {
               'pill',
               'bold',
               'enabled',
+              'opacity',
+              'italic',
+              'underline',
+              'tracking',
+              'lineHeight',
             ])
               if (layers.every((i) => i.p.containsKey(k)))
                 property(layers.first, k, multi: true),
@@ -657,6 +793,7 @@ extension _Panels on _StudioState {
   Widget property(Layer l, String key, {bool multi = false}) {
     final label = chinese[key] ?? key;
     final value = l.p[key];
+    final mixed=multi&&e.selected.any((other)=>other.p[key]!=value);
     void set(Object? v) => patch({key: v}, multi ? null : l);
     if (key == 'asset') {
       return button('选择图片', () => unawaited(pickImage(l)), icon: I.image);
@@ -671,39 +808,60 @@ extension _Panels on _StudioState {
       );
     }
     final items = choices(key, l.type);
-    if (items.isNotEmpty) return option(label, l.s(key), items, set);
-    if (value is bool) return toggleRow(label, value, set);
+    if (items.isNotEmpty)return option(mixed?'$label · 混合':label,l.s(key),items,set);
+    if (value is bool) return toggleRow(mixed?'$label · 混合':label, value, set);
     final field = PropertyField(
-      fmt(value),
-      (v) => guard(() => set(value is num ? num.parse(v) : v)),
+      mixed?'':fmt(value),
+      (v) => guard(() {
+        if (value is num) {
+          final result = AetherNumericParser.parse(v);
+          set(result == result.roundToDouble() ? result.toInt() : result);
+        } else {
+          set(v);
+        }
+      }),
       key: ValueKey('prop-$key'),
-      hint: key == 'color' ? '#RRGGBB' : null,
+      hint: mixed?'多种值':key == 'color' ? '#RRGGBB' : null,
     );
     if (key == 'text') {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           field,
-          if (l.type == 'segments')
+          if (l.type == 'segments' || l.type == 'combo')
             const Text('用 | 分隔 2–8 个选项', style: TextStyle(fontSize: 11)),
         ],
       );
     }
-    if (key == 'value') {
+    if (key == 'value' || key == 'opacity') {
       return Column(
         children: [
-          setting('数值 0–1', field),
-          _Fraction(value: l.n('value'), onChange: set),
+          setting(key == 'opacity' ? '不透明度' : '数值 0–1', field),
+          _Fraction(value: l.n(key), onChange: set),
         ],
       );
     }
-    if (key == 'color') {
+    if (key == 'color' || key == 'stroke') {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          setting(label, field),
+          setting(
+            label,
+            Row(
+              children: [
+                Expanded(child: field),
+                const SizedBox(width: 6),
+                well(value! as String, set),
+              ],
+            ),
+          ),
           const SizedBox(height: 6),
-          swatches(value as String, set, clearable: l.type != 'panel'),
+          swatches(
+            value as String,
+            set,
+            clearable:
+                key == 'stroke' || !{'panel', 'ellipse'}.contains(l.type),
+          ),
           const SizedBox(height: 6),
         ],
       );
@@ -733,24 +891,12 @@ class _FractionState extends State<_Fraction> {
   }
 
   @override
-  Widget build(BuildContext context) => Listener(
-    onPointerDown: (_) => dragging = true,
-    onPointerUp: (_) => finish(),
-    onPointerCancel: (_) => setState(() {
-      temp = null;
-      dragging = false;
-    }),
-    child: AetherSlider(
-      value: temp ?? widget.value,
-      divisions: 100,
-      decimals: 2,
-      onChanged: (v) {
-        if (dragging) {
-          setState(() => temp = v);
-        } else {
-          widget.onChange(v);
-        }
-      },
-    ),
+  Widget build(BuildContext context)=>AetherSlider(
+    value:temp??widget.value,divisions:100,decimals:2,
+    onChangeStart:(_)=>dragging=true,
+    onChanged:(v){
+     if(dragging){setState(()=>temp=v);}else{widget.onChange(v);}
+    },
+    onChangeEnd:(_)=>finish(),
   );
 }

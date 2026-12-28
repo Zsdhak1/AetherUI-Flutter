@@ -15,7 +15,9 @@ import 'package:material_ui/material_ui.dart';
 import 'src/bridge.dart';
 import 'src/canvas.dart';
 import 'src/example.dart';
+import 'src/templates.dart';
 
+part 'src/arrangement.dart';
 part 'src/panels.dart';
 part 'src/shell.dart';
 
@@ -51,16 +53,14 @@ class _AppState extends State<StudioApp> {
       debugShowCheckedModeBanner: false,
       theme: theme.toThemeData(),
       themeAnimationDuration: Duration.zero,
-      home: AetherTheme(
-        data: theme,
-        child: AetherOverlayHost(
-          child: Studio(
-            window: widget.window,
-            initial: widget.initial,
-            home: home,
-            roots: roots,
-            toggle: () => setState(() => light = !light),
-          ),
+      builder: (ctx, child) => AetherTheme(data: theme, child: child!),
+      home: AetherOverlayHost(
+        child: Studio(
+          window: widget.window,
+          initial: widget.initial,
+          home: home,
+          roots: roots,
+          toggle: () => setState(() => light = !light),
         ),
       ),
     );
@@ -91,6 +91,7 @@ class _StudioState extends State<Studio> {
   final art = GlobalKey<ArtboardState>();
   final captureKey = GlobalKey();
   final zoom = ValueNotifier<double>(1);
+  final liveBounds=ValueNotifier<Rect?>(null);
   final paneScroll = ScrollController();
   final tabs = ScrollController();
   final notices = GlobalKey<ScaffoldMessengerState>();
@@ -155,8 +156,72 @@ class _StudioState extends State<Studio> {
   int tab = 0;
   String filter = '', notice = '';
   List<Json> clipboard = [];
+  int pasteCount = 0;
+  String? repeatToken;
+  Offset repeatOffset = const Offset(16, 16);
+  String alignmentRef = 'selection';
+  String? keyLayer;
+  String get referenceId {
+    if (e.visible.selection.contains(keyLayer)) return keyLayer!;
+    return e.visible.selection.firstOrNull ?? '';
+  }
+
+  double horizontalGap = 16, verticalGap = 16;
+  int columns = 2;
+  int get unitCount => layoutUnits(e.selected).length;
+  int get columnCount => columns.clamp(1, math.max(1, unitCount));
+  void align(String mode, [Json extra = const {}]) {
+    final ref =
+        alignmentRef == 'key' &&
+            !{
+              'left',
+              'right',
+              'top',
+              'bottom',
+              'centerX',
+              'centerY',
+              'center',
+              'sameSize',
+              'sameHeight',
+              'sameWidth',
+            }.contains(mode)
+        ? 'selection'
+        : alignmentRef;
+    run('align', {
+      'mode': mode,
+      'reference': ref,
+      if (referenceId.isNotEmpty) 'keyId': referenceId,
+      'gapX': horizontalGap,
+      'gapY': verticalGap,
+      'columns': columnCount,
+      if (mode == 'gapX' || mode == 'gapY')
+        'gap': mode == 'gapX' ? horizontalGap : verticalGap,
+      ...extra,
+    }, alignments[mode]?.$2 ?? layoutNames[mode] ?? '排列');
+  }
+
+  void duplicate() {
+    final delta = e.token == repeatToken ? repeatOffset : const Offset(16, 16);
+    run('duplicate', {'dx': delta.dx, 'dy': delta.dy});
+  }
+
+  void cycleSelection(bool backwards) {
+    final ids = layoutUnits(e.page.layers.where((l) => !l.hidden && !l.locked))
+        .map((u) => u.members.first.id)
+        .toList();
+    if (ids.isEmpty) return;
+    final i = ids.indexWhere(e.current.selection.contains);
+    e.select([
+      ids[(i < 0
+              ? (backwards ? ids.length - 1 : 0)
+              : i + (backwards ? -1 : 1)) %
+          ids.length],
+    ]);
+  }
+
   Json? brush;
   final search = TextEditingController();
+  final layerFilter = TextEditingController();
   bool get typing {
     final ctx = FocusManager.instance.primaryFocus?.context;
     return ctx?.widget is EditableText ||
@@ -234,13 +299,16 @@ class _StudioState extends State<Studio> {
   void dispose() {
     HardwareKeyboard.instance.removeHandler(keys);
     e.removeListener(changed);
+    widget.window?.dispose();
     draftLock?.closeSync();
     unawaited(bridge.stop());
     if (widget.initial == null) e.dispose();
     zoom.dispose();
+    liveBounds.dispose();
     tabs.dispose();
     paneScroll.dispose();
     search.dispose();
+    layerFilter.dispose();
     super.dispose();
   }
 
@@ -267,8 +335,34 @@ class _StudioState extends State<Studio> {
     }
   }
 
-  void submit(List<Json> edits, String label) =>
-      guard(() => e.apply(edits, label: label));
+  void submit(List<Json> edits, String label) => guard(() {
+    final token = e.token;
+    final repeat =
+        token == repeatToken &&
+        edits.isNotEmpty &&
+        edits.every(
+          (op) =>
+              op['op'] == 'move' ||
+              op['op'] == 'patch' &&
+                  asMap(op['props']).keys.every(
+                    (k) => k == 'x' || k == 'y' || k == 'w' || k == 'h',
+                  ),
+        );
+    final previous = repeat && e.selected.isNotEmpty
+        ? bounds(e.selected).topLeft
+        : null;
+    e.apply(edits, label: label);
+    if (edits.length == 1 && edits.first['op'] == 'duplicate') {
+      repeatToken = e.token;
+      repeatOffset = Offset(
+        number(edits.first['dx'] ?? 16),
+        number(edits.first['dy'] ?? 16),
+      );
+    } else if (previous != null && e.selected.isNotEmpty) {
+      repeatOffset += bounds(e.selected).topLeft - previous;
+      repeatToken = e.token;
+    }
+  });
   void run(String op, [Json args = const {}, String? label]) => submit([
     {'op': op, ...args},
   ], label ?? opLabels[op] ?? op);
@@ -294,9 +388,18 @@ class _StudioState extends State<Studio> {
 
   void insert(String type, [Offset? point]) {
     if (reviewing) return;
-    final spec = catalog[type]!;
     final offset = (e.page.layers.length % 8) * 12.0;
     final wanted = point ?? e.page.size.center(Offset(offset, offset));
+    if (type.startsWith('block:')) {
+      final block = StudioBlock.values.byName(type.substring(6));
+      submit(
+        placeBlock(block, e.page, e.current.doc.dark, wanted),
+        '插入${block.title}',
+      );
+      update(() => hand = false);
+      return;
+    }
+    final spec = catalog[type]!;
     final x = (wanted.dx - spec.w / 2)
         .clamp(0.0, math.max(0.0, e.page.width - spec.w))
         .round();
@@ -401,11 +504,17 @@ class _StudioState extends State<Studio> {
       design = readDesign(File(f.path));
       if (f.path.toLowerCase().endsWith('.aether')) next = f.path;
     } else {
-      design = kind == 'example' ? example() : Design();
+      design = kind == 'example'
+          ? example()
+          : kind == 'telemetry'
+          ? telemetryExample()
+          : Design();
     }
     if (!mounted) return;
     path = next;
-    unnamed = kind == 'example'
+    unnamed = kind == 'telemetry'
+        ? '示例 · 关节监测'
+        : kind == 'example'
         ? '示例 · 工作站'
         : kind == 'open'
         ? '导入的设计'
@@ -455,12 +564,37 @@ class _StudioState extends State<Studio> {
   });
   void copy() {
     if (e.selected.isEmpty) return;
+    pasteCount = 0;
     clipboard = [for (final l in e.selected) l.clone().toJson()];
     tell('已复制 ${clipboard.length} 个组件');
   }
 
-  void paste() {
-    if (clipboard.isNotEmpty) run('paste', {'layers': clipboard});
+  void paste({Offset? at, bool inPlace = false}) {
+    if (clipboard.isEmpty) return;
+    final r = bounds(clipboard.map(Layer.parse));
+    final step = (pasteCount + 1) * 16.0;
+    Offset offset = at != null
+        ? at - r.topLeft
+        : inPlace
+        ? Offset.zero
+        : Offset(step, step);
+    if (!inPlace) {
+      double fit(double value, double start, double length, double limit) {
+        if (length > limit) return -start;
+        if (value + start + length <= limit && value + start >= 0) return value;
+        return at != null
+            ? (value + start).clamp(0.0, limit - length) - start
+            : ((value + start) % (limit - length + 1)).floorToDouble() - start;
+      }
+
+      offset = Offset(
+        fit(offset.dx, r.left, r.width, e.page.width),
+        fit(offset.dy, r.top, r.height, e.page.height),
+      );
+    }
+    final previous = e.token;
+    run('paste', {'layers': clipboard, 'dx': offset.dx, 'dy': offset.dy});
+    if (!inPlace && at == null && previous != e.token) pasteCount++;
   }
 
   void paintFormat() {
@@ -533,6 +667,10 @@ class _StudioState extends State<Studio> {
       return false;
     }
     final k = event.logicalKey;
+    if (k == LogicalKeyboardKey.escape && art.currentState?.dragging == true) {
+      art.currentState!.cancelDrag();
+      return true;
+    }
     if (preview) {
       if (k == LogicalKeyboardKey.escape || k == LogicalKeyboardKey.f5) {
         if (event is KeyDownEvent) play(false);
@@ -582,14 +720,33 @@ class _StudioState extends State<Studio> {
         case LogicalKeyboardKey.keyG:
           run(shift ? 'ungroup' : 'group');
         case LogicalKeyboardKey.keyD:
-          run('duplicate');
+          duplicate();
+        case LogicalKeyboardKey.bracketLeft:
+          run('order', {'direction': shift ? 'back' : 'down'});
+        case LogicalKeyboardKey.bracketRight:
+          run('order', {'direction': shift ? 'front' : 'up'});
+        case LogicalKeyboardKey.keyL:
+          if (e.selected.isNotEmpty)
+            patch({'locked': !e.selected.every((l) => l.locked)});
+        case LogicalKeyboardKey.keyB:
+          if (e.selected.isNotEmpty &&
+              e.selected.every((l) => l.type == 'text'))
+            patch({'bold': !e.selected.every((l) => l.flag('bold'))});
+        case LogicalKeyboardKey.digit1:
+          art.currentState?.zoomToSelection();
+        case LogicalKeyboardKey.equal:
+        case LogicalKeyboardKey.numpadAdd:
+          art.currentState?.scaleBy(1.25);
+        case LogicalKeyboardKey.minus:
+        case LogicalKeyboardKey.numpadSubtract:
+          art.currentState?.scaleBy(.8);
         case LogicalKeyboardKey.keyC:
           copy();
         case LogicalKeyboardKey.keyX:
           copy();
           run('delete');
         case LogicalKeyboardKey.keyV:
-          paste();
+          paste(inPlace: shift);
         case LogicalKeyboardKey.digit0:
           art.currentState?.reset();
         default:
@@ -609,6 +766,11 @@ class _StudioState extends State<Studio> {
       return true;
     }
     switch (k) {
+      case LogicalKeyboardKey.tab:
+        cycleSelection(shift);
+      case LogicalKeyboardKey.f2:
+        if (e.selected.length == 1 && !e.selected.single.locked)
+          editLayer(e.selected.single);
       case LogicalKeyboardKey.escape:
         e.select({});
         update(() {
@@ -662,5 +824,12 @@ const styleKeys = [
   'pill',
   'variant',
   'thickness',
+  'opacity',
+  'stroke',
+  'strokeWidth',
+  'italic',
+  'underline',
+  'tracking',
+  'lineHeight',
   'border',
 ];
