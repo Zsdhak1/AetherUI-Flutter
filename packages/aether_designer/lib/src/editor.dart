@@ -315,8 +315,9 @@ class Editor extends ChangeNotifier {
       return;
     }
     if (ai && op == 'paste') invalid('不允许读取本地剪贴板');
+    // Snapshot targets before a command mutates the frame's selection.
     final ids = cmd['ids'] == null
-        ? f.selection
+        ? f.selection.toSet()
         : asList(cmd['ids']).map(str).toSet();
     final nodes = layers.where((l) => ids.contains(l.id)).toList();
     if (op != 'paste' && (ids.isEmpty || nodes.length != ids.length)) {

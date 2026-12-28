@@ -10,9 +10,43 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'studio_test.dart' show start, settle;
+import 'studio_test.dart' show start, settle, screenshot, capture, fonts;
 
 void main() {
+  if (capture) setUpAll(fonts);
+  testWidgets('Delete and Ctrl+X use a stable selection and can be undone', (
+    t,
+  ) async {
+    final e = Editor(example());
+    final count = e.page.layers.length;
+    final id = e.page.layers.last.id;
+    e.select([id]);
+    await start(t, e);
+    await t.sendKeyEvent(LogicalKeyboardKey.delete);
+    await settle(t);
+    expect(e.page.layers, hasLength(count - 1));
+    expect(e.selected, isEmpty);
+    expect(find.textContaining('Concurrent modification'), findsNothing);
+    await screenshot(t, 'after-delete');
+    Future<void> ctrl(LogicalKeyboardKey k) async {
+      await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await t.sendKeyEvent(k);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await settle(t);
+    }
+
+    await ctrl(LogicalKeyboardKey.keyZ);
+    expect(e.selected.single.id, id);
+    await ctrl(LogicalKeyboardKey.keyX);
+    expect(e.page.layers, hasLength(count - 1));
+    expect(e.selected, isEmpty);
+    await ctrl(LogicalKeyboardKey.keyV);
+    expect(e.page.layers, hasLength(count));
+    expect(e.selected.single.id, isNot(id));
+    expect(e.selected.single.s('text'), '连接设置');
+    expect(find.textContaining('Concurrent modification'), findsNothing);
+  });
+
   testWidgets(
     'Library drag, double click, commit, field focus and keyboard protection',
     (t) async {

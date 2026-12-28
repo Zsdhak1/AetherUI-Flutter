@@ -1,5 +1,20 @@
 # AetherUI-Flutter 进度检查点
 
+## Aether Studio 0.1.2+3 · 删除与剪切修复
+
+- 已复现单选删除时的 Concurrent modification during iteration。无显式 ids 时，操作目标与选区原先共用同一集合。现先复制目标 ID，再更新图层和选区。
+- 新增单选删除、局部删除、多选清空、AI 成组删除和快捷键剪贴回归覆盖，含撤销、重做与原稿保护。Studio 24 项测试、静态分析及 Windows x64 Release 通过。
+- [删除后画布](studio-after-delete.png) 为 Flutter 离屏测试截图，工作站数据为模拟值。构建基于 b3ebffb 加未提交修复，未接管真实窗口。
+
+
+## Aether Studio 0.1.1+2 · 存储与协作修复
+
+- 现场错误为创建 Local/AetherStudio 失败，系统错误 5。目录最初不存在，当前账户已能创建、写入和清理文件。原出错进程的权限原因未复现。
+- 通过 storage.dart 选取实际可写目录。桥接写入时可再次回退。Node MCP / CLI 和 Studio 使用相同的候选目录。协作弹窗显示生效路径。
+- 20 项 Studio 测试通过，覆盖目录冲突、失败重试、旧草稿优先、默认和备用目录下的 MCP/CLI 实际通信。当前 Codex 已另用 get_selection 读到运行在真实用户数据目录的临时测试实例。静态分析和 Windows x64 Release 构建通过。
+- [协作弹窗](studio-collaboration.png) 为 Flutter 离屏测试截图，显示测试目录和模拟工作站。未操作用户窗口。无 Git 提交号。
+
+
 ## Aether Studio 0.1.0+1 · 首版（2026-12-26）
 
 - apps/studio 为独立 Windows 应用。packages/aether_designer 提供 15 种组件、设计文档、批量指令、历史、预览和导出运行时。tools/aether_mcp 实现 stdio MCP 和本机 CLI。原 Gallery 与 WOD Client 业务逻辑未作改动。

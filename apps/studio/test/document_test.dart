@@ -22,6 +22,60 @@ void main() {
     return e;
   }
 
+  test('Delete selected layer, restore selection on undo, redo', () {
+    final e = elements();
+    final id = e.page.layers[1].id;
+    e.select([id]);
+    e.apply([
+      {'op': 'delete'},
+    ]);
+    expect(e.page.layers, hasLength(2));
+    expect(e.current.selection, isEmpty);
+    e.undo();
+    expect(e.selected.single.id, id);
+    e.redo();
+    expect(e.page.layers, hasLength(2));
+    expect(e.current.selection, isEmpty);
+  });
+
+  test('Deleting by IDs retains other selected layers', () {
+    final e = elements();
+    final ids = e.current.selection.toList();
+    e.apply([
+      {
+        'op': 'delete',
+        'ids': [ids.first],
+      },
+    ]);
+    expect(e.current.selection, unorderedEquals(ids.skip(1)));
+    e.apply([
+      {'op': 'delete'},
+    ]);
+    expect(e.page.layers, isEmpty);
+    expect(e.current.selection, isEmpty);
+  });
+
+  test('AI group delete proposal preserves original until accepted', () {
+    final e = elements();
+    e.apply([
+      {'op': 'group'},
+    ]);
+    e.apply(
+      [
+        {'op': 'delete'},
+      ],
+      ai: true,
+      expected: e.token,
+    );
+    expect(e.current.selected, hasLength(3));
+    expect(e.pending!.page.layers, isEmpty);
+    expect(e.pending!.selection, isEmpty);
+    e.decide(true);
+    expect(e.page.layers, isEmpty);
+    e.undo();
+    expect(e.selected, hasLength(3));
+  });
+
   test(
     'Spacing, grouping, duplicate and group identities survive serialization',
     () {
