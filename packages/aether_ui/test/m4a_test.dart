@@ -842,6 +842,228 @@ void main() {
     },
   );
 
+  testWidgets('slider pairs pointer callbacks across cancel, keys and reset', (
+    t,
+  ) async {
+    var value = 0.0;
+    final starts = <double>[], ends = <double>[];
+    await t.pumpWidget(
+      app(
+        StatefulBuilder(
+          builder: (_, setState) => AetherSlider(
+            value: value,
+            defaultValue: .25,
+            divisions: 4,
+            onChangeStart: starts.add,
+            onChanged: (v) => setState(() => value = v),
+            onChangeEnd: ends.add,
+          ),
+        ),
+      ),
+    );
+    final slider = find.byType(AetherSlider);
+    final press = await t.startGesture(t.getCenter(slider));
+    await press.cancel();
+    expect(starts, [0.0]);
+    expect(ends, [.5]);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await t.pump();
+    expect(value, .75);
+    await tap(t, slider);
+    await tap(t, slider);
+    expect(value, .25);
+    expect(starts, [0.0, .75, .5]);
+    expect(ends, [.5, .5, .5]);
+  });
+
+  testWidgets('trackpad drag ends with the snapped value before rebuild', (
+    t,
+  ) async {
+    final events = <(String, double)>[];
+    await t.pumpWidget(
+      app(
+        AetherSlider(
+          value: 0,
+          snapIntervals: 2,
+          onChangeStart: (v) => events.add(('start', v)),
+          onChanged: (v) => events.add(('change', v)),
+          onChangeEnd: (v) => events.add(('end', v)),
+        ),
+      ),
+    );
+    final drag = await t.startGesture(
+      t.getCenter(find.byType(AetherSlider)) - const Offset(40, 0),
+      kind: PointerDeviceKind.trackpad,
+    );
+    expect(events, isEmpty);
+    await drag.moveBy(const Offset(40, 0));
+    await drag.moveBy(const Offset(5, 0));
+    expect(events.first, ('start', 0.0));
+    expect(events.last.$2, greaterThan(.5));
+    await drag.up();
+    expect(events.sublist(events.length - 2), [('change', .5), ('end', .5)]);
+  });
+
+  testWidgets('color slider previews on press and drag, commits on release', (
+    t,
+  ) async {
+    final changes = <Color>[], commits = <Color>[];
+    await t.pumpWidget(
+      app(
+        AetherColorPicker(
+          value: const Color(0xffff0000),
+          onChanged: changes.add,
+          onCommit: commits.add,
+        ),
+      ),
+    );
+    final drag = await t.startGesture(t.getCenter(key('slider_H')));
+    await t.pump();
+    expect(changes, [const Color(0xff00ffff)]);
+    expect(commits, isEmpty);
+    await drag.moveBy(const Offset(40, 0));
+    await drag.moveBy(const Offset(20, 0));
+    await t.pump();
+    expect(changes.last, isNot(changes.first));
+    expect(commits, isEmpty);
+    await drag.up();
+    await t.pumpAndSettle();
+    expect(commits, [changes.last]);
+  });
+
+  for (final field in ['Hex', 'R']) {
+    for (final target in ['swatch', 'plane']) {
+      testWidgets('$field edit commits before a direct $target click', (
+        t,
+      ) async {
+        final commits = <Color>[];
+        await t.pumpWidget(
+          app(
+            AetherColorPicker(
+              value: Colors.black,
+              initialSpace: AetherColorSpace.rgb,
+              showSliders: field == 'Hex',
+              onChanged: (_) {},
+              onCommit: commits.add,
+            ),
+          ),
+        );
+        await t.enterText(
+          find.descendant(of: key(field), matching: find.byType(EditableText)),
+          field == 'Hex' ? '#FF0000' : '255',
+        );
+        await t.pumpAndSettle();
+        expect(commits, isEmpty);
+        final swatch = target == 'swatch';
+        final click = await t.startGesture(
+          t.getCenter(swatch ? find.bySemanticsLabel('#2563EB') : key('Plane')),
+          kind: PointerDeviceKind.mouse,
+        );
+        await t.pump();
+        expect(commits, [const Color(0xffff0000)]);
+        await click.up();
+        await t.pumpAndSettle();
+        expect(commits, [
+          const Color(0xffff0000),
+          swatch ? const Color(0xff2563eb) : const Color(0xff804040),
+        ]);
+      });
+    }
+  }
+
+  testWidgets('RTL swatch hit testing matches the visible first color', (
+    t,
+  ) async {
+    final commits = <Color>[];
+    await t.pumpWidget(
+      app(
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: AetherColorPicker(
+            value: Colors.black,
+            swatches: const [Color(0xff112233), Color(0xff445566)],
+            onChanged: (_) {},
+            onCommit: commits.add,
+          ),
+        ),
+      ),
+    );
+    final first = find.bySemanticsLabel('#112233');
+    expect(
+      t.getCenter(first).dx,
+      lessThan(t.getCenter(find.bySemanticsLabel('#445566')).dx),
+    );
+    await tap(t, first);
+    expect(commits, [const Color(0xff112233)]);
+  });
+
+  testWidgets('disabled alpha normalizes swatch fill, check and label', (
+    t,
+  ) async {
+    final commits = <Color>[];
+    await t.pumpWidget(
+      app(
+        AetherColorPicker(
+          value: Colors.black,
+          alphaEnabled: false,
+          swatches: const [Color(0x00ff0000), Color(0x000000ff)],
+          onChanged: (_) {},
+          onCommit: commits.add,
+        ),
+      ),
+    );
+    for (final (label, fill, ink) in const [
+      ('#FF0000', Color(0xffff0000), Color(0xff111827)),
+      ('#0000FF', Color(0xff0000ff), Colors.white),
+    ]) {
+      final swatch = find.bySemanticsLabel(label);
+      await tap(t, swatch);
+      expect(commits.last, fill);
+      final chip = t.widget<Container>(
+        find.descendant(of: swatch, matching: find.byType(Container)),
+      );
+      expect((chip.decoration! as BoxDecoration).color, fill);
+      final check = t.widget<AetherIcon>(
+        find.descendant(of: swatch, matching: find.byType(AetherIcon)),
+      );
+      expect(check.name, AetherIcons.check);
+      expect(check.color, ink);
+    }
+  });
+
+  for (final target in ['Hex', 'Plane']) {
+    testWidgets('unchanged $target does not commit on popover close', (
+      t,
+    ) async {
+      final commits = <Color>[];
+      await t.pumpWidget(
+        app(
+          AetherColorWell(
+            value: const Color(0xff804040),
+            onChanged: (_) {},
+            onCommit: commits.add,
+          ),
+        ),
+      );
+      await tap(t, find.byType(AetherColorWell));
+      if (target == 'Hex') {
+        await t.showKeyboard(
+          find.descendant(of: key('Hex'), matching: find.byType(EditableText)),
+        );
+        await t.testTextInput.receiveAction(TextInputAction.done);
+        await t.pumpAndSettle();
+      } else {
+        await tap(t, key('Plane'));
+      }
+      expect(commits, isEmpty);
+      await t.tapAt(const Offset(780, 580));
+      await t.pumpAndSettle();
+      expect(find.byType(AetherColorPicker), findsNothing);
+      expect(commits, isEmpty);
+    });
+  }
+
   testWidgets(
     'AetherColorWell emits onCommit on pointer release or close flush, skips stale commit on clear, and calls onClosed',
     (t) async {
@@ -905,7 +1127,16 @@ void main() {
         '#EF4444',
       );
       await t.pumpAndSettle();
-      await tap(t, find.text('Reset'));
+      final reset = await t.startGesture(
+        t.getCenter(find.text('Reset')),
+        kind: PointerDeviceKind.mouse,
+      );
+      await t.pump();
+      expect(commits, isEmpty);
+      expect(cleared, 0);
+      expect(closed, isEmpty);
+      await reset.up();
+      await t.pumpAndSettle();
       expect(cleared, 1);
       expect(commits, isEmpty);
       expect(closed, hasLength(1));

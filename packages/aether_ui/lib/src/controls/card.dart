@@ -16,6 +16,7 @@ class AetherCard extends StatefulWidget {
     this.borderRadius,
     this.padding,
     this.focusNode,
+    this.backlight,
   });
   final Widget child;
   final VoidCallback? onPressed;
@@ -28,6 +29,7 @@ class AetherCard extends StatefulWidget {
   final BorderRadius? borderRadius;
   final EdgeInsetsGeometry? padding;
   final FocusNode? focusNode;
+  final AetherBacklightStyle? backlight;
   @override
   State<AetherCard> createState() => _CardState();
 }
@@ -246,6 +248,8 @@ class _CardState extends State<AetherCard> with _Springs<AetherCard> {
                 lab: lab,
                 borderRadius: r,
                 fill: _fillColor.value,
+                backlight: w.backlight,
+                backlightOpaqueSurface: !(w.compact && w.selected),
                 borderColor: borderWidth > 0 ? _borderColor.value : null,
                 borderWidth: borderWidth,
                 elevation: 0,

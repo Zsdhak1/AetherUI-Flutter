@@ -18,9 +18,18 @@ class _ControlsPageState extends State<ControlsPage> {
       stereo = true,
       invalid = false,
       saved = false,
-      spatial = true;
-  int mode = 1, format = 0, count = 3;
-  double volume = 72, balance = -30;
+      spatial = true,
+      backlightFabExpanded = true,
+      backlightDisableButtons = false;
+  int mode = 1, format = 0, count = 3, backlightBeams = 1;
+  double volume = 72,
+      balance = -30,
+      backlightPeriodSec = 1.8,
+      backlightSpread = 14.0,
+      backlightIntensity = 0.85,
+      backlightProgress = 0.68;
+  AetherBacklightMode backlightMode = AetherBacklightMode.orbit;
+  AetherTone backlightTone = AetherTone.primary;
   final name = AetherTextFieldController(text: 'Night drive');
   final tags = {'Ambient', 'Electronic', 'Instrumental'};
   final selected = {'Ambient'};
@@ -295,21 +304,277 @@ class _ControlsPageState extends State<ControlsPage> {
         onChanged: (v) => setState(() => stereo = v!),
       ),
     ]);
+    Widget stack(List<Widget> cards) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: cards,
+    );
+    if (widget.choicesFirst) return stack([mix, output, preset]);
+
+    final backlightStyle = AetherBacklightStyle(
+      mode: backlightMode,
+      tone: backlightTone,
+      period: Duration(milliseconds: (backlightPeriodSec * 1000).round()),
+      spread: backlightSpread,
+      intensity: backlightIntensity,
+      beamCount: backlightBeams,
+      progress: backlightMode == AetherBacklightMode.progress
+          ? backlightProgress
+          : null,
+      semanticStatus: backlightMode == AetherBacklightMode.off
+          ? null
+          : 'Backlight: ${backlightMode.name}',
+    );
+    final backlightCard = section('Backlight', AetherIcons.autoAwesome, [
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final (m, label) in const [
+            (AetherBacklightMode.off, 'Off'),
+            (AetherBacklightMode.solid, 'Solid'),
+            (AetherBacklightMode.orbit, 'Orbit'),
+            (AetherBacklightMode.shimmer, 'Shimmer'),
+            (AetherBacklightMode.pendulum, 'Pendulum'),
+            (AetherBacklightMode.aurora, 'Aurora'),
+            (AetherBacklightMode.breathe, 'Breathe'),
+            (AetherBacklightMode.pulse, 'Pulse'),
+            (AetherBacklightMode.progress, 'Progress'),
+          ])
+            AetherTag(
+              pill: true,
+              label: label,
+              checked: backlightMode == m,
+              onChanged: (_) => setState(() => backlightMode = m),
+            ),
+        ],
+      ),
+      if (backlightMode == AetherBacklightMode.orbit)
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final b in const [1, 2])
+              AetherTag(
+                pill: true,
+                label: 'Beams: $b',
+                checked: backlightBeams == b,
+                onChanged: (_) => setState(() => backlightBeams = b),
+              ),
+          ],
+        ),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final (t, label) in const [
+            (AetherTone.primary, 'Primary'),
+            (AetherTone.success, 'Success'),
+            (AetherTone.warning, 'Warning'),
+            (AetherTone.danger, 'Danger'),
+          ])
+            AetherTag(
+              pill: true,
+              label: label,
+              tone: t,
+              checked: backlightTone == t,
+              onChanged: (_) => setState(() => backlightTone = t),
+            ),
+        ],
+      ),
+      meter('Spread', backlightSpread, ' dp'),
+      AetherSlider(
+        value: backlightSpread,
+        min: 6,
+        max: 24,
+        defaultValue: 14,
+        suffix: ' dp',
+        semanticLabel: 'Spread',
+        onChanged: (v) => setState(() => backlightSpread = v),
+      ),
+      meter('Intensity', backlightIntensity * 100, '%'),
+      AetherSlider(
+        value: backlightIntensity,
+        min: 0.3,
+        max: 1.0,
+        defaultValue: 0.85,
+        decimals: 2,
+        semanticLabel: 'Intensity',
+        onChanged: (v) => setState(() => backlightIntensity = v),
+      ),
+      if (backlightMode.isAnimated) ...[
+        meter('Cycle period', backlightPeriodSec * 1000, ' ms'),
+        AetherSlider(
+          value: backlightPeriodSec,
+          min: 0.6,
+          max: 3.2,
+          defaultValue: 1.8,
+          decimals: 1,
+          suffix: ' s',
+          semanticLabel: 'Cycle period',
+          onChanged: (v) => setState(() => backlightPeriodSec = v),
+        ),
+      ],
+      if (backlightMode == AetherBacklightMode.progress) ...[
+        meter('Progress', backlightProgress * 100, '%'),
+        AetherSlider(
+          value: backlightProgress * 100,
+          min: 0,
+          max: 100,
+          defaultValue: 68,
+          suffix: '%',
+          semanticLabel: 'Progress',
+          onChanged: (v) => setState(() => backlightProgress = v / 100),
+        ),
+      ],
+      AetherSwitch(
+        label: 'Disable buttons while running',
+        value: backlightDisableButtons,
+        onChanged: (v) => setState(() => backlightDisableButtons = v),
+      ),
+      Wrap(
+        spacing: 24,
+        runSpacing: 20,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          AetherButton(
+            label: 'Sync',
+            leadingIcon: AetherIcons.sync,
+            backlight: backlightStyle,
+            onPressed: backlightDisableButtons ? null : () {},
+          ),
+          AetherButton(
+            label: 'Analyze',
+            variant: AetherButtonVariant.tonal,
+            leadingIcon: AetherIcons.bolt,
+            backlight: backlightStyle,
+            onPressed: backlightDisableButtons ? null : () {},
+          ),
+          AetherButton(
+            label: 'Deploy',
+            variant: AetherButtonVariant.outlined,
+            pill: false,
+            leadingIcon: AetherIcons.cloudSync,
+            backlight: backlightStyle,
+            onPressed: backlightDisableButtons ? null : () {},
+          ),
+          AetherIconButton(
+            icon: AetherIcons.refresh,
+            semanticLabel: 'Refresh status',
+            variant: AetherIconButtonVariant.tonal,
+            backlight: backlightStyle,
+            onPressed: backlightDisableButtons ? null : () {},
+          ),
+        ],
+      ),
+      const AetherDivider(
+        label: 'Controls and surfaces',
+        labelAlignment: AetherDividerAlignment.start,
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Wrap(
+          spacing: 24,
+          runSpacing: 20,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            AetherSplitButton(
+              label: 'Run',
+              items: const [
+                AetherMenuItem('Run selection'),
+                AetherMenuItem('Run all'),
+              ],
+              backlight: backlightStyle,
+              onPressed: backlightDisableButtons ? null : () {},
+            ),
+            AetherFab(
+              icon: AetherIcons.autoAwesome,
+              semanticLabel: 'Suggest',
+              backlight: backlightStyle,
+              onPressed: backlightDisableButtons ? null : () {},
+            ),
+            AetherExtendedFab(
+              icon: AetherIcons.bolt,
+              label: 'Generate',
+              expanded: backlightFabExpanded,
+              backlight: backlightStyle,
+              onPressed: backlightDisableButtons
+                  ? null
+                  : () => setState(
+                      () => backlightFabExpanded = !backlightFabExpanded,
+                    ),
+            ),
+            AetherTag(
+              label: 'Indexing',
+              pill: true,
+              checked: true,
+              enabled: !backlightDisableButtons,
+              backlight: backlightStyle,
+            ),
+            AetherTag(
+              label: 'Realtime',
+              pill: true,
+              outlined: true,
+              enabled: !backlightDisableButtons,
+              backlight: backlightStyle,
+            ),
+            AetherTextField(
+              label: 'AI prompt',
+              initialValue: 'Summarize workspace changes',
+              hintText: 'Ask anything...',
+              leadingIcon: AetherIcons.autoAwesome,
+              enabled: !backlightDisableButtons,
+              backlight: backlightStyle,
+            ),
+            AetherCard(
+              variant: AetherCardVariant.elevated,
+              backlight: backlightStyle,
+              onPressed: backlightDisableButtons ? null : () {},
+              child: Row(
+                spacing: 12,
+                children: [
+                  AetherIcon(AetherIcons.layers, color: c.primary),
+                  const Expanded(
+                    child: AetherText('Workspace', emphasized: true),
+                  ),
+                  const AetherBadge(
+                    label: 'Synced',
+                    tone: AetherTone.success,
+                    bordered: false,
+                  ),
+                ],
+              ),
+            ),
+            AetherFloatingBar(
+              backlight: backlightStyle,
+              children: [
+                for (final (icon, label) in const [
+                  (AetherIcons.formatBold, 'Bold'),
+                  (AetherIcons.formatItalic, 'Italic'),
+                  (AetherIcons.formatUnderlined, 'Underline'),
+                ])
+                  AetherIconButton(
+                    icon: icon,
+                    semanticLabel: label,
+                    onPressed: backlightDisableButtons ? null : () {},
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ]);
     return LayoutBuilder(
       builder: (context, box) {
-        Widget stack(List<Widget> cards) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 16,
-          children: cards,
-        );
-        if (widget.choicesFirst) return stack([mix, output, preset]);
-        if (box.maxWidth < 780) return stack([transport, mix, preset, output]);
+        if (box.maxWidth < 780) {
+          return stack([transport, mix, preset, backlightCard, output]);
+        }
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 16,
           children: [
             Expanded(child: stack([transport, mix])),
-            Expanded(child: stack([preset, output])),
+            Expanded(child: stack([preset, backlightCard, output])),
           ],
         );
       },

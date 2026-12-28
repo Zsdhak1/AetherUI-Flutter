@@ -5,6 +5,8 @@ class AetherSlider extends StatefulWidget {
     super.key,
     required this.value,
     required this.onChanged,
+    this.onChangeStart,
+    this.onChangeEnd,
     this.min = 0,
     this.max = 1,
     this.divisions,
@@ -32,6 +34,12 @@ class AetherSlider extends StatefulWidget {
        assert(decimals >= 0 && decimals <= 20);
   final double value, min, max;
   final ValueChanged<double>? onChanged;
+
+  /// Called with the current value before a pointer press changes it.
+  final ValueChanged<double>? onChangeStart;
+
+  /// Called with the last value on pointer release or cancellation.
+  final ValueChanged<double>? onChangeEnd;
   final int? divisions;
 
   /// Optional magnetic stops for pointer input only. Keyboard and semantic
@@ -106,7 +114,7 @@ class _SliderState extends State<AetherSlider> with _Springs<AetherSlider> {
             .clamp(widget.min, widget.max);
     // A movement and its release can arrive before the parent rebuilds.
     if (!enabled || value == (lastSent ?? widget.value)) return;
-    if (pointer != null && widget.snapIntervals != null) lastSent = value;
+    if (down) lastSent = value;
     if (value == widget.min || value == widget.max) {
       _feedback(AetherHapticStyle.impact);
     } else if (n != null) {
@@ -155,28 +163,39 @@ class _SliderState extends State<AetherSlider> with _Springs<AetherSlider> {
     if (e.buttons != kPrimaryButton || pointer != null) return;
     pointer = e.pointer;
     startY = e.localPosition.dy;
-    detent.reset();
     stamp = e.timeStamp;
+    _start();
+    _at(e.localPosition.dx);
+  }
+
+  void _start() {
+    detent.reset();
     node.requestFocus();
     setState(() => down = true);
-    _at(e.localPosition.dx);
+    widget.onChangeStart?.call(widget.value);
   }
 
   void _up(PointerEvent e) {
     if (pointer != e.pointer) return;
+    if (!down) {
+      pointer = null;
+      return;
+    }
     final stops = widget.snapIntervals;
     final held = detent.captured;
     detent.reset();
     if (stops != null) {
       stretchX.drive(_trackMotion, false);
       stretchY.drive(_trackMotion, false);
-      if (held != null && e is PointerUpEvent) {
+      if (held != null && e is! PointerCancelEvent) {
         _change(widget.min + range * held / stops);
       }
     }
+    final value = lastSent ?? widget.value;
     lastSent = null;
     pointer = null;
     setState(() => down = false);
+    widget.onChangeEnd?.call(value);
   }
 
   void _tap(TapUpDetails d) {
@@ -342,6 +361,11 @@ class _SliderState extends State<AetherSlider> with _Springs<AetherSlider> {
             onPointerMove: enabled && w.snapIntervals != null ? _move : null,
             onPointerUp: _up,
             onPointerCancel: _up,
+            // Trackpad pans have no pointer down. Wait for horizontal motion.
+            onPointerPanZoomStart: enabled
+                ? (e) => pointer ??= e.pointer
+                : null,
+            onPointerPanZoomEnd: _up,
             onPointerSignal: (e) {
               if (e is PointerScrollEvent && focused && enabled) {
                 final delta = e.scrollDelta.dy != 0
@@ -364,6 +388,8 @@ class _SliderState extends State<AetherSlider> with _Springs<AetherSlider> {
               dragStartBehavior: DragStartBehavior.down,
               onHorizontalDragUpdate: enabled
                   ? (d) {
+                      if (pointer == null) return;
+                      if (!down) _start();
                       if (w.snapIntervals == null ||
                           d.kind != PointerDeviceKind.mouse) {
                         _at(d.localPosition.dx);

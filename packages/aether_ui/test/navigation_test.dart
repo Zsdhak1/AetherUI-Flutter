@@ -379,6 +379,56 @@ void main() {
       },
     );
   }
+  for (final (modifier, extra) in [
+    (LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.shiftLeft),
+    (LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.altLeft),
+    (LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.shiftLeft),
+    (LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.altLeft),
+  ]) {
+    testWidgets(
+      'palette ignores ${modifier.keyLabel}+${extra.keyLabel}+K and opens on plain ${modifier.keyLabel}+K',
+      (t) async {
+        final model = AetherCommandModel([
+          AetherCommandItem('First', onPressed: () {}),
+        ]);
+        var hostSawKey = false;
+        await t.pumpWidget(
+          app(
+            AetherCommandPalette(
+              model: model,
+              child: Focus(
+                autofocus: true,
+                onKeyEvent: (_, event) {
+                  if (event is KeyDownEvent &&
+                      event.logicalKey == LogicalKeyboardKey.keyK) {
+                    hostSawKey = true;
+                  }
+                  return KeyEventResult.ignored;
+                },
+                child: const Text('Page'),
+              ),
+            ),
+          ),
+        );
+        await t.sendKeyDownEvent(modifier);
+        await t.sendKeyDownEvent(extra);
+        await t.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await t.sendKeyUpEvent(extra);
+        await t.sendKeyUpEvent(modifier);
+        await t.pumpAndSettle();
+        expect(find.byType(AetherMorphingPopup), findsNothing);
+        expect(hostSawKey, isTrue);
+
+        hostSawKey = false;
+        await t.sendKeyDownEvent(modifier);
+        await t.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await t.sendKeyUpEvent(modifier);
+        await t.pumpAndSettle();
+        expect(find.byType(AetherMorphingPopup), findsOneWidget);
+        expect(hostSawKey, isFalse);
+      },
+    );
+  }
   testWidgets('shell switches at exactly 600 local dp', (t) async {
     for (final w in [599.0, 600.0, 390.0]) {
       await t.pumpWidget(
@@ -697,6 +747,62 @@ void main() {
       expect(canvasTaps, 2);
     }
   });
+
+  testWidgets(
+    'Floating bar preserves its child across lab and backlight changes',
+    (t) async {
+      const style = AetherBacklightStyle.orbit(semanticStatus: 'Running');
+      final light = find.byType(AetherBacklight);
+      final child = find.byKey(const ValueKey('bar-child'));
+      Future<void> showBar({
+        required bool lab,
+        AetherBacklightStyle? backlight,
+      }) async {
+        await t.pumpWidget(
+          app(
+            AetherSurfaceLab.preset(
+              AetherSurfacePreset.subtle,
+              enabled: lab,
+              child: AetherFloatingBar(
+                surfaceColor: const Color(0x80000000),
+                backlight: backlight,
+                children: [
+                  StatefulBuilder(
+                    key: const ValueKey('bar-child'),
+                    builder: (_, _) => const Text('Action'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await t.pump();
+      }
+
+      await showBar(lab: false);
+      final childState = t.state(child);
+      final state = t.state<AetherBacklightState>(light);
+      expect(state.isTicking, isFalse);
+
+      await showBar(lab: false, backlight: style);
+      await t.pump(const Duration(milliseconds: 250));
+      expect(t.widget<AetherBacklight>(light).opaqueSurface, isFalse);
+      expect(state.isTicking, isTrue);
+      expect(t.state(child), same(childState));
+
+      await showBar(lab: true, backlight: style);
+      expect(t.state<AetherBacklightState>(light), same(state));
+      expect(t.state(child), same(childState));
+      expect(state.isTicking, isTrue);
+
+      await showBar(lab: true);
+      await t.pump(const Duration(milliseconds: 250));
+      expect(state.isTicking, isFalse);
+      expect(t.state(child), same(childState));
+      await showBar(lab: false);
+      expect(t.state(child), same(childState));
+    },
+  );
 
   testWidgets('AetherFloatingBar and floating AetherToolBar share height', (
     t,

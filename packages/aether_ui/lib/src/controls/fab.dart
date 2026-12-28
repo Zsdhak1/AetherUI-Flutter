@@ -12,6 +12,7 @@ class AetherSplitButton extends StatefulWidget {
     this.leadingIcon,
     this.loading = false,
     this.pill = true,
+    this.backlight,
   });
   final String label;
   final VoidCallback? onPressed;
@@ -21,6 +22,7 @@ class AetherSplitButton extends StatefulWidget {
   final AetherControlSize size;
   final AetherIconName? leadingIcon;
   final bool loading, pill;
+  final AetherBacklightStyle? backlight;
   @override
   State<AetherSplitButton> createState() => _SplitState();
 }
@@ -261,6 +263,8 @@ class _SplitState extends State<AetherSplitButton>
                   lab: lab,
                   borderRadius: curBorder,
                   fill: ink.bg,
+                  backlight: w.backlight,
+                  backlightOpaqueSurface: ink.bg.a >= .85,
                   borderColor: ink.border,
                   borderWidth: outlined ? line : 0,
                   elevation: lab == null ? level : 0,
@@ -287,6 +291,7 @@ class AetherFab extends StatelessWidget {
     this.tone = AetherTone.primary,
     this.semanticLabel,
     this.rotation = 0,
+    this.backlight,
   });
   final AetherIconName icon;
   final AetherControlSize size;
@@ -295,6 +300,7 @@ class AetherFab extends StatelessWidget {
   final VoidCallback? onPressed;
   final String? semanticLabel;
   final double rotation;
+  final AetherBacklightStyle? backlight;
   @override
   Widget build(BuildContext context) => _FabBody(
     icon: icon,
@@ -304,6 +310,7 @@ class AetherFab extends StatelessWidget {
     onPressed: onPressed,
     semanticLabel: semanticLabel,
     rotation: rotation,
+    backlight: backlight,
   );
 }
 
@@ -317,6 +324,7 @@ class AetherExtendedFab extends StatelessWidget {
     this.tone = AetherTone.primary,
     this.expanded = true,
     this.pill = false,
+    this.backlight,
   });
   final AetherIconName icon;
   final String label;
@@ -324,6 +332,7 @@ class AetherExtendedFab extends StatelessWidget {
   final AetherTone tone;
   final VoidCallback? onPressed;
   final bool expanded, pill;
+  final AetherBacklightStyle? backlight;
   @override
   Widget build(BuildContext context) => _FabBody(
     icon: icon,
@@ -333,6 +342,7 @@ class AetherExtendedFab extends StatelessWidget {
     label: label,
     expanded: expanded,
     pill: pill,
+    backlight: backlight,
   );
 }
 
@@ -348,6 +358,7 @@ class _FabBody extends StatefulWidget {
     this.expanded = false,
     this.pill = false,
     this.rotation = 0,
+    this.backlight,
   });
   final AetherIconName icon;
   final AetherControlSize size;
@@ -357,6 +368,7 @@ class _FabBody extends StatefulWidget {
   final String? label, semanticLabel;
   final bool expanded, pill;
   final double rotation;
+  final AetherBacklightStyle? backlight;
   @override
   State<_FabBody> createState() => _FabState();
 }
@@ -509,6 +521,8 @@ class _FabState extends State<_FabBody> with _Springs<_FabBody> {
                     lab: lab,
                     borderRadius: r,
                     fill: _bg.value,
+                    backlight: w.backlight,
+                    backlightOpaqueSurface: true,
                     elevation: level,
                     height: 1.6,
                     travel: down ? -0.8 : (hover ? 0.35 : 0.0),

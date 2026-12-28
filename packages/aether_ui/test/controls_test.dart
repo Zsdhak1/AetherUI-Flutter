@@ -2,6 +2,7 @@ import 'package:aether_ui/aether_ui.dart';
 import 'package:aether_ui/src/interaction/magnetic.dart' show MotionTransform;
 import 'package:aether_ui/surface_lab.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1628,6 +1629,350 @@ void otherControls() {
       await mouse.up();
       await advance(t);
       await mouse.removePointer();
+    },
+  );
+
+  testWidgets('Card, split button and tag backlights follow surface opacity', (
+    t,
+  ) async {
+    const style = AetherBacklightStyle.solid();
+    for (final translucent in [false, true]) {
+      await mount(
+        t,
+        AetherOverlayHost(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AetherCard(
+                compact: translucent,
+                selected: true,
+                backlight: style,
+                child: const Text('Status'),
+              ),
+              AetherSplitButton(
+                label: 'Run',
+                items: const [AetherMenuItem('Run all')],
+                variant: translucent
+                    ? AetherButtonVariant.outlined
+                    : AetherButtonVariant.filled,
+                onPressed: () {},
+                backlight: style,
+              ),
+              AetherTag(
+                label: 'Live',
+                checked: !translucent,
+                outlined: translucent,
+                backlight: style,
+              ),
+            ],
+          ),
+        ),
+      );
+      for (final type in [AetherCard, AetherSplitButton, AetherTag]) {
+        final light = t.widget<AetherBacklight>(inside(type, AetherBacklight));
+        expect(light.style, style, reason: '$type');
+        expect(light.opaqueSurface, !translucent, reason: '$type');
+      }
+    }
+    await mount(
+      t,
+      const AetherTag(
+        label: 'Live',
+        outlined: true,
+        enabled: false,
+        backlight: style,
+      ),
+    );
+    expect(
+      t.widget<AetherBacklight>(find.byType(AetherBacklight)).opaqueSurface,
+      isTrue,
+    );
+  });
+
+  testWidgets(
+    'FAB backlights follow collapse and keep animating when disabled',
+    (t) async {
+      const style = AetherBacklightStyle.orbit();
+      final extended = inside(AetherExtendedFab, AetherBacklight);
+      for (final enabled in [true, false]) {
+        await mount(
+          t,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AetherFab(
+                icon: AetherIcons.add,
+                onPressed: enabled ? () {} : null,
+                backlight: style,
+              ),
+              AetherExtendedFab(
+                icon: AetherIcons.add,
+                label: 'Generate',
+                expanded: enabled,
+                onPressed: enabled ? () {} : null,
+                backlight: style,
+              ),
+            ],
+          ),
+        );
+        await advance(t, 1100);
+        for (final type in [AetherFab, AetherExtendedFab]) {
+          final finder = inside(type, AetherBacklight);
+          final light = t.widget<AetherBacklight>(finder);
+          expect(light.style, style);
+          expect(light.opaqueSurface, isTrue);
+          expect(t.state<AetherBacklightState>(finder).isTicking, isTrue);
+          expect(t.getRect(finder), t.getRect(find.byType(type)));
+        }
+        final width = t.getSize(find.byType(AetherFab)).width;
+        expect(
+          t.getSize(extended).width,
+          enabled ? greaterThan(width) : closeTo(width, .1),
+        );
+      }
+    },
+  );
+
+  testWidgets(
+    'Text field backlight tracks only the growing, shaking input box',
+    (t) async {
+      final controller = AetherTextFieldController(text: 'One');
+      addTearDown(controller.dispose);
+      Widget field(AetherBacklightStyle? style) => SizedBox(
+        width: 360,
+        child: AetherTextField(
+          controller: controller,
+          label: 'AI prompt',
+          helperText: 'More details',
+          maxLines: 3,
+          backlight: style,
+        ),
+      );
+      final finder = inside(AetherTextField, AetherBacklight);
+      Rect checkInput() {
+        final light = t.widget<AetherBacklight>(finder);
+        final input = light.child! as CustomPaint;
+        final rect = t.getRect(finder);
+        expect(light.opaqueSurface, isTrue);
+        expect(rect, t.getRect(find.byWidget(input)));
+        expect(rect, t.getRect(find.byWidget(input.child!)));
+        expect(rect.top, greaterThan(t.getRect(find.text('AI prompt')).bottom));
+        expect(rect.bottom, lessThan(t.getRect(find.text('More details')).top));
+        return rect;
+      }
+
+      await mount(t, field(null));
+      final state = t.state<AetherBacklightState>(finder);
+      expect(state.isTicking, isFalse);
+      final initial = checkInput();
+      await mount(t, field(const AetherBacklightStyle.orbit()));
+      await advance(t);
+      expect(t.state<AetherBacklightState>(finder), same(state));
+      expect(state.isTicking, isTrue);
+      expect(checkInput(), initial);
+      await t.enterText(
+        inside(AetherBacklight, EditableText),
+        'One\nTwo\nThree',
+      );
+      await advance(t, 1100);
+      expect(checkInput().height, greaterThan(initial.height));
+      final light = t.widget<AetherBacklight>(finder);
+      expect(light.radiusListenable, isNotNull);
+      expect(light.radiusResolver!().topLeft.x, closeTo(9, .01));
+
+      controller.shake();
+      await advance(t, 48);
+      expect(inside(MotionTransform, AetherBacklight), findsOneWidget);
+      expect(matrix(t, AetherTextField).storage[12], closeTo(-7, .02));
+      checkInput();
+    },
+  );
+
+  testWidgets(
+    'Narrow backlight remains visible beyond the focused input edge',
+    (t) async {
+      const key = ValueKey('field-spill');
+      Widget field(AetherBacklightStyle? style) => AetherShaderScope(
+        forceFallback: true,
+        child: RepaintBoundary(
+          key: key,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: SizedBox(
+              width: 240,
+              child: AetherTextField(backlight: style),
+            ),
+          ),
+        ),
+      );
+
+      Future<int> edgeAlpha() async {
+        final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(key));
+        final top =
+            t.getTopLeft(find.byType(AetherBacklight)).dy -
+            t.getTopLeft(find.byKey(key)).dy;
+        // Sample just above the straight edge after its 2 dp expansion.
+        final y = top.round() - 2 - 1;
+        return (await t.runAsync(() async {
+          final image = await boundary.toImage();
+          final bytes = (await image.toByteData())!;
+          final alpha = bytes.getUint8(
+            (y * image.width + image.width ~/ 2) * 4 + 3,
+          );
+          image.dispose();
+          return alpha;
+        }))!;
+      }
+
+      await mount(t, field(const AetherBacklightStyle.solid(spread: 2)));
+      await t.tap(find.byType(EditableText));
+      await advance(t, 1100);
+      final editor = t.widget<EditableText>(find.byType(EditableText));
+      expect(editor.focusNode.hasFocus, isTrue);
+      final lit = await edgeAlpha();
+
+      // Keep the focus stroke in both images so it cannot pass as backlight.
+      await mount(t, field(null));
+      await advance(t);
+      expect(editor.focusNode.hasFocus, isTrue);
+      expect(lit, greaterThan(await edgeAlpha()));
+    },
+  );
+
+  testWidgets(
+    'AetherButton and AetherIconButton backlight keeps default focus gap and stays active when disabled',
+    (t) async {
+      const style = AetherBacklightStyle.orbit(
+        tone: AetherTone.success,
+        spread: 16.0,
+        intensity: 0.9,
+        semanticStatus: 'Syncing',
+      );
+      await mount(
+        t,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 16,
+          children: const [
+            AetherButton(label: 'Sync', backlight: style, onPressed: null),
+            AetherIconButton(
+              icon: AetherIcons.refresh,
+              semanticLabel: 'Refresh',
+              backlight: style,
+              onPressed: null,
+            ),
+          ],
+        ),
+      );
+      await t.pump();
+      await t.pump();
+
+      final backlights = find.byType(AetherBacklight);
+      expect(backlights, findsNWidgets(2));
+      for (final element in backlights.evaluate()) {
+        final state =
+            (element as StatefulElement).state as AetherBacklightState;
+        expect(state.isTicking, isTrue);
+      }
+
+      final btn = find.byType(AetherButton);
+      final focusRing = t.widget<AetherFocusRing>(
+        find.descendant(of: btn, matching: find.byType(AetherFocusRing)),
+      );
+      expect(focusRing.gap, isNull);
+    },
+  );
+
+  testWidgets('Backlight follows button fill and sits between cast and face', (
+    t,
+  ) async {
+    for (final variant in AetherButtonVariant.values) {
+      await mount(
+        t,
+        AetherButton(
+          label: 'Power',
+          variant: variant,
+          onPressed: () {},
+          backlight: const AetherBacklightStyle.solid(),
+        ),
+      );
+      final light = t.widget<AetherBacklight>(find.byType(AetherBacklight));
+      expect(
+        light.opaqueSurface,
+        variant != AetherButtonVariant.outlined &&
+            variant != AetherButtonVariant.text,
+      );
+      final face = light.child! as CustomPaint;
+      expect(face.painter, isNotNull);
+      if (variant == AetherButtonVariant.elevated) {
+        final cast = t.widget<CustomPaint>(
+          find.byWidgetPredicate((w) => w is CustomPaint && w.child == light),
+        );
+        expect(cast.painter, isNotNull);
+      }
+    }
+  });
+
+  testWidgets(
+    'AetherButton toggling backlight keeps semantics safe during loading',
+    (t) async {
+      var showLight = false;
+      var loading = false;
+      await mount(
+        t,
+        StatefulBuilder(
+          builder: (_, setState) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AetherButton(
+                label: 'Run',
+                loading: loading,
+                backlight: showLight
+                    ? const AetherBacklightStyle.orbit(
+                        semanticStatus: 'Running',
+                      )
+                    : null,
+                onPressed: () {},
+              ),
+              GestureDetector(
+                onTap: () => setState(() => showLight = !showLight),
+                child: const Text('Toggle backlight'),
+              ),
+              GestureDetector(
+                onTap: () => setState(() => loading = !loading),
+                child: const Text('Toggle loading'),
+              ),
+            ],
+          ),
+        ),
+      );
+      final btn = find.byType(AetherButton);
+      final lightFinder = find.descendant(
+        of: btn,
+        matching: find.byType(AetherBacklight),
+      );
+      final initialState = t.state<AetherBacklightState>(lightFinder);
+
+      await t.tap(find.text('Toggle backlight'));
+      await t.pump();
+      await t.pump();
+      final lightState = t.state<AetherBacklightState>(lightFinder);
+      expect(lightState, same(initialState));
+      expect(lightState.isTicking, isTrue);
+      expect(t.getSemantics(btn).value, 'Running');
+
+      await t.tap(find.text('Toggle loading'));
+      await t.pump();
+      expect(t.getSemantics(btn), isSemantics(value: 'Loading'));
+      expect(t.widget<AetherBacklight>(lightFinder).includeSemantics, isFalse);
+      expect(lightState.isTicking, isTrue);
+
+      await t.tap(find.text('Toggle loading'));
+      await t.pump();
+      await t.tap(find.text('Toggle backlight'));
+      await t.pumpAndSettle();
+      expect(lightState.isTicking, isFalse);
+      expect(t.takeException(), isNull);
     },
   );
 }

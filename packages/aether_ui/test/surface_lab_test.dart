@@ -233,6 +233,84 @@ void main() {
   );
 
   testWidgets(
+    'Surface box puts backlight between cast and finish without remounting',
+    (t) async {
+      var mounts = 0;
+      const style = AetherBacklightStyle.solid(semanticStatus: 'Ready');
+      Future<void> showBox({
+        required bool lab,
+        AetherBacklightStyle? backlight,
+      }) async {
+        await t.pumpWidget(
+          MaterialApp(
+            home: AetherTheme(
+              data: AetherThemeData(),
+              child: AetherSurfaceLab.preset(
+                AetherSurfacePreset.subtle,
+                enabled: lab,
+                child: Center(
+                  child: Builder(
+                    builder: (context) => AetherSurfaceBox(
+                      lab: AetherSurfaceLab.maybeOf(context),
+                      fill: const Color(0xff334455),
+                      borderRadius: BorderRadius.circular(12),
+                      elevation: 2,
+                      backlight: backlight,
+                      child: _MountCounter(
+                        onMount: () => mounts++,
+                        child: const SizedBox(width: 120, height: 40),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(mounts, 1);
+      }
+
+      await showBox(lab: false);
+      final state = t.state(find.byType(_MountCounter));
+      await showBox(lab: true);
+      await showBox(lab: true, backlight: style);
+
+      final shadow = t.widget<AetherElevationShadow>(
+        find.byType(AetherElevationShadow),
+      );
+      expect(shadow.elevation, 0);
+      final cast = shadow.child! as CustomPaint;
+      final light = cast.child! as AetherBacklight;
+      expect(light.style, style);
+      expect(light.opaqueSurface, isTrue);
+      expect(light.includeSemantics, isTrue);
+      // Verify the private cast painter by its output before the face is drawn.
+      final canvas = TestRecordingCanvas();
+      cast.painter!.paint(canvas, t.getSize(find.byType(AetherSurfaceBox)));
+      expect(cast.painter!.hitTest(Offset.zero), isFalse);
+      final calls = canvas.invocations.map(
+        (call) => call.invocation.memberName,
+      );
+      expect(calls, contains(#drawPath));
+      expect(calls, isNot(contains(#drawRRect)));
+      final face = light.child! as CustomPaint;
+      expect((face.painter! as AetherSurfaceFinishPainter).castShadow, isFalse);
+      expect(face.child, isA<DecoratedBox>());
+
+      await showBox(lab: false, backlight: style);
+      final standard = t.widget<AetherElevationShadow>(
+        find.byType(AetherElevationShadow),
+      );
+      expect(standard.elevation, 2);
+      expect((standard.child! as CustomPaint).painter, isNull);
+      expect(_finishPainterCount(t), 0);
+      await showBox(lab: false);
+      expect(t.state(find.byType(_MountCounter)), same(state));
+    },
+  );
+
+  testWidgets(
     'toggling AetherSurfaceLab.enabled preserves State and menu controller',
     (t) async {
       bool labOn = false;

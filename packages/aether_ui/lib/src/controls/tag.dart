@@ -18,6 +18,7 @@ class AetherTag extends StatefulWidget {
     this.tone = AetherTone.neutral,
     this.size = AetherControlSize.standard,
     this.focusNode,
+    this.backlight,
   });
   final String label;
   final bool checked, enabled, dot, pill, outlined, showCheckmark;
@@ -27,6 +28,7 @@ class AetherTag extends StatefulWidget {
   final AetherTone tone;
   final AetherControlSize size;
   final FocusNode? focusNode;
+  final AetherBacklightStyle? backlight;
   @override
   State<AetherTag> createState() => _TagState();
 }
@@ -298,6 +300,8 @@ class _TagState extends State<AetherTag> with _Springs<AetherTag> {
                 lab: lab,
                 borderRadius: r,
                 fill: _bgColor.value,
+                backlight: w.backlight,
+                backlightOpaqueSurface: !plain || !w.enabled,
                 borderColor: hasBorder ? _borderColor.value : null,
                 borderWidth: hasBorder ? hairline : 0,
                 height: .55,

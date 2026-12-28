@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import 'src/core/backlight.dart';
 import 'src/core/elevation_shadow.dart';
 import 'src/motion/controller.dart';
 import 'src/motion/spring_spec.dart';
@@ -528,6 +529,57 @@ class AetherSurfaceFinishPainter extends CustomPainter {
   bool? hitTest(Offset position) => false;
 }
 
+class _AetherSurfaceCastPainter extends CustomPainter {
+  _AetherSurfaceCastPainter({
+    required this.lab,
+    required this.anchor,
+    required this.borderRadius,
+    required this.fill,
+    required this.height,
+    required this.travel,
+    required this.motion,
+    required this.origin,
+  }) : super(repaint: lab.pageLight?.scroll);
+
+  final AetherSurfaceLab lab;
+  final BuildContext anchor;
+  final BorderRadius borderRadius;
+  final Color fill;
+  final double height, travel;
+  final Offset motion, origin;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final box = borderRadius.toRRect(Offset.zero & size).scaleRadii();
+    final shape = Path()..addRRect(box);
+    lab.cast(
+      canvas,
+      shape,
+      fill: fill,
+      height: height,
+      travel: travel,
+      motion: motion,
+      anchor: anchor,
+      origin: origin,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_AetherSurfaceCastPainter old) =>
+      old.lab != lab ||
+      old.anchor != anchor ||
+      old.borderRadius != borderRadius ||
+      old.fill != fill ||
+      old.height != height ||
+      old.travel != travel ||
+      old.motion != motion ||
+      old.origin != origin;
+
+  @override
+  bool hitTest(Offset position) => false;
+}
+
 /// Tree-stable surface container that switches between [AetherSurfaceLab]
 /// lighting and standard [AetherElevationShadow] + [BoxDecoration] without
 /// changing Element types or remounting [child].
@@ -549,6 +601,9 @@ class AetherSurfaceBox extends StatelessWidget {
     this.origin = Offset.zero,
     this.boxShadow,
     this.borderStrokeAlign = BorderSide.strokeAlignInside,
+    this.backlight,
+    this.backlightOpaqueSurface,
+    this.backlightIncludeSemantics = true,
     this.child,
   });
 
@@ -561,6 +616,9 @@ class AetherSurfaceBox extends StatelessWidget {
   final bool inset, castShadow, paintFill;
   final Offset motion, origin;
   final List<BoxShadow>? boxShadow;
+  final AetherBacklightStyle? backlight;
+  final bool? backlightOpaqueSurface;
+  final bool backlightIncludeSemantics;
   final Widget? child;
 
   @override
@@ -571,44 +629,64 @@ class AetherSurfaceBox extends StatelessWidget {
       elevation: useLab ? 0 : elevation,
       borderRadius: borderRadius,
       child: CustomPaint(
-        painter: useLab
-            ? AetherSurfaceFinishPainter(
+        painter: useLab && !inset && castShadow
+            ? _AetherSurfaceCastPainter(
                 lab: activeLab,
                 anchor: context,
                 borderRadius: borderRadius,
                 fill: fill,
-                borderColor: borderColor,
-                borderWidth: borderWidth,
-                inset: inset,
-                castShadow: castShadow,
-                paintFill: paintFill,
                 height: height,
                 travel: travel,
                 motion: motion,
                 origin: origin,
               )
             : null,
-        child: DecoratedBox(
-          decoration: useLab
-              ? (boxShadow == null
-                    ? const BoxDecoration()
-                    : BoxDecoration(
-                        borderRadius: borderRadius,
-                        boxShadow: boxShadow,
-                      ))
-              : BoxDecoration(
-                  color: paintFill ? fill : null,
-                  borderRadius: borderRadius,
-                  border: borderColor != null && borderWidth > 0
-                      ? Border.all(
-                          color: borderColor!,
-                          width: borderWidth,
-                          strokeAlign: borderStrokeAlign,
-                        )
-                      : null,
-                  boxShadow: boxShadow,
-                ),
-          child: child,
+        child: AetherBacklight(
+          style: backlight,
+          borderRadius: borderRadius,
+          opaqueSurface: backlightOpaqueSurface ?? (paintFill && fill.a >= .85),
+          includeSemantics: backlightIncludeSemantics,
+          child: CustomPaint(
+            painter: useLab
+                ? AetherSurfaceFinishPainter(
+                    lab: activeLab,
+                    anchor: context,
+                    borderRadius: borderRadius,
+                    fill: fill,
+                    borderColor: borderColor,
+                    borderWidth: borderWidth,
+                    inset: inset,
+                    castShadow: false,
+                    paintFill: paintFill,
+                    height: height,
+                    travel: travel,
+                    motion: motion,
+                    origin: origin,
+                  )
+                : null,
+            child: DecoratedBox(
+              decoration: useLab
+                  ? (boxShadow == null
+                        ? const BoxDecoration()
+                        : BoxDecoration(
+                            borderRadius: borderRadius,
+                            boxShadow: boxShadow,
+                          ))
+                  : BoxDecoration(
+                      color: paintFill ? fill : null,
+                      borderRadius: borderRadius,
+                      border: borderColor != null && borderWidth > 0
+                          ? Border.all(
+                              color: borderColor!,
+                              width: borderWidth,
+                              strokeAlign: borderStrokeAlign,
+                            )
+                          : null,
+                      boxShadow: boxShadow,
+                    ),
+              child: child,
+            ),
+          ),
         ),
       ),
     );

@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:aether_ui/aether_ui.dart';
+import 'package:aether_ui/src/rendering/runtime_shader.dart' show RuntimeShader;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -392,6 +395,571 @@ void main() {
       await tester.pump();
       expect((taps, h.count), (1, 1));
       expect(tester.getSize(area), const Size.square(16));
+    },
+  );
+
+  testWidgets(
+    'AetherBacklight supports all modes, paints behind child, skips ticker for static/off, and ticks without rebuilding',
+    (tester) async {
+      final previous = debugOnRebuildDirtyWidget;
+      var rebuilds = 0;
+      debugOnRebuildDirtyWidget = (element, builtOnce) {
+        if (element.widget is AetherBacklight) rebuilds++;
+      };
+      addTearDown(() => debugOnRebuildDirtyWidget = previous);
+
+      const childKey = ValueKey('backlight-child');
+      Widget host(AetherBacklightStyle? style) => tree(
+        SizedBox(
+          width: 120,
+          height: 40,
+          child: AetherBacklight(
+            style: style,
+            borderRadius: BorderRadius.circular(12),
+            child: const SizedBox.expand(key: childKey),
+          ),
+        ),
+      );
+
+      // null and off mount no AetherViewportActivity and do not tick.
+      await tester.pumpWidget(host(null));
+      await tester.pump();
+      expect(find.byType(AetherViewportActivity), findsNothing);
+      final state = tester.state<AetherBacklightState>(
+        find.byType(AetherBacklight),
+      );
+      expect(state.isTicking, isFalse);
+
+      await tester.pumpWidget(host(const AetherBacklightStyle.off()));
+      await tester.pump();
+      expect(find.byType(AetherViewportActivity), findsNothing);
+      expect(state.isTicking, isFalse);
+
+      // Static modes render behind child without ticking.
+      for (final style in const [
+        AetherBacklightStyle.solid(tone: AetherTone.success),
+        AetherBacklightStyle.progress(progress: 0.65),
+      ]) {
+        await tester.pumpWidget(host(style));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 220));
+        expect(find.byType(AetherViewportActivity), findsOneWidget);
+        expect(state.isTicking, isFalse);
+        final stack = tester.widget<Stack>(
+          find
+              .descendant(
+                of: find.byType(AetherBacklight),
+                matching: find.byType(Stack),
+              )
+              .first,
+        );
+        expect(stack.children.length, 2);
+        expect(stack.children.first, isA<Positioned>());
+        expect(stack.children.last.key, childKey);
+      }
+
+      // Animated modes tick and advance phase without rebuilding widget.
+      for (final style in const [
+        AetherBacklightStyle.orbit(),
+        AetherBacklightStyle.orbit(beamCount: 2),
+        AetherBacklightStyle.shimmer(),
+        AetherBacklightStyle.pendulum(),
+        AetherBacklightStyle.aurora(),
+        AetherBacklightStyle.breathe(),
+        AetherBacklightStyle.pulse(),
+      ]) {
+        await tester.pumpWidget(host(style));
+        await tester.pump();
+        await tester.pump();
+        expect(state.isTicking, isTrue);
+        final beforeRebuilds = rebuilds;
+        final beforePhase = state.phase;
+        await tester.pump(const Duration(milliseconds: 32));
+        await tester.pump(const Duration(milliseconds: 32));
+        expect(state.phase, isNot(equals(beforePhase)));
+        expect(rebuilds, beforeRebuilds);
+      }
+
+      // reduceTransparency fallback renders cleanly across modes.
+      for (final style in const [
+        AetherBacklightStyle.orbit(),
+        AetherBacklightStyle.shimmer(),
+        AetherBacklightStyle.pendulum(),
+        AetherBacklightStyle.aurora(),
+        AetherBacklightStyle.breathe(),
+        AetherBacklightStyle.pulse(),
+        AetherBacklightStyle.progress(progress: 0.5),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AetherTheme(
+              data: AetherThemeData(reduceTransparency: true),
+              child: Material(
+                child: Center(
+                  child: SizedBox(
+                    width: 120,
+                    height: 40,
+                    child: AetherBacklight(
+                      style: style,
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 32));
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  testWidgets(
+    'AetherBacklight degrades on reduceMotion/lowOverhead, pauses offscreen, fades to off, and exposes semantics',
+    (tester) async {
+      Widget wrap({
+        required AetherBacklightStyle? style,
+        bool reduce = false,
+        AetherPerformanceProfile performance =
+            AetherPerformanceProfile.standard,
+      }) => MaterialApp(
+        home: AetherTheme(
+          data: AetherThemeData(reduceMotion: reduce, performance: performance),
+          child: Material(
+            child: Center(
+              child: SizedBox(
+                width: 120,
+                height: 40,
+                child: AetherBacklight(
+                  style: style,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final orbitWithSemantic = const AetherBacklightStyle.orbit(
+        semanticStatus: 'Syncing',
+      );
+      await tester.pumpWidget(wrap(style: orbitWithSemantic, reduce: true));
+      await tester.pump();
+      await tester.pump();
+      var state = tester.state<AetherBacklightState>(
+        find.byType(AetherBacklight),
+      );
+      expect(state.isTicking, isFalse);
+      expect(
+        tester.getSemantics(find.byType(AetherBacklight)),
+        isSemantics(value: 'Syncing'),
+      );
+
+      await tester.pumpWidget(
+        wrap(
+          style: orbitWithSemantic,
+          performance: AetherPerformanceProfile.lowOverhead,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(state.isTicking, isFalse);
+
+      // Fading from orbit to off stops ticker and removes semantics & overlay.
+      await tester.pumpWidget(wrap(style: orbitWithSemantic));
+      await tester.pump();
+      await tester.pump();
+      expect(state.isTicking, isTrue);
+
+      await tester.pumpWidget(wrap(style: const AetherBacklightStyle.off()));
+      await tester.pump();
+      expect(tester.getSemantics(find.byType(AetherBacklight)).value, isEmpty);
+      await tester.pumpAndSettle();
+      expect(state.isTicking, isFalse);
+      expect(find.byType(AetherViewportActivity), findsNothing);
+
+      // Offscreen child pauses ticker via AetherViewportActivity.
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      await tester.pumpWidget(
+        tree(
+          SingleChildScrollView(
+            controller: scroll,
+            child: Column(
+              children: [
+                const SizedBox(
+                  width: 120,
+                  height: 40,
+                  child: AetherBacklight(
+                    style: AetherBacklightStyle.orbit(),
+                    child: SizedBox.expand(),
+                  ),
+                ),
+                const SizedBox(height: 2000),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      state = tester.state<AetherBacklightState>(find.byType(AetherBacklight));
+      expect(state.isTicking, isTrue);
+      scroll.jumpTo(1200);
+      await tester.pump();
+      await tester.pump();
+      expect(state.isTicking, isFalse);
+      final paused = state.phase;
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(state.phase, paused);
+      scroll.jumpTo(0);
+      await tester.pump();
+      await tester.pump();
+      expect(state.isTicking, isTrue);
+    },
+  );
+
+  testWidgets(
+    'Backlight shader and Canvas agree on spill, masking and arc direction',
+    (tester) async {
+      await tester.runAsync(
+        () => RuntimeShader.preload('aether_backlight', prefix: ''),
+      );
+      const solid = AetherBacklightStyle.solid(color: Color(0xff389aff));
+      Future<Uint8List> sample(
+        AetherBacklightStyle style, {
+        bool local = false,
+        bool? scope,
+        bool opaque = true,
+        bool light = false,
+        bool superellipse = false,
+        bool low = false,
+        bool reduced = false,
+        bool icon = false,
+      }) async {
+        final size = icon ? const Size.square(40) : const Size(120, 40);
+        Widget child = AetherBacklight(
+          style: style,
+          forceFallback: local,
+          opaqueSurface: opaque,
+          superellipse: superellipse,
+          borderRadius: icon
+              ? BorderRadius.circular(20)
+              : const BorderRadius.only(
+                  topLeft: Radius.circular(4),
+                  topRight: Radius.circular(12),
+                  bottomLeft: Radius.circular(16),
+                  bottomRight: Radius.circular(8),
+                ),
+        );
+        if (scope != null) {
+          child = AetherShaderScope(forceFallback: scope, child: child);
+        }
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AetherTheme(
+              data: AetherThemeData(
+                brightness: light ? Brightness.light : Brightness.dark,
+                reduceTransparency: reduced,
+                performance: low
+                    ? AetherPerformanceProfile.lowOverhead
+                    : AetherPerformanceProfile.standard,
+              ),
+              child: Center(
+                child: SizedBox.fromSize(size: size, child: child),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 32));
+        final painter = tester
+            .widget<CustomPaint>(
+              find.descendant(
+                of: find.byType(AetherBacklight),
+                matching: find.byType(CustomPaint),
+              ),
+            )
+            .painter!;
+        final calls = TestRecordingCanvas();
+        painter.paint(calls, size);
+        final paint =
+            calls.invocations
+                    .singleWhere(
+                      (call) =>
+                          call.invocation.memberName == #drawRect ||
+                          call.invocation.memberName == #drawVertices,
+                    )
+                    .invocation
+                    .positionalArguments
+                    .last
+                as Paint;
+        expect(paint.shader != null, !(local || (scope ?? low) || reduced));
+        expect(paint.blendMode, light ? BlendMode.srcOver : BlendMode.screen);
+        return (await tester.runAsync(() async {
+          final recorder = ui.PictureRecorder();
+          painter.paint(Canvas(recorder)..translate(20, 20), size);
+          final picture = recorder.endRecording();
+          final image = await picture.toImage(160, 80);
+          final pixels = (await image.toByteData())!.buffer.asUint8List();
+          image.dispose();
+          picture.dispose();
+          return pixels;
+        }))!;
+      }
+
+      int alpha(Uint8List bytes, int x, int y) => bytes[(y * 160 + x) * 4 + 3];
+      final gpu = await sample(solid);
+      final cpu = await sample(solid, local: true);
+      expect(await sample(solid, scope: true), cpu);
+      expect(await sample(solid, low: true), cpu);
+      expect(await sample(solid, scope: false), gpu);
+      for (final frame in [gpu, cpu]) {
+        expect(alpha(frame, 80, 40), 0);
+        expect(alpha(frame, 80, 5), 0);
+        expect(alpha(frame, 80, 19), inInclusiveRange(135, 195));
+        expect(alpha(frame, 80, 14), inInclusiveRange(45, 95));
+        expect(alpha(frame, 80, 22), 0);
+      }
+      for (final local in [false, true]) {
+        final base = local ? cpu : gpu;
+        final icon = await sample(
+          solid.copyWith(spread: 40),
+          local: local,
+          icon: true,
+        );
+        expect(alpha(icon, 40, 19), closeTo(.85 * alpha(base, 80, 19), 5));
+        expect(alpha(icon, 40, 5), 0);
+        expect(
+          icon,
+          await sample(solid.copyWith(spread: 16), local: local, icon: true),
+        );
+        final outline = await sample(solid, local: local, opaque: false);
+        expect(alpha(outline, 80, 22), greaterThan(0));
+        expect(alpha(outline, 80, 40), 0);
+        expect(alpha(outline, 80, 8), 0);
+        final pale = await sample(solid, light: true, local: local);
+        expect(alpha(pale, 80, 19), inInclusiveRange(140, 200));
+        final partial = await sample(
+          solid.copyWith(color: const Color(0x80389aff)),
+          local: local,
+        );
+        expect(alpha(partial, 80, 19), closeTo(alpha(base, 80, 19) * .5, 2));
+        for (final superellipse in [false, true]) {
+          final first = await sample(
+            const AetherBacklightStyle.progress(progress: .25),
+            local: local,
+            superellipse: superellipse,
+          );
+          expect(alpha(first, 108, 19), greaterThan(45));
+          expect(alpha(first, 52, 19), lessThan(6));
+          expect(alpha(first, 80, 60), lessThan(6));
+        }
+        for (final progress in [0.0, 1.0]) {
+          final frame = await sample(
+            AetherBacklightStyle.progress(progress: progress),
+            local: local,
+          );
+          for (final x in [50, 80, 110]) {
+            expect(
+              alpha(frame, x, 19),
+              progress == 0 ? lessThan(6) : greaterThan(45),
+            );
+          }
+        }
+      }
+      final reduced = await sample(solid, reduced: true);
+      expect(alpha(reduced, 80, 16), 0);
+      for (final mode in AetherBacklightMode.values.where(
+        (m) => m.isAnimated,
+      )) {
+        final style = AetherBacklightStyle(mode: mode, beamCount: 4);
+        // Remount to compare the same phase on both paths.
+        await tester.pumpWidget(const SizedBox());
+        final a = await sample(style);
+        await tester.pumpWidget(const SizedBox());
+        final b = await sample(style, local: true);
+        var total = 0, error = 0;
+        for (var i = 3; i < a.length; i += 4) {
+          total += a[i];
+          error += (a[i] - b[i]).abs();
+        }
+        expect(total, greaterThan(500), reason: mode.name);
+        expect(error / total, lessThan(.15), reason: mode.name);
+      }
+    },
+  );
+
+  testWidgets(
+    'Transparent backlight removes spill and stops animation immediately',
+    (tester) async {
+      for (final force in [false, true]) {
+        for (final style in const [
+          AetherBacklightStyle.orbit(
+            color: Color(0xff4499ff),
+            semanticStatus: 'Syncing',
+          ),
+          AetherBacklightStyle.orbit(
+            color: Color(0x00000000),
+            semanticStatus: 'Syncing',
+          ),
+          AetherBacklightStyle.aurora(color: Color(0xff4499ff)),
+          AetherBacklightStyle.aurora(color: Color(0x004499ff)),
+        ]) {
+          final visible = style.color!.a > 0;
+          expect(style.isVisible, visible);
+          await tester.pumpWidget(
+            tree(
+              AetherBacklight(
+                forceFallback: force,
+                style: style,
+                child: const SizedBox(width: 80, height: 32),
+              ),
+            ),
+          );
+          await tester.pump();
+          final state = tester.state<AetherBacklightState>(
+            find.byType(AetherBacklight),
+          );
+          expect(state.isTicking, visible);
+          expect(
+            tester.getSemantics(find.byType(AetherBacklight)).value,
+            visible ? (style.semanticStatus ?? '') : '',
+          );
+          expect(
+            find.byType(AetherViewportActivity),
+            visible ? findsOneWidget : findsNothing,
+          );
+        }
+      }
+    },
+  );
+
+  testWidgets(
+    'Backlight breathe and outward-wave pulse animate smoothly via fixed analytic rect',
+    (tester) async {
+      await tester.runAsync(
+        () => RuntimeShader.preload('aether_backlight', prefix: ''),
+      );
+      const size = Size(120, 40);
+      Future<({Uint8List bytes, Rect? rect, bool? aa})> sampleFrame(
+        AetherBacklightStyle style,
+        int elapsedMs, {
+        bool forceFallback = false,
+      }) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AetherTheme(
+              data: AetherThemeData(brightness: Brightness.dark),
+              child: Center(
+                child: SizedBox.fromSize(
+                  size: size,
+                  child: AetherBacklight(
+                    style: style,
+                    forceFallback: forceFallback,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        var total = 0;
+        while (total < elapsedMs) {
+          final step = (elapsedMs - total).clamp(1, 20);
+          await tester.pump(Duration(milliseconds: step));
+          total += step;
+        }
+        final painter = tester
+            .widget<CustomPaint>(
+              find.descendant(
+                of: find.byType(AetherBacklight),
+                matching: find.byType(CustomPaint),
+              ),
+            )
+            .painter!;
+        final calls = TestRecordingCanvas();
+        painter.paint(calls, size);
+        Rect? drawnRect;
+        bool? drawnAa;
+        for (final call in calls.invocations) {
+          if (call.invocation.memberName == #drawRect) {
+            drawnRect = call.invocation.positionalArguments.first as Rect;
+            drawnAa =
+                (call.invocation.positionalArguments.last as Paint).isAntiAlias;
+          }
+        }
+        final bytes = (await tester.runAsync(() async {
+          final recorder = ui.PictureRecorder();
+          painter.paint(Canvas(recorder)..translate(20, 20), size);
+          final picture = recorder.endRecording();
+          final image = await picture.toImage(160, 80);
+          final pixels = (await image.toByteData())!.buffer.asUint8List();
+          image.dispose();
+          picture.dispose();
+          return pixels;
+        }))!;
+        return (bytes: bytes, rect: drawnRect, aa: drawnAa);
+      }
+
+      int alphaAt(Uint8List bytes, int x, int y) =>
+          bytes[(y * 160 + x) * 4 + 3];
+
+      const breathe = AetherBacklightStyle.breathe(
+        color: Color(0xff389aff),
+        period: Duration(milliseconds: 1000),
+      );
+      final breathe0 = await sampleFrame(breathe, 0);
+      final breathe250 = await sampleFrame(breathe, 250);
+      final breathe440 = await sampleFrame(breathe, 440);
+      expect(breathe0.aa, isFalse);
+      expect(breathe250.aa, isFalse);
+      expect(breathe440.aa, isFalse);
+      expect(breathe250.rect, breathe0.rect);
+      expect(breathe440.rect, breathe0.rect);
+      final breatheTrough = alphaAt(breathe0.bytes, 80, 19);
+      final breathePeak = alphaAt(breathe440.bytes, 80, 19);
+      expect(breathePeak, greaterThan(120));
+      expect(breatheTrough, lessThan(breathePeak * 0.25));
+
+      const pulse = AetherBacklightStyle.pulse(
+        color: Color(0xff389aff),
+        period: Duration(milliseconds: 1000),
+      );
+      for (final forceFallback in [false, true]) {
+        final rest0 = await sampleFrame(pulse, 0, forceFallback: forceFallback);
+        final launch = await sampleFrame(
+          pulse,
+          80,
+          forceFallback: forceFallback,
+        );
+        final mid = await sampleFrame(pulse, 400, forceFallback: forceFallback);
+        final wrap = await sampleFrame(
+          pulse,
+          960,
+          forceFallback: forceFallback,
+        );
+        if (!forceFallback) {
+          expect(rest0.aa, isFalse);
+          expect(launch.aa, isFalse);
+          expect(mid.aa, isFalse);
+          expect(launch.rect, rest0.rect);
+          expect(mid.rect, rest0.rect);
+          expect(wrap.rect, rest0.rect);
+        }
+        final restEdge = alphaAt(rest0.bytes, 80, 19);
+        final launchEdge = alphaAt(launch.bytes, 80, 19);
+        final restOuter = alphaAt(rest0.bytes, 80, 10);
+        final midOuter = alphaAt(mid.bytes, 80, 10);
+        final wrapEdge = alphaAt(wrap.bytes, 80, 19);
+        expect(restEdge, greaterThan(0));
+        expect(launchEdge, greaterThan(restEdge * 2.5));
+        expect(midOuter, greaterThan(restOuter * 2.5));
+        expect((wrapEdge - restEdge).abs(), lessThan(8));
+      }
     },
   );
 }

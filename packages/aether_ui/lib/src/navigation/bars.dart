@@ -461,6 +461,7 @@ class AetherFloatingBar extends StatelessWidget {
     this.spacing = 4,
     this.surfaceColor,
     this.showBorder = true,
+    this.backlight,
   }) : assert(height == null || height > 0);
   final List<Widget> children;
   final bool pill, showBorder;
@@ -469,6 +470,7 @@ class AetherFloatingBar extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
   final double spacing;
   final Color? surfaceColor;
+  final AetherBacklightStyle? backlight;
 
   static double defaultHeight(AetherDensity density) => switch (density) {
     AetherDensity.compact => 34.0,
@@ -511,6 +513,8 @@ class AetherFloatingBar extends StatelessWidget {
       borderRadius: radius,
       fill: fill,
       borderColor: showBorder ? c.outlineVariant : null,
+      backlight: backlight,
+      backlightOpaqueSurface: fill.a >= .85,
       borderWidth: showBorder ? line : 0,
       elevation: elevation,
       height: 1.5,

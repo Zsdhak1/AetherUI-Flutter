@@ -7,6 +7,7 @@ export 'src/color/color_math.dart';
 export 'src/color/palette.dart';
 export 'src/color/palette_engine.dart';
 export 'src/controls/controls.dart';
+export 'src/core/backlight.dart';
 export 'src/core/elevation_shadow.dart';
 export 'src/core/expressive_shape.dart';
 export 'src/core/focus_ring.dart';

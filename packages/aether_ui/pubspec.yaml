@@ -19,6 +19,7 @@ flutter:
     - shaders/aether_circular_progress.frag
     - shaders/aether_linear_progress.frag
     - shaders/aether_elevation_shadow.frag
+    - shaders/aether_backlight.frag
     - shaders/aether_expressive_shape.frag
   fonts:
     - family: AetherRounded

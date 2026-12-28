@@ -150,6 +150,8 @@ class _PaletteState extends State<AetherCommandPalette> {
         event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.keyK &&
         (keys.isControlPressed || keys.isMetaPressed) &&
+        !keys.isShiftPressed &&
+        !keys.isAltPressed &&
         (ModalRoute.of(context)?.isCurrent ?? true)) {
       control.open();
       return KeyEventResult.handled;
