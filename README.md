@@ -59,7 +59,7 @@
 - **HCT 自适应色板与低开销 HUD**：支持 9 种动态方案、明暗模式、3 档密度与 WCAG 对比度联合校正；面向散热受限设备或 60 fps 实时图传客户端提供 `AetherThemeData.hud()`，并内置 Linux（Ubuntu 24.04）Noto / DejaVu 字体回退栈。
 - **专业桌面工作台与原生窗口**：
   - `AetherWorkspaceSplit` 零重排 GPU 侧栏切换、`AetherSidePanel` 可调宽弹簧侧栏、`AetherFloatingBar` 悬浮胶囊工具条（扁平同心圆角激活态）、`AetherTabBar` 紧凑多标签栏。
-  - `aether_window` 提供 Windows 自定义标题栏 / DWM 外观 / 缩放适配热区（含无顶栏沉浸式 `AetherWindowHitScope` / `AetherWindowDragArea` / `AetherWindowInteractive`），以及 Linux GTK3 全屏、置顶与失焦事件。
+  - `aether_window` 支持多窗口 `viewId` 寻址（共享 `MethodChannel` 路由）、Windows 自定义标题栏 / DWM 外观 / 缩放适配热区（含无顶栏沉浸式 `AetherWindowHitScope` / `AetherWindowDragArea` / `AetherWindowInteractive`）、`getBounds` / `setBounds` / `setPosition`、悬浮工具窗（`setToolWindow` / `WS_EX_TOOLWINDOW`）、分层透明度（`setOpacity`）、多显示器工作区查询（`getScreenWorkArea` / `getDisplays` / `AetherDisplayInfo`），以及 Linux GTK3 对应窗口能力。
 - **193 枚双态图标与自定义图符**：`AetherIcons` 打包 outline / filled 双字体子集，`AetherButton`、`AetherIconButton`、`AetherMenuItem` 均支持 `iconWidget:` 复用 `AetherIcon.painter(...)`。
 - **可视化设计器与本机协作**：独立的 [Aether Studio](apps/studio/README.md) 支持组件拖拽、多页编辑、导出 PNG / JSON / Flutter 页面，以及手动开启的本机 MCP / CLI 协作。
 
@@ -93,7 +93,7 @@ dependencies:
       path: packages/aether_window
 ```
 
-> 本地开发也可改用 `path: ../AetherUI-Flutter/packages/aether_ui`。因两个子包均声明了 `resolution: workspace`，只要保留本仓库根目录的 `pubspec.yaml` 即可直接解析；若仅单独拷贝某个子包目录，请移除其 `pubspec.yaml` 中的 `resolution: workspace`，或加入宿主工作区的 `workspace:` 列表。
+> 本地开发也可改用 `path: ../AetherUI-Flutter/packages/aether_ui`。`aether_ui` 与 `aether_window` 均为独立包（已移除 `resolution: workspace`），支持外部 `path:`、`git:`、单独拷贝（vendoring）与独立发包，无需依赖本仓库根目录工作区。
 
 ### 2. 标准应用接入（含二级路由与底部背光）
 
@@ -152,7 +152,7 @@ class HomePage extends StatelessWidget {
 > 如果你使用 **Codex / Antigravity / Claude Code / Cursor / Gemini CLI** 接入或维护本仓库，请先让 Agent 阅读根目录的 **[AGENTS.md](AGENTS.md)**。
 
 [AGENTS.md](AGENTS.md) 集中收录了 Agent 最容易踩坑的关键约束与速查表：
-- 主库与 `surface_lab.dart` 独立导出边界、`resolution: workspace` 依赖规则；
+- 主库与 `surface_lab.dart` 独立导出边界、独立包依赖说明（已无 `resolution: workspace` 耦合）；
 - `MaterialApp` / `AetherOverlayHost` / `AetherTheme.*Of` 标准接入规范与树稳定性要求；
 - 常用 UI 场景 → AetherUI 组件选型速查表（替代原生 Material 控件）；
 - `AetherBacklight` 全量接入列表、全透明语义行为及 Windows Impeller `UberSDF` 避坑说明；

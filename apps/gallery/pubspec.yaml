@@ -8,8 +8,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  aether_ui: ^0.1.0
-  aether_window: ^0.1.0
+  aether_ui:
+    path: ../../packages/aether_ui
+  aether_window:
+    path: ../../packages/aether_window
   material_ui: ^1.1.0
 dev_dependencies:
   flutter_test:

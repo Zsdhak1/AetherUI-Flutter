@@ -35,10 +35,9 @@ This file is the authoritative reference for AI coding agents (Codex, Antigravit
    - Dart `^3.14.3`, Flutter `>=3.50.3`
    - `material_color_utilities: ^0.13.0`
    - `material_ui: ^1.1.0` (this repo uses `package:material_ui/material_ui.dart`, not legacy `package:flutter/material.dart` inside library/app entrypoints)
-5. **`resolution: workspace` rule**:
-   - Both `packages/aether_ui/pubspec.yaml` and `packages/aether_window/pubspec.yaml` declare `resolution: workspace`.
-   - External apps can reference them via `path:` or `git:` (`url: https://github.com/Zsdhak1/AetherUI-Flutter.git`, `path: packages/aether_ui`) **as long as the repo root `pubspec.yaml` remains intact**.
-   - If you vendor (copy) a single package folder without the root workspace `pubspec.yaml`, remove `resolution: workspace` from that package's `pubspec.yaml` or add the package path to the host workspace's `workspace:` list.
+5. **Standalone package rule (no `resolution: workspace` coupling)**:
+   - `packages/aether_ui` and `packages/aether_window` are standalone packages (neither declares `resolution: workspace`).
+   - External apps can reference them directly via `path:`, `git:` (`url: https://github.com/Zsdhak1/AetherUI-Flutter.git`, `path: packages/aether_ui`), or by vendoring a single package folder with no `pubspec.yaml` edits.
 
 ## 3. Mandatory App Wiring Rules (Common Pitfalls)
 
@@ -109,11 +108,17 @@ Prefer these AetherUI APIs over raw Material widgets:
 - **Low-overhead / HUD preset**: use `AetherThemeData.hud()` for thermally constrained devices or 60 fps real-time telemetry clients (`compact` density, `reduceMotion: true`, `reduceTransparency: true`, `AetherPerformanceProfile.lowOverhead`). Override locally via `AetherThemeScope(performance: ..., reduceMotion: ..., reduceTransparency: ...)`.
 - **Shader fallback**: all 6 shaders (`aether_dashed_border`, `aether_circular_progress`, `aether_linear_progress`, `aether_elevation_shadow`, `aether_backlight`, `aether_expressive_shape`) provide Canvas fallbacks controlled locally via `forceFallback` or globally via `AetherShaderScope`.
 
-## 7. `aether_window` Cross-Platform Notes
+## 7. `aether_window` Cross-Platform & Multi-Window Notes
 
-- Single `AetherWindowController` per Flutter engine; dispose it on teardown.
-- Supports `setDarkMode`, `setCornerPreference`, `setBackdrop`, `setHitRegions`, `minimize`, `toggleMaximize`, `setFullScreen`, `toggleFullScreen`, `setAlwaysOnTop`, `close`, `startDrag`, plus `onActiveChanged` and `onFocusLost`.
-- On **Linux (GTK3)**: fullscreen, always-on-top, and focus-lost events are wired via `MethodChannel('aether_window')`; Windows-only DWM/hit-region calls safely no-op. Note: native Linux GTK3 compilation must be verified on Linux (`flutter build linux`).
+- Supports **multi-window addressing** via optional `AetherWindowController(viewId: ...)` sharing `MethodChannel('aether_window')` through an internal router (`_ChannelRouter`); Windows resolves views via `registrar->GetViewById(view_id)` with implicit-view fallback when `viewId` is omitted. Dispose each controller on teardown.
+- Window chrome & state APIs: `setDarkMode`, `setCornerPreference`, `setBackdrop`, `setHitRegions`, `minimize`, `toggleMaximize`, `setFullScreen`, `toggleFullScreen`, `setAlwaysOnTop`, `close`, `startDrag`, plus `onActiveChanged` and `onFocusLost`.
+- Floating tool-window & display APIs:
+  - `getBounds()` / `setBounds(Rect, {bool activate})` / `setPosition(Offset, {bool activate})` (physical screen pixels).
+  - `setToolWindow(bool)` (Windows `WS_EX_TOOLWINDOW` / taskbar-hide refresh; Linux `gtk_window_set_skip_taskbar_hint` + `skip_pager_hint`).
+  - `setOpacity(double)` clamped to `[0, 1]` (Windows `WS_EX_LAYERED` + `SetLayeredWindowAttributes`; Linux `gtk_widget_set_opacity`).
+  - `getScreenWorkArea()` / `getDisplays()` returning `AetherDisplayInfo` (`bounds`, `workArea`, `scaleFactor`, `primary`), callable even before `attach()`.
+  - `AetherWindowState` exposes `toolWindow` and `opacity` alongside existing fields.
+- On **Linux (GTK3)**: fullscreen, always-on-top, focus-lost, tool-window hints, opacity, bounds/position, and monitor queries are wired via `MethodChannel('aether_window')`; Windows-only DWM/hit-region calls safely no-op. Note: native Linux GTK3 compilation must be verified on Linux (`flutter build linux`).
 
 ## 8. Repo Development & Verification Playbook
 

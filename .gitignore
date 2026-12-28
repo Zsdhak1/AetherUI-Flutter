@@ -10,3 +10,5 @@ coverage/
 .DS_Store
 **/ephemeral/
 **/failures/
+packages/aether_ui/pubspec.lock
+packages/aether_window/pubspec.lock

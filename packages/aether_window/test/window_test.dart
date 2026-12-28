@@ -178,4 +178,125 @@ void main() {
       }
     });
   }
+
+  testWidgets(
+    'multi-window viewId routing, tool window, opacity and displays',
+    (tester) async {
+      const channel = MethodChannel('test.multi');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final calls = <MethodCall>[];
+      const displayMap = <String, Object>{
+        'bounds': <double>[0, 0, 1920, 1080],
+        'workArea': <double>[0, 0, 1920, 1032],
+        'scaleFactor': 1.25,
+        'primary': true,
+      };
+      const secondDisplayMap = <String, Object>{
+        'bounds': <double>[1920, 0, 2560, 1440],
+        'workArea': <double>[1920, 0, 2560, 1392],
+        'scaleFactor': 1.5,
+        'primary': false,
+      };
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return switch (call.method) {
+          'attach' => true,
+          'getBounds' => const <double>[120, 80, 420, 300],
+          'getScreenWorkArea' =>
+            (call.arguments is Map &&
+                    (call.arguments as Map<Object?, Object?>)['viewId'] == 2)
+                ? secondDisplayMap
+                : displayMap,
+          'getDisplays' => const [displayMap, secondDisplayMap],
+          _ => null,
+        };
+      });
+      final c1 = AetherWindowController(viewId: 1, channel: channel);
+      final c2 = AetherWindowController(viewId: 2, channel: channel);
+      // Display queries work before attach().
+      final preWork = await c1.getScreenWorkArea();
+      expect(
+        preWork,
+        const AetherDisplayInfo(
+          bounds: Rect.fromLTWH(0, 0, 1920, 1080),
+          workArea: Rect.fromLTWH(0, 0, 1920, 1032),
+          scaleFactor: 1.25,
+          primary: true,
+        ),
+      );
+      final displays = await c1.getDisplays();
+      expect(displays, hasLength(2));
+      expect(displays[1].primary, isFalse);
+
+      expect(await c1.attach(), isTrue);
+      expect(await c2.attach(), isTrue);
+
+      Future<void> pushState(Map<String, Object?> payload) =>
+          messenger.handlePlatformMessage(
+            channel.name,
+            channel.codec.encodeMethodCall(MethodCall('stateChanged', payload)),
+            (_) {},
+          );
+      await pushState(const {
+        'viewId': 2,
+        'toolWindow': true,
+        'opacity': 0.72,
+        'active': true,
+        'dpi': 144,
+      });
+      expect(c1.state.toolWindow, isFalse);
+      expect(c1.state.opacity, 1.0);
+      expect(c2.state.toolWindow, isTrue);
+      expect(c2.state.opacity, closeTo(0.72, 1e-6));
+      expect(c2.state.active, isTrue);
+      expect(c2.state.dpi, 144);
+
+      await c2.setToolWindow(true);
+      await c2.setOpacity(1.5);
+      await c2.setOpacity(-0.2);
+      expect(await c2.getBounds(), const Rect.fromLTWH(120, 80, 420, 300));
+      await c2.setBounds(
+        const Rect.fromLTWH(200, 100, 360, 240),
+        activate: true,
+      );
+      await c2.setPosition(const Offset(50, 60));
+      expect(
+        (await c2.getScreenWorkArea())?.bounds,
+        const Rect.fromLTWH(1920, 0, 2560, 1440),
+      );
+      await c2.setDarkMode(true);
+      await c2.setHitRegions(g);
+
+      expect(
+        calls.firstWhere((e) => e.method == 'setToolWindow').arguments,
+        const {'viewId': 2, 'value': true},
+      );
+      final opacityCalls = calls
+          .where((e) => e.method == 'setOpacity')
+          .toList();
+      expect(opacityCalls[0].arguments, const {'viewId': 2, 'value': 1.0});
+      expect(opacityCalls[1].arguments, const {'viewId': 2, 'value': 0.0});
+      expect(calls.firstWhere((e) => e.method == 'setBounds').arguments, const {
+        'left': 200.0,
+        'top': 100.0,
+        'width': 360.0,
+        'height': 240.0,
+        'activate': true,
+        'viewId': 2,
+      });
+      expect(
+        calls.firstWhere((e) => e.method == 'setPosition').arguments,
+        const {'left': 50.0, 'top': 60.0, 'activate': false, 'viewId': 2},
+      );
+      expect(calls.firstWhere((e) => e.method == 'setHitRegions').arguments, {
+        ...g.toMap(),
+        'viewId': 2,
+      });
+
+      await c1.detach();
+      await c2.detach();
+      c1.dispose();
+      c2.dispose();
+    },
+  );
 }

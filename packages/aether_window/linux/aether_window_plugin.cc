@@ -3,6 +3,8 @@
 #include <flutter_linux/flutter_linux.h>
 #include <gtk/gtk.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #define AETHER_WINDOW_PLUGIN(obj)                                     \
@@ -12,7 +14,7 @@
 struct _AetherWindowPlugin {
   GObject parent_instance;
   FlPluginRegistrar* registrar;  // Weak pointer; breaks GObject ref cycle.
-  FlMethodChannel* channel;  // Weak pointer; messenger holds channel alive.
+  FlMethodChannel* channel;      // Weak pointer; messenger holds channel alive.
   GtkWindow* window;
   gulong state_handler_id;
   gulong active_handler_id;
@@ -23,15 +25,91 @@ struct _AetherWindowPlugin {
   gdouble last_button_press_x;
   gdouble last_button_press_y;
   gboolean has_button_press;
+  gboolean has_view_id;
+  gint64 view_id;
   gboolean attached;
   gboolean maximized;
   gboolean minimized;
   gboolean fullscreen;
   gboolean always_on_top;
+  gboolean tool_window;
+  gdouble opacity;
   gboolean active;
 };
 
 G_DEFINE_TYPE(AetherWindowPlugin, aether_window_plugin, g_object_get_type())
+
+static FlValue* map_field(FlValue* args, const gchar* key) {
+  if (!args || fl_value_get_type(args) != FL_VALUE_TYPE_MAP) return nullptr;
+  return fl_value_lookup_string(args, key);
+}
+
+static FlValue* extract_payload(FlValue* args) {
+  FlValue* value = map_field(args, "value");
+  return value ? value : args;
+}
+
+static gboolean extract_bool(FlValue* value, gboolean* out) {
+  if (!value || fl_value_get_type(value) != FL_VALUE_TYPE_BOOL) return FALSE;
+  *out = fl_value_get_bool(value);
+  return TRUE;
+}
+
+static gboolean extract_double(FlValue* value, gdouble* out) {
+  if (!value) return FALSE;
+  const FlValueType type = fl_value_get_type(value);
+  if (type == FL_VALUE_TYPE_FLOAT) {
+    *out = fl_value_get_float(value);
+    return TRUE;
+  }
+  if (type == FL_VALUE_TYPE_INT) {
+    *out = static_cast<gdouble>(fl_value_get_int(value));
+    return TRUE;
+  }
+  return FALSE;
+}
+
+static void capture_view_id(AetherWindowPlugin* self, FlValue* args) {
+  FlValue* raw = map_field(args, "viewId");
+  if (raw && fl_value_get_type(raw) == FL_VALUE_TYPE_INT) {
+    self->has_view_id = TRUE;
+    self->view_id = fl_value_get_int(raw);
+  }
+}
+
+static FlValue* make_rect_value(gdouble left, gdouble top, gdouble width,
+                                gdouble height) {
+  FlValue* list = fl_value_new_list();
+  fl_value_append_take(list, fl_value_new_float(left));
+  fl_value_append_take(list, fl_value_new_float(top));
+  fl_value_append_take(list, fl_value_new_float(width));
+  fl_value_append_take(list, fl_value_new_float(height));
+  return list;
+}
+
+static FlValue* build_display_map(GdkMonitor* monitor) {
+  if (!monitor) return nullptr;
+  GdkRectangle geometry{};
+  GdkRectangle workarea{};
+  gdk_monitor_get_geometry(monitor, &geometry);
+  gdk_monitor_get_workarea(monitor, &workarea);
+  const gint scale = std::max(1, gdk_monitor_get_scale_factor(monitor));
+  const gdouble s = static_cast<gdouble>(scale);
+  FlValue* map = fl_value_new_map();
+  fl_value_set_string_take(
+      map, "bounds",
+      make_rect_value(geometry.x * s, geometry.y * s, geometry.width * s,
+                      geometry.height * s));
+  fl_value_set_string_take(
+      map, "workArea",
+      make_rect_value(workarea.x * s, workarea.y * s, workarea.width * s,
+                      workarea.height * s));
+  fl_value_set_string_take(map, "scaleFactor", fl_value_new_float(s));
+  fl_value_set_string_take(
+      map, "primary",
+      fl_value_new_bool(gdk_monitor_is_primary(monitor) != FALSE));
+  return map;
+}
 
 static void publish_state(AetherWindowPlugin* self) {
   if (!self->attached || !self->channel || !self->window) return;
@@ -48,10 +126,16 @@ static void publish_state(AetherWindowPlugin* self) {
                            fl_value_new_bool(self->fullscreen));
   fl_value_set_string_take(state, "alwaysOnTop",
                            fl_value_new_bool(self->always_on_top));
+  fl_value_set_string_take(state, "toolWindow",
+                           fl_value_new_bool(self->tool_window));
+  fl_value_set_string_take(state, "opacity", fl_value_new_float(self->opacity));
   fl_value_set_string_take(state, "active", fl_value_new_bool(self->active));
   fl_value_set_string_take(state, "maximizeHovered", fl_value_new_bool(FALSE));
   fl_value_set_string_take(state, "maximizePressed", fl_value_new_bool(FALSE));
   fl_value_set_string_take(state, "dpi", fl_value_new_int(dpi));
+  if (self->has_view_id) {
+    fl_value_set_string_take(state, "viewId", fl_value_new_int(self->view_id));
+  }
   fl_method_channel_invoke_method(self->channel, "stateChanged", state, nullptr,
                                   nullptr, nullptr);
 }
@@ -85,16 +169,27 @@ static void detach_window(AetherWindowPlugin* self) {
   if (self->window) {
     if (self->fullscreen) gtk_window_unfullscreen(self->window);
     if (self->always_on_top) gtk_window_set_keep_above(self->window, FALSE);
+    if (self->tool_window) {
+      gtk_window_set_skip_taskbar_hint(self->window, FALSE);
+      gtk_window_set_skip_pager_hint(self->window, FALSE);
+    }
+    if (self->opacity < 1.0) {
+      gtk_widget_set_opacity(GTK_WIDGET(self->window), 1.0);
+    }
   }
   disconnect_window_signals(self);
   self->window = nullptr;
   self->attached = FALSE;
   self->has_button_press = FALSE;
+  self->has_view_id = FALSE;
+  self->view_id = 0;
   self->last_button_press_time = GDK_CURRENT_TIME;
   self->maximized = FALSE;
   self->minimized = FALSE;
   self->fullscreen = FALSE;
   self->always_on_top = FALSE;
+  self->tool_window = FALSE;
+  self->opacity = 1.0;
   self->active = FALSE;
 }
 
@@ -165,7 +260,8 @@ static void on_window_destroy(GtkWidget* widget, gpointer user_data) {
   self->has_button_press = FALSE;
 }
 
-static gboolean attach_window(AetherWindowPlugin* self) {
+static gboolean attach_window(AetherWindowPlugin* self, FlValue* args) {
+  capture_view_id(self, args);
   if (self->attached) return TRUE;
   if (!self->registrar) return FALSE;
   FlView* view = fl_plugin_registrar_get_view(self->registrar);
@@ -181,6 +277,8 @@ static gboolean attach_window(AetherWindowPlugin* self) {
   self->minimized = (state & GDK_WINDOW_STATE_ICONIFIED) != 0;
   self->fullscreen = (state & GDK_WINDOW_STATE_FULLSCREEN) != 0;
   self->always_on_top = (state & GDK_WINDOW_STATE_ABOVE) != 0;
+  self->tool_window = gtk_window_get_skip_taskbar_hint(self->window) != FALSE;
+  self->opacity = gtk_widget_get_opacity(GTK_WIDGET(self->window));
   self->active = gtk_window_is_active(self->window) != FALSE;
 
   self->state_handler_id =
@@ -223,6 +321,25 @@ static void set_always_on_top(AetherWindowPlugin* self, gboolean enabled) {
   }
 }
 
+static void set_tool_window(AetherWindowPlugin* self, gboolean enabled) {
+  if (!self->window) return;
+  gtk_window_set_skip_taskbar_hint(self->window, enabled);
+  gtk_window_set_skip_pager_hint(self->window, enabled);
+  if (self->tool_window != enabled) {
+    self->tool_window = enabled;
+    publish_state(self);
+  }
+}
+
+static void set_opacity(AetherWindowPlugin* self, gdouble opacity) {
+  if (!self->window) return;
+  const gdouble clamped =
+      std::isfinite(opacity) ? std::max(0.0, std::min(1.0, opacity)) : 1.0;
+  gtk_widget_set_opacity(GTK_WIDGET(self->window), clamped);
+  self->opacity = clamped;
+  publish_state(self);
+}
+
 static void start_drag(AetherWindowPlugin* self) {
   if (!self->window || self->fullscreen) return;
   gint root_x = 0;
@@ -253,8 +370,45 @@ static void handle_method_call(FlMethodChannel* channel,
   FlValue* args = fl_method_call_get_args(method_call);
   g_autoptr(FlMethodResponse) response = nullptr;
 
-  if (std::strcmp(method, "attach") == 0) {
-    g_autoptr(FlValue) ok = fl_value_new_bool(attach_window(self));
+  if (std::strcmp(method, "getDisplays") == 0) {
+    g_autoptr(FlValue) list = fl_value_new_list();
+    GdkDisplay* display = self->window
+                              ? gtk_widget_get_display(GTK_WIDGET(self->window))
+                              : gdk_display_get_default();
+    if (display) {
+      const gint count = gdk_display_get_n_monitors(display);
+      for (gint i = 0; i < count; ++i) {
+        GdkMonitor* monitor = gdk_display_get_monitor(display, i);
+        if (FlValue* info = build_display_map(monitor)) {
+          fl_value_append_take(list, info);
+        }
+      }
+    }
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(list));
+  } else if (std::strcmp(method, "getScreenWorkArea") == 0) {
+    GdkDisplay* display = self->window
+                              ? gtk_widget_get_display(GTK_WIDGET(self->window))
+                              : gdk_display_get_default();
+    GdkMonitor* monitor = nullptr;
+    if (display) {
+      GdkWindow* gdk_window =
+          self->window ? gtk_widget_get_window(GTK_WIDGET(self->window))
+                       : nullptr;
+      monitor = gdk_window
+                    ? gdk_display_get_monitor_at_window(display, gdk_window)
+                    : gdk_display_get_primary_monitor(display);
+      if (!monitor && gdk_display_get_n_monitors(display) > 0) {
+        monitor = gdk_display_get_monitor(display, 0);
+      }
+    }
+    if (FlValue* info = build_display_map(monitor)) {
+      g_autoptr(FlValue) owned = info;
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(owned));
+    } else {
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+    }
+  } else if (std::strcmp(method, "attach") == 0) {
+    g_autoptr(FlValue) ok = fl_value_new_bool(attach_window(self, args));
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(ok));
   } else if (!self->attached) {
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
@@ -262,18 +416,85 @@ static void handle_method_call(FlMethodChannel* channel,
     detach_window(self);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (std::strcmp(method, "setFullScreen") == 0) {
-    if (args && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL) {
-      set_fullscreen(self, fl_value_get_bool(args));
+    gboolean enabled = FALSE;
+    if (extract_bool(extract_payload(args), &enabled)) {
+      set_fullscreen(self, enabled);
     }
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (std::strcmp(method, "toggleFullScreen") == 0) {
     set_fullscreen(self, !self->fullscreen);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (std::strcmp(method, "setAlwaysOnTop") == 0) {
-    if (args && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL) {
-      set_always_on_top(self, fl_value_get_bool(args));
+    gboolean enabled = FALSE;
+    if (extract_bool(extract_payload(args), &enabled)) {
+      set_always_on_top(self, enabled);
     }
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (std::strcmp(method, "setToolWindow") == 0) {
+    gboolean enabled = FALSE;
+    if (extract_bool(extract_payload(args), &enabled)) {
+      set_tool_window(self, enabled);
+    }
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (std::strcmp(method, "setOpacity") == 0) {
+    gdouble opacity = 1.0;
+    if (extract_double(extract_payload(args), &opacity)) {
+      set_opacity(self, opacity);
+    }
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (std::strcmp(method, "getBounds") == 0) {
+    gint x = 0;
+    gint y = 0;
+    gint w = 0;
+    gint h = 0;
+    gtk_window_get_position(self->window, &x, &y);
+    gtk_window_get_size(self->window, &w, &h);
+    const gdouble s = static_cast<gdouble>(
+        std::max(1, gtk_widget_get_scale_factor(GTK_WIDGET(self->window))));
+    g_autoptr(FlValue) bounds = make_rect_value(x * s, y * s, w * s, h * s);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(bounds));
+  } else if (std::strcmp(method, "setBounds") == 0) {
+    gdouble left = 0, top = 0, width = 0, height = 0;
+    if (!extract_double(map_field(args, "left"), &left) ||
+        !extract_double(map_field(args, "top"), &top) ||
+        !extract_double(map_field(args, "width"), &width) ||
+        !extract_double(map_field(args, "height"), &height) || width <= 0 ||
+        height <= 0) {
+      response = FL_METHOD_RESPONSE(
+          fl_method_error_response_new("bounds", "Invalid window bounds",
+                                       nullptr));
+    } else {
+      const gdouble s = static_cast<gdouble>(
+          std::max(1, gtk_widget_get_scale_factor(GTK_WIDGET(self->window))));
+      gtk_window_move(self->window, static_cast<gint>(std::lround(left / s)),
+                      static_cast<gint>(std::lround(top / s)));
+      gtk_window_resize(
+          self->window, std::max(1, static_cast<gint>(std::lround(width / s))),
+          std::max(1, static_cast<gint>(std::lround(height / s))));
+      gboolean activate = FALSE;
+      if (extract_bool(map_field(args, "activate"), &activate) && activate) {
+        gtk_window_present(self->window);
+      }
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+    }
+  } else if (std::strcmp(method, "setPosition") == 0) {
+    gdouble left = 0, top = 0;
+    if (!extract_double(map_field(args, "left"), &left) ||
+        !extract_double(map_field(args, "top"), &top)) {
+      response = FL_METHOD_RESPONSE(
+          fl_method_error_response_new("position", "Invalid window position",
+                                       nullptr));
+    } else {
+      const gdouble s = static_cast<gdouble>(
+          std::max(1, gtk_widget_get_scale_factor(GTK_WIDGET(self->window))));
+      gtk_window_move(self->window, static_cast<gint>(std::lround(left / s)),
+                      static_cast<gint>(std::lround(top / s)));
+      gboolean activate = FALSE;
+      if (extract_bool(map_field(args, "activate"), &activate) && activate) {
+        gtk_window_present(self->window);
+      }
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+    }
   } else if (std::strcmp(method, "minimize") == 0) {
     if (self->window) gtk_window_iconify(self->window);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
@@ -340,11 +561,15 @@ static void aether_window_plugin_init(AetherWindowPlugin* self) {
   self->last_button_press_x = 0;
   self->last_button_press_y = 0;
   self->has_button_press = FALSE;
+  self->has_view_id = FALSE;
+  self->view_id = 0;
   self->attached = FALSE;
   self->maximized = FALSE;
   self->minimized = FALSE;
   self->fullscreen = FALSE;
   self->always_on_top = FALSE;
+  self->tool_window = FALSE;
+  self->opacity = 1.0;
   self->active = FALSE;
 }
 

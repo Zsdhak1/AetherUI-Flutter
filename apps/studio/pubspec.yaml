@@ -1,7 +1,7 @@
 name: aether_studio
 description: Visual layout editor for AetherUI.
 publish_to: none
-version: 0.1.2+3
+version: 0.2.0+4
 resolution: workspace
 environment:
   sdk: ^3.14.3
@@ -9,9 +9,11 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.1.0
-  aether_ui: ^0.1.0
+  aether_ui:
+    path: ../../packages/aether_ui
   aether_designer: ^0.1.0
-  aether_window: ^0.1.0
+  aether_window:
+    path: ../../packages/aether_window
   file_selector: ^1.0.3
 dev_dependencies:
   flutter_test:

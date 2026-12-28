@@ -9,7 +9,8 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.1.0
-  aether_ui: ^0.1.0
+  aether_ui:
+    path: ../aether_ui
 dev_dependencies:
   flutter_test:
     sdk: flutter

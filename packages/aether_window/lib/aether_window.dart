@@ -23,6 +23,60 @@ enum AetherWindowHit {
   bottomRight,
 }
 
+Rect? _parseRect(Object? raw) {
+  if (raw is! List<Object?> || raw.length != 4) return null;
+  final a = raw[0];
+  final b = raw[1];
+  final c = raw[2];
+  final d = raw[3];
+  if (a is! num || b is! num || c is! num || d is! num) return null;
+  return Rect.fromLTWH(a.toDouble(), b.toDouble(), c.toDouble(), d.toDouble());
+}
+
+/// Screen monitor metrics in physical screen pixels.
+@immutable
+class AetherDisplayInfo {
+  const AetherDisplayInfo({
+    required this.bounds,
+    required this.workArea,
+    required this.scaleFactor,
+    this.primary = false,
+  }) : assert(scaleFactor > 0);
+
+  final Rect bounds;
+  final Rect workArea;
+  final double scaleFactor;
+  final bool primary;
+
+  static AetherDisplayInfo? fromMap(Object? raw) {
+    if (raw is! Map<Object?, Object?>) return null;
+    final bounds = _parseRect(raw['bounds']);
+    final workArea = _parseRect(raw['workArea']);
+    final scale = raw['scaleFactor'];
+    if (bounds == null || workArea == null || scale is! num || scale <= 0) {
+      return null;
+    }
+    return AetherDisplayInfo(
+      bounds: bounds,
+      workArea: workArea,
+      scaleFactor: scale.toDouble(),
+      primary: raw['primary'] == true,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AetherDisplayInfo &&
+          other.bounds == bounds &&
+          other.workArea == workArea &&
+          other.scaleFactor == scaleFactor &&
+          other.primary == primary;
+
+  @override
+  int get hashCode => Object.hash(bounds, workArea, scaleFactor, primary);
+}
+
 /// Regions are logical client coordinates. Hit probes and window size are physical pixels.
 @immutable
 class AetherWindowHitGeometry {
@@ -82,6 +136,8 @@ class AetherWindowState {
     this.minimized = false,
     this.fullscreen = false,
     this.alwaysOnTop = false,
+    this.toolWindow = false,
+    this.opacity = 1.0,
     this.active = false,
     this.maximizeHovered = false,
     this.maximizePressed = false,
@@ -91,15 +147,86 @@ class AetherWindowState {
       minimized,
       fullscreen,
       alwaysOnTop,
+      toolWindow,
       active,
       maximizeHovered,
       maximizePressed;
+  final double opacity;
   final int dpi;
 }
 
-/// One owner per engine. Inject a channel to exercise the native protocol in tests.
+class _ChannelRouter {
+  _ChannelRouter(this.channel);
+
+  static final Map<String, _ChannelRouter> _routers = {};
+
+  final MethodChannel channel;
+  final List<AetherWindowController> _controllers = [];
+
+  static void register(MethodChannel channel, AetherWindowController c) {
+    final router = _routers.putIfAbsent(
+      channel.name,
+      () => _ChannelRouter(channel),
+    );
+    if (!router._controllers.contains(c)) {
+      router._controllers.add(c);
+    }
+    channel.setMethodCallHandler(router._dispatch);
+  }
+
+  static void unregister(MethodChannel channel, AetherWindowController c) {
+    final router = _routers[channel.name];
+    if (router == null) return;
+    router._controllers.remove(c);
+    if (router._controllers.isEmpty) {
+      channel.setMethodCallHandler(null);
+      _routers.remove(channel.name);
+    }
+  }
+
+  Future<void> _dispatch(MethodCall call) async {
+    if (call.method != 'stateChanged') return;
+    final args = call.arguments;
+    if (args is! Map<Object?, Object?>) return;
+    final rawId = args['viewId'];
+    final int? incomingViewId = rawId is num ? rawId.toInt() : null;
+    AetherWindowController? target;
+    if (incomingViewId != null) {
+      for (final c in _controllers) {
+        if (c.viewId == incomingViewId) {
+          target = c;
+          break;
+        }
+      }
+      if (target == null) {
+        for (final c in _controllers) {
+          if (c.viewId == null) {
+            target = c;
+            break;
+          }
+        }
+      }
+    } else {
+      for (final c in _controllers) {
+        if (c.viewId == null) {
+          target = c;
+          break;
+        }
+      }
+      if (target == null && _controllers.length == 1) {
+        target = _controllers.first;
+      }
+    }
+    target?._handleStateChanged(args);
+  }
+}
+
+/// One controller per managed native window/view. Multiple controllers can
+/// share the same [MethodChannel] when addressed with distinct [viewId]s.
+/// Inject a channel to exercise the native protocol in tests.
 class AetherWindowController extends ChangeNotifier {
   AetherWindowController({
+    this.viewId,
     MethodChannel? channel,
     this.onActiveChanged,
     this.onFocusLost,
@@ -112,6 +239,7 @@ class AetherWindowController extends ChangeNotifier {
                        is WidgetsFlutterBinding
                ? const MethodChannel('aether_window')
                : null);
+  final int? viewId;
   final MethodChannel? _channel;
   ValueChanged<bool>? onActiveChanged;
   VoidCallback? onFocusLost;
@@ -119,41 +247,63 @@ class AetherWindowController extends ChangeNotifier {
   AetherWindowState get state => _state;
   bool _attached = false, _disposed = false;
   bool get attached => _attached;
+
+  Object? _windowArg() =>
+      viewId == null ? null : <String, Object>{'viewId': viewId!};
+
+  Object _valueArg(Object value) => viewId == null
+      ? value
+      : <String, Object>{'viewId': viewId!, 'value': value};
+
+  void _handleStateChanged(Map<Object?, Object?> m) {
+    if (_disposed) return;
+    final wasActive = _state.active;
+    final rawOpacity = m['opacity'];
+    final nextOpacity = rawOpacity is num && rawOpacity.isFinite
+        ? rawOpacity.toDouble().clamp(0.0, 1.0)
+        : 1.0;
+    _state = AetherWindowState(
+      maximized: m['maximized'] == true,
+      minimized: m['minimized'] == true,
+      fullscreen: m['fullscreen'] == true,
+      alwaysOnTop: m['alwaysOnTop'] == true,
+      toolWindow: m['toolWindow'] == true,
+      opacity: nextOpacity,
+      active: m['active'] == true,
+      maximizeHovered: m['maximizeHovered'] == true,
+      maximizePressed: m['maximizePressed'] == true,
+      dpi: (m['dpi'] as int?) ?? 96,
+    );
+    notifyListeners();
+    if (wasActive != _state.active) {
+      onActiveChanged?.call(_state.active);
+      if (wasActive && !_state.active) onFocusLost?.call();
+    }
+  }
+
   Future<bool> attach() async {
     final channel = _channel;
     if (channel == null || _disposed) return false;
     if (_attached) return true;
-    channel.setMethodCallHandler((call) async {
-      if (call.method == 'stateChanged' && !_disposed) {
-        final m = call.arguments as Map<Object?, Object?>;
-        final wasActive = _state.active;
-        _state = AetherWindowState(
-          maximized: m['maximized'] == true,
-          minimized: m['minimized'] == true,
-          fullscreen: m['fullscreen'] == true,
-          alwaysOnTop: m['alwaysOnTop'] == true,
-          active: m['active'] == true,
-          maximizeHovered: m['maximizeHovered'] == true,
-          maximizePressed: m['maximizePressed'] == true,
-          dpi: (m['dpi'] as int?) ?? 96,
-        );
-        notifyListeners();
-        if (wasActive != _state.active) {
-          onActiveChanged?.call(_state.active);
-          if (wasActive && !_state.active) onFocusLost?.call();
-        }
-      }
-    });
+    _ChannelRouter.register(channel, this);
     try {
-      _attached = await channel.invokeMethod<bool>('attach') ?? false;
+      _attached =
+          await channel.invokeMethod<bool>('attach', _windowArg()) ?? false;
     } on MissingPluginException {
       _attached = false;
     } on PlatformException {
       _attached = false;
     }
     if (!_attached || _disposed) {
-      channel.setMethodCallHandler(null);
-      if (_attached) await detach();
+      _ChannelRouter.unregister(channel, this);
+      if (_attached) {
+        _attached = false;
+        try {
+          await channel.invokeMethod<void>('detach', _windowArg());
+        } on MissingPluginException {
+          // Ignore missing plugin during teardown.
+        }
+      }
     }
     return _attached;
   }
@@ -169,26 +319,101 @@ class AetherWindowController extends ChangeNotifier {
 
   Future<void> detach() async {
     if (!_attached) return;
-    _channel!.setMethodCallHandler(null);
-    final pending = _send('detach');
+    final channel = _channel!;
+    _ChannelRouter.unregister(channel, this);
+    final pending = _send('detach', _windowArg());
     _attached = false;
     await pending;
   }
 
-  Future<void> setDarkMode(bool dark) => _send('setDarkMode', dark);
+  Future<void> setDarkMode(bool dark) => _send('setDarkMode', _valueArg(dark));
   Future<void> setCornerPreference(AetherCornerPreference value) =>
-      _send('setCornerPreference', value.index);
+      _send('setCornerPreference', _valueArg(value.index));
   Future<void> setBackdrop(AetherBackdrop value) =>
-      _send('setBackdrop', value.index + 1);
-  Future<void> setHitRegions(AetherWindowHitGeometry geometry) =>
-      _send('setHitRegions', geometry.toMap());
-  Future<void> minimize() => _send('minimize');
-  Future<void> toggleMaximize() => _send('toggleMaximize');
-  Future<void> setFullScreen(bool enabled) => _send('setFullScreen', enabled);
-  Future<void> toggleFullScreen() => _send('toggleFullScreen');
-  Future<void> setAlwaysOnTop(bool enabled) => _send('setAlwaysOnTop', enabled);
-  Future<void> close() => _send('close');
-  Future<void> startDrag() => _send('startDrag');
+      _send('setBackdrop', _valueArg(value.index + 1));
+  Future<void> setHitRegions(AetherWindowHitGeometry geometry) => _send(
+    'setHitRegions',
+    viewId == null
+        ? geometry.toMap()
+        : <String, Object>{...geometry.toMap(), 'viewId': viewId!},
+  );
+  Future<void> minimize() => _send('minimize', _windowArg());
+  Future<void> toggleMaximize() => _send('toggleMaximize', _windowArg());
+  Future<void> setFullScreen(bool enabled) =>
+      _send('setFullScreen', _valueArg(enabled));
+  Future<void> toggleFullScreen() => _send('toggleFullScreen', _windowArg());
+  Future<void> setAlwaysOnTop(bool enabled) =>
+      _send('setAlwaysOnTop', _valueArg(enabled));
+  Future<void> setToolWindow(bool enabled) =>
+      _send('setToolWindow', _valueArg(enabled));
+  Future<void> setOpacity(double opacity) => _send(
+    'setOpacity',
+    _valueArg(opacity.isFinite ? opacity.clamp(0.0, 1.0) : 1.0),
+  );
+  Future<Rect?> getBounds() async {
+    if (!_attached) return null;
+    try {
+      final raw = await _channel!.invokeMethod<Object?>(
+        'getBounds',
+        _windowArg(),
+      );
+      return _parseRect(raw);
+    } on MissingPluginException {
+      _attached = false;
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  Future<void> setBounds(Rect bounds, {bool activate = false}) =>
+      _send('setBounds', <String, Object>{
+        'left': bounds.left,
+        'top': bounds.top,
+        'width': bounds.width,
+        'height': bounds.height,
+        'activate': activate,
+        'viewId': ?viewId,
+      });
+  Future<void> setPosition(Offset origin, {bool activate = false}) =>
+      _send('setPosition', <String, Object>{
+        'left': origin.dx,
+        'top': origin.dy,
+        'activate': activate,
+        'viewId': ?viewId,
+      });
+  Future<AetherDisplayInfo?> getScreenWorkArea() async {
+    final channel = _channel;
+    if (channel == null || _disposed) return null;
+    try {
+      final raw = await channel.invokeMethod<Object?>(
+        'getScreenWorkArea',
+        _windowArg(),
+      );
+      return AetherDisplayInfo.fromMap(raw);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  Future<List<AetherDisplayInfo>> getDisplays() async {
+    final channel = _channel;
+    if (channel == null || _disposed) return const [];
+    try {
+      final raw = await channel.invokeMethod<Object?>('getDisplays');
+      if (raw is! List<Object?>) return const [];
+      return [for (final item in raw) ?AetherDisplayInfo.fromMap(item)];
+    } on MissingPluginException {
+      return const [];
+    } on PlatformException {
+      return const [];
+    }
+  }
+
+  Future<void> close() => _send('close', _windowArg());
+  Future<void> startDrag() => _send('startDrag', _windowArg());
   @override
   void dispose() {
     _disposed = true;
