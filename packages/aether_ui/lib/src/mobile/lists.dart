@@ -1,4 +1,12 @@
-part of 'mobile.dart';
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../aether_ui.dart';
+import '_internal/mobile_primitives.dart';
 
 class AetherSwipeListItem extends StatefulWidget {
   const AetherSwipeListItem({
@@ -21,7 +29,7 @@ class AetherSwipeListItem extends StatefulWidget {
 }
 
 class _Swipe extends State<AetherSwipeListItem> {
-  final x = _spring();
+  final x = mobileSpring();
   double raw = 0, _restOffset = 0;
   bool armed = false,
       _fullArmed = false,
@@ -56,14 +64,14 @@ class _Swipe extends State<AetherSwipeListItem> {
     } else if (d <= w) {
       visual = raw;
       final crossed = d >= w * 0.5;
-      if (crossed && !armed) _tick();
+      if (crossed && !armed) mobileTick();
       armed = crossed;
       _fullArmed = false;
     } else if (widget.fullSwipeEnabled && full != null) {
       visual = raw.sign * math.min(itemW * 0.72, w + (d - w) * 0.68);
       armed = true;
       final nowFull = visual.abs() >= _fullThreshold(w, itemW);
-      if (nowFull && !_fullArmed) _tick(AetherHapticStyle.light);
+      if (nowFull && !_fullArmed) mobileTick(AetherHapticStyle.light);
       _fullArmed = nowFull;
     } else {
       visual = raw.sign * (w + 48 * (1 - math.exp(-(d - w) / 96)));
@@ -83,7 +91,7 @@ class _Swipe extends State<AetherSwipeListItem> {
         full != null &&
         x.value.abs() >= fullThresh) {
       _fullArmed = false;
-      _tick(AetherHapticStyle.impact);
+      mobileTick(AetherHapticStyle.impact);
       _settleTo(0);
       full!();
       return;
@@ -155,7 +163,7 @@ class _Swipe extends State<AetherSwipeListItem> {
                               Expanded(
                                 child: _SwipeActionSlot(
                                   onTriggered: () {
-                                    _tick(AetherHapticStyle.selection);
+                                    mobileTick(AetherHapticStyle.selection);
                                     _settleTo(0);
                                   },
                                   child: a,
@@ -181,7 +189,7 @@ class _Swipe extends State<AetherSwipeListItem> {
                       onTapUp: (_) => setState(() => _pressed = false),
                       onTapCancel: () => setState(() => _pressed = false),
                       onTap: x.value == 0 ? null : () => _settleTo(0),
-                      child: _MobileTimedStateLayer(
+                      child: MobileTimedStateLayer(
                         hovered: _hovered && !_dragging,
                         pressed: _pressed && !_dragging,
                         color: colors.onSurface,
@@ -229,7 +237,7 @@ class _SwipeActionSlotState extends State<_SwipeActionSlot> {
           widget.onTriggered();
         },
         onPointerCancel: (_) => setState(() => _pressed = false),
-        child: _MobileTimedStateLayer(
+        child: MobileTimedStateLayer(
           hovered: _hovered,
           pressed: _pressed,
           color: colors.onPrimary,
@@ -257,10 +265,10 @@ class AetherPullToRefresh extends StatefulWidget {
 }
 
 class _Refresh extends State<AetherPullToRefresh> {
-  final y = _spring();
+  final y = mobileSpring();
   late final _pillY = AetherSpringController(
     value: -44.0,
-    spec: _mobileSpec(520, 0.78),
+    spec: mobileSpec(520, 0.78),
   );
   late final _pillScale = AetherSpringController(
     value: 0.65,
@@ -286,7 +294,7 @@ class _Refresh extends State<AetherPullToRefresh> {
 
   void _syncPill({bool snap = false}) {
     _pillY.updateSpec(
-      _manualDragging ? _mobileSpec(1400, 0.90) : _mobileSpec(520, 0.78),
+      _manualDragging ? mobileSpec(1400, 0.90) : mobileSpec(520, 0.78),
     );
     if (snap) {
       _pillY.snapTo(_pillYTarget);
@@ -303,7 +311,7 @@ class _Refresh extends State<AetherPullToRefresh> {
     raw = widget.maxPull * (1.0 - math.exp(-_dragDy / 120.0));
     if (raw >= widget.threshold && !_armed) {
       _armed = true;
-      _tick(AetherHapticStyle.light);
+      mobileTick(AetherHapticStyle.light);
     } else if (raw < widget.threshold * 0.75) {
       _armed = false;
     }
@@ -335,7 +343,7 @@ class _Refresh extends State<AetherPullToRefresh> {
       return;
     }
     raw = 0;
-    _tick(AetherHapticStyle.impact);
+    mobileTick(AetherHapticStyle.impact);
     setState(() => refreshing = true);
     y.animateTo(48);
     _syncPill();
@@ -372,7 +380,7 @@ class _Refresh extends State<AetherPullToRefresh> {
       onChanged: (v) {
         if (mounted) setState(() => active = v);
       },
-      child: _TopPull(
+      child: MobileTopPull(
         pull: pull,
         end: () => unawaited(release()),
         cancel: cancel,
@@ -587,7 +595,7 @@ class _Wheel extends State<AetherWheelPicker> {
                   diameterRatio: 3,
                   onSelectedItemChanged: (i) {
                     _currentIndex = i;
-                    _tick();
+                    mobileTick();
                     widget.onChanged?.call(i);
                   },
                   childDelegate: ListWheelChildBuilderDelegate(
@@ -626,7 +634,7 @@ class _Wheel extends State<AetherWheelPicker> {
                                 horizontal: 6,
                                 vertical: 2,
                               ),
-                              child: _MobileTimedStateLayer(
+                              child: MobileTimedStateLayer(
                                 hovered: _hoveredRow == i,
                                 pressed: _pressedRow == i,
                                 color: c.primary,

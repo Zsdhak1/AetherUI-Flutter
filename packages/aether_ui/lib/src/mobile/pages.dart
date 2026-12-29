@@ -1,4 +1,11 @@
-part of 'mobile.dart';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../aether_ui.dart';
+import '_internal/mobile_primitives.dart';
 
 class AetherPageStackController extends ChangeNotifier {
   AetherPageStackController(Widget root) : _pages = [root];
@@ -44,7 +51,7 @@ class AetherPageStack extends StatefulWidget {
 
 class _PageStack extends State<AetherPageStack> {
   List<Widget> get pages => widget.controller?.pages ?? widget.pages!;
-  late final depth = _spring(pages.length - 1.0)..addListener(settled);
+  late final depth = mobileSpring(pages.length - 1.0)..addListener(settled);
   late List<Widget> cache = pages.toList();
   double _dragStartX = 0;
   bool _swipeActive = false;
@@ -275,7 +282,7 @@ class _PageStack extends State<AetherPageStack> {
                               (dx >= 36.0 && elapsed < 260);
                           _swipeActive = false;
                           if (commit) {
-                            _tick(AetherHapticStyle.light);
+                            mobileTick(AetherHapticStyle.light);
                             pop();
                           } else {
                             depth.animateTo(top.toDouble());

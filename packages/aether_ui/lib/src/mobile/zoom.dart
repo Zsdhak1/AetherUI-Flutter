@@ -1,4 +1,11 @@
-part of 'mobile.dart';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../aether_ui.dart';
+import '_internal/mobile_primitives.dart';
 
 class AetherPinchZoomView extends StatefulWidget {
   const AetherPinchZoomView({
@@ -21,8 +28,8 @@ class AetherPinchZoomView extends StatefulWidget {
 }
 
 class _Zoom extends State<AetherPinchZoomView> {
-  late final zoom = _spring(widget.minScale);
-  final x = _spring(), y = _spring();
+  late final zoom = mobileSpring(widget.minScale);
+  final x = mobileSpring(), y = mobileSpring();
   final local = FocusNode();
   FocusNode get focus => widget.focusNode ?? local;
   Offset get pan => Offset(x.value, y.value);
@@ -135,7 +142,7 @@ class _Zoom extends State<AetherPinchZoomView> {
                   behavior: HitTestBehavior.opaque,
                   onDoubleTapDown: (d) => tap = d.localPosition - center,
                   onDoubleTap: () {
-                    _tick(AetherHapticStyle.selection);
+                    mobileTick(AetherHapticStyle.selection);
                     if (zoom.value > widget.minScale + .01) {
                       move(widget.minScale, Offset.zero);
                     } else {

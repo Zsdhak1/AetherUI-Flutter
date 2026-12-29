@@ -1,4 +1,12 @@
-part of 'mobile.dart';
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../aether_ui.dart';
+import '_internal/mobile_primitives.dart';
 
 class _Paging extends ScrollPhysics {
   const _Paging({super.parent});
@@ -193,7 +201,7 @@ class _Carousel extends State<AetherCarousel> {
                   onPageChanged: (i) {
                     if (i != _currentIndex) {
                       setState(() => _currentIndex = i);
-                      _tick(AetherHapticStyle.light);
+                      mobileTick(AetherHapticStyle.light);
                     }
                     widget.onChanged?.call(i);
                   },
@@ -232,7 +240,7 @@ class _Carousel extends State<AetherCarousel> {
                           onTap: i != _currentIndex
                               ? () => _goTo(i, reduceMotion: reduce)
                               : null,
-                          child: _MobileTimedStateLayer(
+                          child: MobileTimedStateLayer(
                             hovered: _hoveredSlide == i && i != _currentIndex,
                             pressed: _pressedSlide == i && i != _currentIndex,
                             color: colors.onSurface,
@@ -463,7 +471,7 @@ class _DotState extends State<_Dot> with SingleTickerProviderStateMixin {
         child: SizedBox.square(
           dimension: 36,
           child: Center(
-            child: _MobileTimedStateLayer(
+            child: MobileTimedStateLayer(
               hovered: widget.interactive && _hovered,
               pressed: widget.interactive && _pressed,
               color: c.primary,
