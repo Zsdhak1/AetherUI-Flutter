@@ -647,4 +647,102 @@ void main() {
       expect(lastHairline, closeTo(4 / 3, 1e-6));
     },
   );
+
+  testWidgets(
+    'AetherTheme.inputOf throws descriptive FlutterError when absent',
+    (tester) async {
+      late BuildContext bareContext;
+      await tester.pumpWidget(
+        Builder(
+          builder: (context) {
+            bareContext = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      );
+      expect(AetherTheme.maybeInputOf(bareContext), isNull);
+      expect(
+        () => AetherTheme.inputOf(bareContext),
+        throwsA(
+          isA<FlutterError>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('AetherTheme'), contains('maybeInputOf')),
+          ),
+        ),
+      );
+
+      late AetherInputModalityController input;
+      late AetherInputModalityController? maybeInput;
+      await tester.pumpWidget(
+        AetherTheme(
+          data: AetherThemeData(),
+          child: Builder(
+            builder: (context) {
+              input = AetherTheme.inputOf(context);
+              maybeInput = AetherTheme.maybeInputOf(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      expect(maybeInput, same(input));
+    },
+  );
+
+  testWidgets(
+    'AetherToastManager.maybeOf returns null and of throws FlutterError when absent',
+    (tester) async {
+      late BuildContext bareContext;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AetherTheme(
+            data: AetherThemeData(),
+            child: Builder(
+              builder: (context) {
+                bareContext = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+      expect(AetherToastManager.maybeOf(bareContext), isNull);
+      expect(
+        () => AetherToastManager.of(bareContext),
+        throwsA(
+          isA<FlutterError>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('AetherToastManager'),
+              contains('AetherOverlayHost'),
+              contains('maybeOf'),
+            ),
+          ),
+        ),
+      );
+
+      late AetherToastQueue? maybeQueue;
+      late AetherToastQueue queue;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AetherTheme(
+            data: AetherThemeData(),
+            child: AetherOverlayHost(
+              child: Builder(
+                builder: (context) {
+                  maybeQueue = AetherToastManager.maybeOf(context);
+                  queue = AetherToastManager.of(context);
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(maybeQueue, isNotNull);
+      expect(maybeQueue, same(queue));
+    },
+  );
 }
