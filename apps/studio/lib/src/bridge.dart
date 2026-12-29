@@ -218,7 +218,26 @@ class StudioBridge {
       case 'validate_layout':
         return {..._state(), 'issues': e.issues()};
       case 'export_flutter':
-        return {..._state(), 'dart': e.exportDart()};
+        final rawMode = args['mode'];
+        final exportMode = switch (rawMode) {
+          null || 'widgetTree' || 'widget_tree' => ExportMode.widgetTree,
+          'prototypePlayer' ||
+          'prototype_player' ||
+          'prototype' => ExportMode.prototypePlayer,
+          _ => invalid('不支持的导出模式'),
+        };
+        final allPages = args['allPages'] == true;
+        final rawClassName = args['className'];
+        final className = rawClassName == null ? null : str(rawClassName);
+        return {
+          ..._state(),
+          'mode': exportMode.name,
+          'dart': e.exportDart(
+            mode: exportMode,
+            className: className,
+            allPages: allPages,
+          ),
+        };
       case 'undo_transaction':
         e.undo(ai: true, expected: str(args['revision']));
       case 'apply_edits':

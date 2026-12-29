@@ -139,7 +139,14 @@ const tools={
  list_components:['Inspect types, default properties and supported enum options.',{}],
  get_canvas_preview:['Render active page without editor guides as a PNG image.',{}],
  validate_layout:['Check active page for overflow or overlaps.',{}],
- export_flutter:['Return Flutter source using package:aether_designer. Writes no files.',{}],
+ export_flutter:[
+   'Return idiomatic Flutter/AetherUI widget Dart source (default mode: widgetTree) or legacy DesignPlayer prototype wrapper (mode: prototypePlayer). Writes no files.',
+   {
+     mode:z.enum(['widgetTree','prototypePlayer']).optional().describe('Export mode: widgetTree (default, direct Flutter/AetherUI widgets) or prototypePlayer (legacy DesignPlayer JSON wrapper).'),
+     allPages:z.boolean().optional().describe('When true in widgetTree mode, emit one widget class per page.'),
+     className:id.optional().describe('Optional PascalCase widget class name for the active page.'),
+   }
+ ],
  apply_edits:['Atomic batch. Requires a fresh revision. Coordinates in page dp. For persistent auto-layout use flow set on one full group or multiple ungrouped layers. Flow edits always require review. A pending status means the human must accept inside Studio; never report it as applied.',{...batch,edits:z.array(edit).min(1).max(200)}],
  create_component:['Insert one component.',{...batch,...create}],
  update_properties:['Change properties of current selection or supplied IDs.',{...batch,ids,props}],
