@@ -28,7 +28,7 @@ class AetherSplitButton extends StatefulWidget {
 }
 
 class _SplitState extends State<AetherSplitButton>
-    with _Springs<AetherSplitButton> {
+    with AetherMotionChannelsMixin<AetherSplitButton> {
   final handle = AetherOverlayController();
   late final scale = spring(1), press = spring(0), angle = spring();
   final pressed = <int>{}, hot = <int>{};
@@ -65,7 +65,7 @@ class _SplitState extends State<AetherSplitButton>
     final w = widget;
     final c = AetherTheme.colorsOf(context);
     final m = AetherTheme.metricsOf(context);
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final h = w.size.height(m);
     final glyph = w.size.icon(m);
     final pad = switch (w.size) {
@@ -119,7 +119,11 @@ class _SplitState extends State<AetherSplitButton>
       return math.max(1.5, restInner + (pressedInner - restInner) * p);
     }
 
-    Widget segment(int i, VoidCallback? action, Widget child) => _Action(
+    Widget segment(
+      int i,
+      VoidCallback? action,
+      Widget child,
+    ) => AetherInteractiveSurface(
       activate: interactive ? action : null,
       builder: (hover, down, focus) {
         final wasP = pressed.contains(i), wasH = hot.contains(i);
@@ -384,7 +388,8 @@ class _FabBody extends StatefulWidget {
   State<_FabBody> createState() => _FabState();
 }
 
-class _FabState extends State<_FabBody> with _Springs<_FabBody> {
+class _FabState extends State<_FabBody>
+    with AetherMotionChannelsMixin<_FabBody> {
   late final scale = spring(1),
       width = spring(
         widget.expanded && (widget.label?.isNotEmpty ?? false) ? 1 : 0,
@@ -451,7 +456,7 @@ class _FabState extends State<_FabBody> with _Springs<_FabBody> {
       enabled: enabled,
       label: w.semanticLabel ?? w.label,
       excludeSemantics: false,
-      child: _Action(
+      child: AetherInteractiveSurface(
         activate: w.onPressed,
         builder: (hover, down, focus) {
           scale.drive(
@@ -587,7 +592,8 @@ class AetherFabMenu extends StatefulWidget {
   State<AetherFabMenu> createState() => _DialState();
 }
 
-class _DialState extends State<AetherFabMenu> with _Springs<AetherFabMenu> {
+class _DialState extends State<AetherFabMenu>
+    with AetherMotionChannelsMixin<AetherFabMenu> {
   final _overlay = OverlayPortalController();
   final _link = LayerLink();
   late final _open = spring(0);
@@ -723,7 +729,6 @@ class _FabMenuPill extends StatefulWidget {
 }
 
 class _FabMenuPillState extends State<_FabMenuPill> {
-  bool _hover = false, _down = false;
   @override
   Widget build(BuildContext context) {
     final c = widget.colors;
@@ -739,45 +744,49 @@ class _FabMenuPillState extends State<_FabMenuPill> {
         child: Transform.scale(
           scale: .78 + .22 * p,
           alignment: Alignment.bottomRight,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onEnter: (_) => setState(() => _hover = true),
-            onExit: (_) => setState(() {
-              _hover = false;
-              _down = false;
-            }),
-            child: GestureDetector(
-              onTapDown: (_) => setState(() => _down = true),
-              onTapUp: (_) => setState(() => _down = false),
-              onTapCancel: () => setState(() => _down = false),
-              onTap: widget.onActivate,
-              child: AetherElevationShadow(
-                elevation: 2,
+          child: Semantics(
+            button: true,
+            enabled: p >= .1,
+            label: widget.item.label,
+            child: AetherInteractiveSurface(
+              activate: widget.onActivate,
+              canRequestFocus: p >= .1,
+              excludeFromSemantics: true,
+              builder: (hover, down, focused) => AetherFocusRing(
+                focused: focused,
                 borderRadius: r,
-                child: ClipRRect(
+                child: AetherElevationShadow(
+                  elevation: 2,
                   borderRadius: r,
-                  child: ColoredBox(
-                    color: bg,
-                    child: AetherStateLayer(
-                      hovered: _hover,
-                      pressed: _down,
-                      color: fg,
-                      borderRadius: r,
-                      child: SizedBox(
-                        height: 44,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: 8,
-                            children: [
-                              AetherIcon(widget.item.icon, size: 18, color: fg),
-                              AetherText(
-                                widget.item.label,
-                                role: AetherTypeRole.labelLarge,
-                                color: fg,
-                              ),
-                            ],
+                  child: ClipRRect(
+                    borderRadius: r,
+                    child: ColoredBox(
+                      color: bg,
+                      child: AetherStateLayer(
+                        hovered: hover,
+                        pressed: down,
+                        color: fg,
+                        borderRadius: r,
+                        child: SizedBox(
+                          height: 44,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 8,
+                              children: [
+                                AetherIcon(
+                                  widget.item.icon,
+                                  size: 18,
+                                  color: fg,
+                                ),
+                                AetherText(
+                                  widget.item.label,
+                                  role: AetherTypeRole.labelLarge,
+                                  color: fg,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

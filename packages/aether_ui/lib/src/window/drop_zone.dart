@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../surface_lab.dart';
 import '../core/motion_effects.dart';
 import '../foundation/icons.dart';
+import '../interaction/interactive_surface.dart';
 import '../motion/controller.dart';
 import '../motion/spring_spec.dart';
 import '../motion/viewport_activity.dart';
@@ -214,7 +215,7 @@ class AetherDropZoneState extends State<AetherDropZone>
   Widget build(BuildContext context) {
     final c = AetherTheme.colorsOf(context);
     final dark = c.scheme.brightness == Brightness.dark;
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final lab = AetherSurfaceLab.maybeOf(context);
     final shader = shaderFor(
       'aether_dashed_border',
@@ -284,10 +285,9 @@ class AetherDropZoneState extends State<AetherDropZone>
               },
               onLeave: (_) => _over(false),
               onAcceptWithDetails: (d) => onFilesDropped(d.data),
-              builder: (_, _, _) => MouseRegion(
+              builder: (_, _, _) => AetherInteractiveSurface.hover(
                 cursor: SystemMouseCursors.click,
-                onEnter: (_) => _over(true, hover: true),
-                onExit: (_) => _over(false, hover: true),
+                onHoverChanged: (hovered) => _over(hovered, hover: true),
                 child: ListenableBuilder(
                   listenable: _shake,
                   builder: (_, child) => Transform.translate(

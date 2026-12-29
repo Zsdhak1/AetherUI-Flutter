@@ -1040,7 +1040,7 @@ class _SheetState extends State<_Sheet> {
 
   Widget _buildActionRows(_ActionSheetConfig a, AetherColorPalette colors) {
     final anyIcon = a.items.any((e) => e.icon != null);
-    final hairline = AetherTheme.layoutOf(context).hairline;
+    final hairline = AetherTheme.hairlineOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         _rowsWidth = constraints.maxWidth;
@@ -1262,16 +1262,18 @@ class _SheetState extends State<_Sheet> {
     _ActionSheetConfig a,
     AetherColorPalette colors,
   ) {
-    final theme = AetherTheme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final reduce = theme.motion.reduceMotion;
-    final reduceTransparency = theme.accessibility.reduceTransparency;
-    final hairline = AetherTheme.layoutOf(context).hairline;
-    final cardRadius = BorderRadius.circular(theme.shapes.lgIncreased);
+    final dark = colors.scheme.brightness == Brightness.dark;
+    final reduce = AetherTheme.motionOf(context).reduceMotion;
+    final reduceTransparency = AetherTheme.accessibilityOf(context)
+        .reduceTransparency;
+    final hairline = AetherTheme.hairlineOf(context);
+    final cardRadius = BorderRadius.circular(
+      AetherTheme.shapesOf(context).lgIncreased,
+    );
     final cardFill = colors.surfaceContainerHigh.withValues(
       alpha: reduceTransparency ? 1.0 : (dark ? 0.96 : 0.98),
     );
-    final cardBorder = theme.contrastLevel >= 0.8
+    final cardBorder = AetherTheme.contrastOf(context) >= 0.8
         ? Border.all(color: colors.outlineVariant, width: hairline)
         : null;
     final progress = widget.progressListenable;
@@ -1447,13 +1449,11 @@ class _SheetState extends State<_Sheet> {
                             borderRadius: cardRadius,
                             border: cardBorder,
                           ),
-                          child: MouseRegion(
+                          child: AetherInteractiveSurface.hover(
                             cursor: SystemMouseCursors.click,
-                            onEnter: (_) =>
-                                setState(() => _cancelHovered = true),
-                            onExit: (_) => setState(() {
-                              _cancelHovered = false;
-                              _cancelPressed = false;
+                            onHoverChanged: (hovered) => setState(() {
+                              _cancelHovered = hovered;
+                              if (!hovered) _cancelPressed = false;
                             }),
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,

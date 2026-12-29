@@ -19,14 +19,17 @@ const refs = {'selection': '选区', 'page': '画布', 'key': '基准'};
 extension _Arrangement on _StudioState {
   bool canAlign(String mode) {
     if (e.selected.isEmpty ||
-        e.selected.any((l) => l.locked || l.flag('lockBounds')))
+        e.selected.any((l) => l.locked || l.flag('lockBounds'))) {
       return false;
+    }
     final n = unitCount;
-    if (mode.startsWith('space') || mode.startsWith('centers'))
+    if (mode.startsWith('space') || mode.startsWith('centers')) {
       return n >= (alignmentRef == 'page' ? 2 : 3);
+    }
     if (mode.startsWith('same') ||
-        {'row', 'column', 'grid', 'gapX', 'gapY'}.contains(mode))
+        {'row', 'column', 'grid', 'gapX', 'gapY'}.contains(mode)) {
       return n >= 2;
+    }
     return true;
   }
 
@@ -62,6 +65,144 @@ extension _Arrangement on _StudioState {
       ),
     ],
   );
+  List<Widget> flowInspector() {
+    final layers = e.selected;
+    if (layers.length < 2 ||
+        !setEquals(
+          e.visible.expanded(e.visible.selection),
+          e.visible.selection,
+        )) {
+      return const [];
+    }
+    final groups = layers.map((l) => l.group).toSet();
+    if (groups.length != 1) return const [];
+    final group = groups.single;
+    final flow = e.page.flows[group];
+    final ids = layers.map((l) => l.id).toList();
+    final pageId = e.page.id;
+    final enabled = layers.every((l) => !l.locked && !l.flag('lockBounds'));
+    final order = flow?.members ?? const <String>[];
+    final index = order.contains(flowMember) ? order.indexOf(flowMember!) : 0;
+    final names = {
+      for (final (i, id) in order.indexed)
+        id: '${i + 1} · ${layers.firstWhere((l) => l.id == id).name}',
+    };
+    void configure(Json props) {
+      if (e.current.pageId != pageId ||
+          !setEquals(ids.toSet(), e.current.selection)) {
+        return;
+      }
+      run('flow', {'ids': ids, 'action': 'set', ...props}, '自动布局');
+    }
+
+    void moveMember(int delta) {
+      final next = index + delta;
+      if (next < 0 || next >= order.length) return;
+      final updated = [...order];
+      final member = updated.removeAt(index);
+      updated.insert(next, member);
+      flowMember = member;
+      configure({'members': updated});
+    }
+
+    return [
+      heading('自动布局'),
+      if (flow == null) ...[
+        Row(
+          children: [
+            Expanded(
+              child: button(
+                '横向流式',
+                enabled
+                    ? () => configure({'axis': 'row', 'gap': horizontalGap})
+                    : null,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: button(
+                '纵向流式',
+                enabled
+                    ? () => configure({'axis': 'column', 'gap': verticalGap})
+                    : null,
+              ),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            '创建持续生效的布局，调整子项尺寸时自动重排。',
+            style: TextStyle(color: c.onSurfaceVariant, fontSize: 11),
+          ),
+        ),
+      ] else ...[
+        AetherSegmentedControl<String>(
+          key: const ValueKey('flow-axis'),
+          size: small,
+          value: flow.axis,
+          segments: const [
+            AetherSegment(value: 'row', label: '横向'),
+            AetherSegment(value: 'column', label: '纵向'),
+          ],
+          onChanged: enabled ? (v) => configure({'axis': v}) : null,
+        ),
+        setting(
+          '固定间距',
+          PropertyField(
+            fmt(flow.gap),
+            (v) =>
+                guard(() => configure({'gap': AetherNumericParser.parse(v)})),
+            key: const ValueKey('flow-gap'),
+            enabled: enabled,
+          ),
+        ),
+        option(
+          '交叉轴对齐',
+          flow.cross,
+          ['start', 'center', 'end'],
+          (v) => configure({'cross': v}),
+          enabled: enabled,
+        ),
+        option(
+          '排列成员',
+          order[index],
+          order,
+          (v) => update(() => flowMember = v),
+          labels: names,
+        ),
+        Row(
+          children: [
+            Expanded(
+              child: button(
+                '前移',
+                enabled && index > 0 ? () => moveMember(-1) : null,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: button(
+                '后移',
+                enabled && index < order.length - 1
+                    ? () => moveMember(1)
+                    : null,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        button(
+          '解除自动布局',
+          layers.any((l) => l.locked)
+              ? null
+              : () => run('flow', {'action': 'detach', 'ids': ids}),
+        ),
+      ],
+      const SizedBox(height: 10),
+      line(),
+    ];
+  }
+
   Widget groupInspector() {
     final r = bounds(e.selected);
     final units = layoutUnits(e.inSelectionOrder);
@@ -82,8 +223,15 @@ extension _Arrangement on _StudioState {
         }
       });
     });
-    void resize(String k, double value) =>
-        align('bounds', {k.toLowerCase(): value});
+    final pageId = e.page.id;
+    final ids = e.visible.selection.toSet();
+    void resize(String k, double value) {
+      if (e.current.pageId != pageId || !setEquals(ids, e.current.selection)) {
+        return;
+      }
+      align('bounds', {k.toLowerCase(): value, 'ids': ids.toList()});
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -191,8 +339,9 @@ extension _Arrangement on _StudioState {
           ),
           line(),
         ],
+        ...flowInspector(),
         heading('选区位置与尺寸'),
-        boundsFields(r,resize),
+        boundsFields(r, resize),
         const SizedBox(height: 10),
         Row(
           children: [

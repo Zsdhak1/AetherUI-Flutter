@@ -46,7 +46,9 @@ class AetherBadge extends StatefulWidget {
 }
 
 class _BadgeState extends State<AetherBadge>
-    with SingleTickerProviderStateMixin, _Springs<AetherBadge> {
+    with
+        SingleTickerProviderStateMixin,
+        AetherMotionChannelsMixin<AetherBadge> {
   late final appear = spring(widget.visible ? 1 : 0), bump = spring(1);
   late final pulse = AnimationController(
     vsync: this,

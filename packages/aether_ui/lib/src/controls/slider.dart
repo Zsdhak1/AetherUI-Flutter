@@ -63,7 +63,8 @@ class AetherSlider extends StatefulWidget {
   State<AetherSlider> createState() => _SliderState();
 }
 
-class _SliderState extends State<AetherSlider> with _Springs<AetherSlider> {
+class _SliderState extends State<AetherSlider>
+    with AetherMotionChannelsMixin<AetherSlider> {
   final owned = FocusNode();
   final _trackKey = GlobalKey();
   bool _readoutHover = false;

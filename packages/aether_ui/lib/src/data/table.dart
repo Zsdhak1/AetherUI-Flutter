@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../aether_ui.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
+import '../interaction/interactive_surface.dart';
+import '../motion/motion_channels_mixin.dart';
 
 enum AetherSortDirection { none, ascending, descending }
 
@@ -332,11 +334,11 @@ class _Table<T> extends State<AetherDataTable<T>> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.model,
     builder: (context, _) {
-      final theme = AetherTheme.of(context);
-      final colors = theme.colors;
-      final shapes = theme.shapes;
-      final reduce = theme.motion.reduceMotion;
-      final dark = theme.brightness == Brightness.dark;
+      final colors = AetherTheme.colorsOf(context);
+      final shapes = AetherTheme.shapesOf(context);
+      final reduce = AetherTheme.motionOf(context).reduceMotion;
+      final dark = colors.scheme.brightness == Brightness.dark;
+      final highContrast = AetherTheme.contrastOf(context) >= 0.8;
       final checks = widget.selectionMode == AetherSelectionMode.checkbox;
       final byId = {for (final c in widget.columns) c.id: c};
       final columns = [for (final id in order) byId[id]!];
@@ -354,7 +356,7 @@ class _Table<T> extends State<AetherDataTable<T>> {
       final allSelected = checks && count > 0 && visibleSelected == count;
       final someSelected = checks && visibleSelected > 0 && !allSelected;
       final tableRadius = BorderRadius.circular(shapes.md);
-      final hairline = AetherTheme.layoutOf(context).hairline;
+      final hairline = AetherTheme.hairlineOf(context);
       return Focus(
         focusNode: _focus,
         onFocusChange: (v) => setState(() => _focused = v),
@@ -368,7 +370,7 @@ class _Table<T> extends State<AetherDataTable<T>> {
                   ? colors.surfaceContainerLow
                   : colors.surfaceContainerLowest,
               borderRadius: tableRadius,
-              border: theme.contrastLevel >= 0.8
+              border: highContrast
                   ? Border.all(color: colors.outlineVariant, width: hairline)
                   : null,
             ),
@@ -560,10 +562,12 @@ class _Table<T> extends State<AetherDataTable<T>> {
                                             begin: Alignment.topCenter,
                                             end: Alignment.bottomCenter,
                                             colors: [
-                                              dark
-                                                  ? const Color(0x40000000)
-                                                  : const Color(0x18000000),
-                                              const Color(0x00000000),
+                                              colors.shadow.withValues(
+                                                alpha: dark ? 0.25 : 0.095,
+                                              ),
+                                              colors.shadow.withValues(
+                                                alpha: 0,
+                                              ),
                                             ],
                                           ),
                                         ),
@@ -603,8 +607,9 @@ class _TimedRowStateLayer extends StatefulWidget {
   State<_TimedRowStateLayer> createState() => _TimedRowStateLayerState();
 }
 
-class _TimedRowStateLayerState extends State<_TimedRowStateLayer> {
-  final _opacity = AetherTimedScalar(0.0);
+class _TimedRowStateLayerState extends State<_TimedRowStateLayer>
+    with AetherMotionChannelsMixin<_TimedRowStateLayer> {
+  late final _opacity = timedScalar(0.0);
   bool _primed = false;
 
   void _sync() {
@@ -628,7 +633,6 @@ class _TimedRowStateLayerState extends State<_TimedRowStateLayer> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _opacity.reduceMotion = AetherTheme.motionOf(context).reduceMotion;
     _sync();
   }
 
@@ -640,12 +644,6 @@ class _TimedRowStateLayerState extends State<_TimedRowStateLayer> {
         old.selected != widget.selected) {
       _sync();
     }
-  }
-
-  @override
-  void dispose() {
-    _opacity.dispose();
-    super.dispose();
   }
 
   @override
@@ -689,7 +687,6 @@ class _SelectAllCell extends StatefulWidget {
 }
 
 class _SelectAllCellState extends State<_SelectAllCell> {
-  bool _hovered = false, _pressed = false;
   @override
   Widget build(BuildContext context) {
     final colors = AetherTheme.colorsOf(context);
@@ -703,22 +700,15 @@ class _SelectAllCellState extends State<_SelectAllCell> {
             ? true
             : (widget.someSelected ? null : false),
         label: widget.allSelected ? 'Deselect all' : 'Select all',
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() {
-            _hovered = false;
-            _pressed = false;
-          }),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (_) => setState(() => _pressed = true),
-            onTapUp: (_) => setState(() => _pressed = false),
-            onTapCancel: () => setState(() => _pressed = false),
-            onTap: widget.onTap,
+        child: AetherInteractiveSurface(
+          activate: widget.onTap,
+          excludeFromSemantics: true,
+          builder: (hovered, pressed, focused) => AetherFocusRing(
+            focused: focused,
+            borderRadius: BorderRadius.zero,
             child: _TimedRowStateLayer(
-              hovered: _hovered,
-              pressed: _pressed,
+              hovered: hovered,
+              pressed: pressed,
               color: colors.onSurface,
               child: Center(
                 child: AetherIcon(
@@ -811,16 +801,15 @@ class _HeaderCellState<T> extends State<_HeaderCell<T>> {
                           child: Text(c.label),
                         ),
                       ),
-                      child: MouseRegion(
+                      child: AetherInteractiveSurface.hover(
                         cursor: widget.isDragging
                             ? SystemMouseCursors.grabbing
                             : (sortable
                                   ? SystemMouseCursors.click
                                   : SystemMouseCursors.basic),
-                        onEnter: (_) => setState(() => _hovered = true),
-                        onExit: (_) => setState(() {
-                          _hovered = false;
-                          _pressed = false;
+                        onHoverChanged: (hovered) => setState(() {
+                          _hovered = hovered;
+                          if (!hovered) _pressed = false;
                         }),
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
@@ -937,12 +926,13 @@ class _ResizeHandleState extends State<_ResizeHandle> {
   @override
   Widget build(BuildContext context) {
     final colors = AetherTheme.colorsOf(context);
-    final hairline = AetherTheme.layoutOf(context).hairline;
+    final hairline = AetherTheme.hairlineOf(context);
     final active = _hovered || _pressed;
-    return MouseRegion(
+    return AetherInteractiveSurface.hover(
       cursor: SystemMouseCursors.resizeColumn,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
+      onHoverChanged: (hovered) {
+        if (_hovered != hovered) setState(() => _hovered = hovered);
+      },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onDoubleTap: widget.onDoubleTap,

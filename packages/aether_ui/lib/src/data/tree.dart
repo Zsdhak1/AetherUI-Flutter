@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../aether_ui.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
+import '../interaction/interactive_surface.dart';
 
 class AetherTreeNode<T> {
   AetherTreeNode({
@@ -235,14 +236,14 @@ class _AetherTreeViewDelegateState extends State<AetherTreeViewDelegate> {
     return Semantics(
       selected: widget.selected,
       expanded: widget.onToggle == null ? null : widget.expanded,
-      child: MouseRegion(
+      child: AetherInteractiveSurface.hover(
+        enabled: widget.enabled,
         cursor: widget.enabled
             ? SystemMouseCursors.click
             : SystemMouseCursors.basic,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() {
-          _hovered = false;
-          _pressed = false;
+        onHoverChanged: (hovered) => setState(() {
+          _hovered = hovered;
+          if (!hovered) _pressed = false;
         }),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -554,11 +555,12 @@ class _Tree<T> extends State<AetherTreeView<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = AetherTheme.of(context);
-    final c = theme.colors;
-    final shapes = theme.shapes;
-    final dark = theme.brightness == Brightness.dark;
-    final hairline = AetherTheme.layoutOf(context).hairline;
+    final c = AetherTheme.colorsOf(context);
+    final shapes = AetherTheme.shapesOf(context);
+    final dark = c.scheme.brightness == Brightness.dark;
+    final hairline = AetherTheme.hairlineOf(context);
+    final highContrast = AetherTheme.contrastOf(context) >= 0.8;
+    final reduceMotion = AetherTheme.motionOf(context).reduceMotion;
     final borderTarget = !widget.enabled
         ? c.outlineVariant
         : _focused
@@ -567,15 +569,16 @@ class _Tree<T> extends State<AetherTreeView<T>> {
         ? c.outline
         : c.outlineVariant;
     _borderColor ??= AetherTimedColor(borderTarget);
-    _borderColor!.reduceMotion = theme.motion.reduceMotion;
+    _borderColor!.reduceMotion = reduceMotion;
     _borderColor!.animateTo(
       borderTarget,
       duration: const Duration(milliseconds: 120),
       curve: Curves.easeOutCubic,
     );
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
+    return AetherInteractiveSurface.hover(
+      onHoverChanged: (hovered) {
+        if (_hovered != hovered) setState(() => _hovered = hovered);
+      },
       child: Focus(
         focusNode: focus,
         onFocusChange: (v) {
@@ -590,9 +593,7 @@ class _Tree<T> extends State<AetherTreeView<T>> {
             bgColor: dark ? c.surfaceContainerLow : c.surfaceContainerLowest,
             haloColor: c.primary.withValues(alpha: dark ? 0.26 : 0.18),
             baseRadius: shapes.md,
-            borderWidth: (_focused || theme.contrastLevel >= 0.8)
-                ? hairline
-                : 0,
+            borderWidth: (_focused || highContrast) ? hairline : 0,
           ),
           child: Padding(
             padding: EdgeInsets.all(hairline),

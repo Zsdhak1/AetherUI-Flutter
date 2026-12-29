@@ -10,7 +10,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../aether_ui.dart';
 import '../../surface_lab.dart';
 import '../core/motion_effects.dart';
+import '../interaction/interactive_surface.dart';
 import '../interaction/magnetic.dart';
+import '../motion/motion_channels_mixin.dart';
 import '../rendering/runtime_shader.dart';
 
 export '../interaction/magnetic.dart'
@@ -139,34 +141,6 @@ class _MovingDetent {
   }
 }
 
-/// Owns the lifetime and accessibility policy of a control's paint channels.
-mixin _Springs<W extends StatefulWidget> on State<W> {
-  final _channels = <AetherSpringController>[];
-  bool reduced = false;
-  AetherSpringController spring([double value = 0]) {
-    final s = AetherSpringController(value: value)..reduceMotion = reduced;
-    _channels.add(s);
-    return s;
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    reduced = AetherTheme.motionOf(context).reduceMotion;
-    for (final s in _channels) {
-      s.reduceMotion = reduced;
-    }
-  }
-
-  @override
-  void dispose() {
-    for (final s in _channels) {
-      s.dispose();
-    }
-    super.dispose();
-  }
-}
-
 class _Paint extends CustomPainter {
   _Paint(List<Listenable> channels, this.draw, {required this.key})
     : super(repaint: Listenable.merge(channels));
@@ -218,167 +192,6 @@ class _Busy extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Only input transitions rebuild the subtree. Spring samples go directly to paint.
-class _Action extends StatefulWidget {
-  const _Action({
-    required this.activate,
-    required this.builder,
-    this.shapeHit = false,
-    this.excludeFromSemantics = false,
-    this.onDelete,
-    this.focusNode,
-    this.canRequestFocus = true,
-    this.haptic = AetherHapticStyle.light,
-    this.dragStart,
-    this.dragUpdate,
-    this.dragEnd,
-    this.dragCancel,
-  });
-  final VoidCallback? activate, onDelete, dragCancel;
-  final GestureDragStartCallback? dragStart;
-  final GestureDragUpdateCallback? dragUpdate;
-  final GestureDragEndCallback? dragEnd;
-  final bool shapeHit, excludeFromSemantics, canRequestFocus;
-  final FocusNode? focusNode;
-  final AetherHapticStyle haptic;
-  final Widget Function(bool hover, bool pressed, bool focused) builder;
-  @override
-  State<_Action> createState() => _ActionState();
-}
-
-class _ActionState extends State<_Action> {
-  bool _hover = false, _pressed = false, _focus = false;
-  bool _externalCanRequestFocus = true;
-  bool? _lastWrittenCanRequestFocus;
-  final _owned = FocusNode();
-  FocusNode get node => widget.focusNode ?? _owned;
-  void _press(bool down) {
-    if (_pressed != down) setState(() => _pressed = down);
-  }
-
-  void _invoke() {
-    if (widget.activate != null) {
-      _feedback(widget.haptic);
-      widget.activate!();
-    }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _externalCanRequestFocus = widget.focusNode?.canRequestFocus ?? true;
-  }
-
-  @override
-  void didUpdateWidget(_Action oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.focusNode != oldWidget.focusNode) {
-      _externalCanRequestFocus = widget.focusNode?.canRequestFocus ?? true;
-      _lastWrittenCanRequestFocus = null;
-    }
-  }
-
-  @override
-  void dispose() {
-    _owned.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = widget.activate != null;
-    final suppressed = AetherTheme.modalityOf(context).hoverSuppressed;
-    if (suppressed) _hover = false;
-    if (!enabled) _pressed = false;
-    if (widget.focusNode != null &&
-        _lastWrittenCanRequestFocus != null &&
-        widget.focusNode!.canRequestFocus != _lastWrittenCanRequestFocus) {
-      _externalCanRequestFocus = widget.focusNode!.canRequestFocus;
-    }
-    final allowFocus =
-        widget.canRequestFocus &&
-        _externalCanRequestFocus &&
-        (enabled || widget.onDelete != null);
-    _lastWrittenCanRequestFocus = allowFocus;
-    final behavior = widget.shapeHit
-        ? HitTestBehavior.deferToChild
-        : HitTestBehavior.opaque;
-    return Focus(
-      focusNode: node,
-      canRequestFocus: allowFocus,
-      onFocusChange: (v) {
-        if (mounted) {
-          setState(() {
-            _focus = v;
-            if (!v) _pressed = false;
-          });
-        }
-      },
-      onKeyEvent: (node, event) {
-        if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
-        final key = event.logicalKey;
-        if (widget.onDelete != null &&
-            (key == LogicalKeyboardKey.delete ||
-                key == LogicalKeyboardKey.backspace)) {
-          if (event is KeyDownEvent) {
-            _feedback();
-            widget.onDelete!();
-          }
-          return KeyEventResult.handled;
-        }
-        if (!enabled) return KeyEventResult.ignored;
-        if (key != LogicalKeyboardKey.enter &&
-            key != LogicalKeyboardKey.space &&
-            key != LogicalKeyboardKey.numpadEnter) {
-          return KeyEventResult.ignored;
-        }
-        if (event is KeyDownEvent) _press(true);
-        if (event is KeyUpEvent && _pressed) {
-          _press(false);
-          _invoke();
-        }
-        return KeyEventResult.handled;
-      },
-      child: MouseRegion(
-        hitTestBehavior: behavior,
-        cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
-        onEnter: (_) {
-          if (!suppressed) setState(() => _hover = true);
-        },
-        onHover: (_) {
-          if (!suppressed && !_hover) setState(() => _hover = true);
-        },
-        onExit: (_) => setState(() => _hover = false),
-        child: Listener(
-          behavior: behavior,
-          onPointerDown: enabled
-              ? (e) {
-                  if (e.buttons == kPrimaryButton) {
-                    if (allowFocus) node.requestFocus();
-                    _press(true);
-                  }
-                }
-              : null,
-          onPointerUp: (_) => _press(false),
-          onPointerCancel: (_) => _press(false),
-          child: GestureDetector(
-            excludeFromSemantics: widget.excludeFromSemantics,
-            behavior: behavior,
-            onTap: enabled ? _invoke : null,
-            onTapCancel: widget.dragStart == null ? () => _press(false) : null,
-            dragStartBehavior: DragStartBehavior.down,
-            onHorizontalDragStart: enabled ? widget.dragStart : null,
-            onHorizontalDragUpdate: enabled ? widget.dragUpdate : null,
-            onHorizontalDragEnd: enabled ? widget.dragEnd : null,
-            onHorizontalDragCancel: enabled ? widget.dragCancel : null,
-            child: widget.builder(enabled && _hover, _pressed, _focus),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 int _direction(LogicalKeyboardKey key) {

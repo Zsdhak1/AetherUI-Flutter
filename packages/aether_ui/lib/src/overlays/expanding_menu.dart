@@ -194,16 +194,14 @@ class _ExpandingMenuState extends State<AetherExpandingMenu> {
                 focusNode: focus,
                 canRequestFocus: widget.enabled,
                 onFocusChange: (value) => setState(() => _focused = value),
-                child: MouseRegion(
+                child: AetherInteractiveSurface.hover(
+                  enabled: widget.enabled,
                   cursor: widget.enabled
                       ? SystemMouseCursors.click
                       : SystemMouseCursors.basic,
-                  onEnter: (_) {
-                    if (widget.enabled) setState(() => _triggerHovered = true);
-                  },
-                  onExit: (_) {
-                    if (_triggerHovered) {
-                      setState(() => _triggerHovered = false);
+                  onHoverChanged: (hovered) {
+                    if (_triggerHovered != hovered) {
+                      setState(() => _triggerHovered = hovered);
                     }
                   },
                   child: GestureDetector(
@@ -257,8 +255,9 @@ class _ExpandingMenuState extends State<AetherExpandingMenu> {
     AetherOverlayController control,
   ) {
     final owner = control._owner!;
-    final a = AetherTheme.of(context);
-    final c = a.colors;
+    final c = AetherTheme.colorsOf(context);
+    final metrics = AetherTheme.metricsOf(context);
+    final shapes = AetherTheme.shapesOf(context);
     final safe = MediaQuery.paddingOf(context);
     final top = safe.top + 8,
         bottom =
@@ -270,10 +269,7 @@ class _ExpandingMenuState extends State<AetherExpandingMenu> {
     final wanted = math.min(
       440.0,
       12 +
-          widget.items.fold<double>(
-            0,
-            (v, item) => v + _stride(item, a.metrics),
-          ),
+          widget.items.fold<double>(0, (v, item) => v + _stride(item, metrics)),
     );
     final before = anchor.top - top, after = bottom - anchor.bottom;
     final above = widget.preferAbove
@@ -314,7 +310,7 @@ class _ExpandingMenuState extends State<AetherExpandingMenu> {
         );
         final height = anchor.height + revealed;
         final radius = BorderRadius.circular(
-          resting + (a.shapes.lg - resting) * w,
+          resting + (shapes.lg - resting) * w,
         );
         final top = above ? anchor.top - revealed : anchor.top;
         final surface = DecoratedBox(
@@ -422,31 +418,23 @@ class _ExpandedHeading extends StatefulWidget {
 }
 
 class _ExpandedHeadingState extends State<_ExpandedHeading> {
-  bool _hovered = false;
-  bool _pressed = false;
-
   @override
   Widget build(BuildContext context) => Semantics(
     key: const ValueKey('expanded-heading'),
     button: true,
     expanded: true,
     onTap: widget.onTap,
-    child: MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTapCancel: () => setState(() => _pressed = false),
-        onTap: widget.onTap,
+    child: AetherInteractiveSurface(
+      activate: widget.onTap,
+      excludeFromSemantics: true,
+      builder: (hovered, pressed, focused) => AetherFocusRing(
+        focused: focused,
+        borderRadius: BorderRadius.zero,
         child: ColoredBox(
           color: widget.color,
           child: AetherStateLayer(
-            hovered: _hovered,
-            pressed: _pressed,
+            hovered: hovered,
+            pressed: pressed,
             color: widget.stateColor,
             child: widget.child,
           ),

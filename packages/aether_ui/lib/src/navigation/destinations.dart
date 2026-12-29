@@ -825,9 +825,12 @@ class _TabButtonState extends State<AetherTabButton> {
               ],
               if (isClosable || widget.modified) ...[
                 SizedBox(width: compact ? 2 : 4),
-                MouseRegion(
-                  onEnter: (_) => setState(() => _closeHover = true),
-                  onExit: (_) => setState(() => _closeHover = false),
+                AetherInteractiveSurface.hover(
+                  onHoverChanged: (hovered) {
+                    if (_closeHover != hovered) {
+                      setState(() => _closeHover = hovered);
+                    }
+                  },
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
@@ -900,12 +903,12 @@ class _TabButtonState extends State<AetherTabButton> {
     return Focus(
       canRequestFocus: effectiveEnabled,
       onFocusChange: (v) => setState(() => _localFocused = v),
-      child: MouseRegion(
+      child: AetherInteractiveSurface.hover(
+        enabled: effectiveEnabled,
         cursor: effectiveEnabled ? SystemMouseCursors.click : MouseCursor.defer,
-        onEnter: (_) => setState(() => _localHover = true),
-        onExit: (_) => setState(() {
-          _localHover = false;
-          _localPressed = false;
+        onHoverChanged: (hovered) => setState(() {
+          _localHover = hovered;
+          if (!hovered) _localPressed = false;
         }),
         child: Listener(
           onPointerDown: effectiveEnabled
@@ -1041,7 +1044,10 @@ class _TabBarState extends State<AetherTabBar> {
       x += width;
     }
     final hasDoubleTap = widget.tabs.any((t) => t.onDoubleTap != null);
-    final fadeEdgeColor = widget.pillStyle ? c.surfaceContainer : c.surface;
+    final pillBackground = dark
+        ? c.surfaceContainerLow
+        : c.surfaceContainerHigh;
+    final fadeEdgeColor = widget.pillStyle ? pillBackground : c.surface;
     final scrollStack = Stack(
       fit: StackFit.passthrough,
       children: [
@@ -1153,12 +1159,12 @@ class _TabBarState extends State<AetherTabBar> {
             Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: dark ? c.surfaceContainerLow : c.surfaceContainerHigh,
+                  color: pillBackground,
                   borderRadius: BorderRadius.circular(shapes.md),
-                  border: AetherTheme.of(context).contrastLevel >= 0.8
+                  border: AetherTheme.contrastOf(context) >= 0.8
                       ? Border.all(
                           color: c.outlineVariant,
-                          width: AetherTheme.layoutOf(context).hairline,
+                          width: AetherTheme.hairlineOf(context),
                         )
                       : null,
                 ),

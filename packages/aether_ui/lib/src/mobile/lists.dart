@@ -168,12 +168,11 @@ class _Swipe extends State<AetherSwipeListItem> {
                   ),
                 Transform.translate(
                   offset: Offset(x.value, 0),
-                  child: MouseRegion(
+                  child: AetherInteractiveSurface.hover(
                     cursor: SystemMouseCursors.click,
-                    onEnter: (_) => setState(() => _hovered = true),
-                    onExit: (_) => setState(() {
-                      _hovered = false;
-                      _pressed = false;
+                    onHoverChanged: (hovered) => setState(() {
+                      _hovered = hovered;
+                      if (!hovered) _pressed = false;
                     }),
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
@@ -215,12 +214,11 @@ class _SwipeActionSlotState extends State<_SwipeActionSlot> {
   @override
   Widget build(BuildContext context) {
     final colors = AetherTheme.colorsOf(context);
-    return MouseRegion(
+    return AetherInteractiveSurface.hover(
       cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() {
-        _hovered = false;
-        _pressed = false;
+      onHoverChanged: (hovered) => setState(() {
+        _hovered = hovered;
+        if (!hovered) _pressed = false;
       }),
       child: Listener(
         onPointerDown: (_) => setState(() => _pressed = true),
@@ -360,10 +358,10 @@ class _Refresh extends State<AetherPullToRefresh> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = AetherTheme.of(context);
-    final colors = theme.colors;
-    final reduce = theme.motion.reduceMotion;
-    final hairline = AetherTheme.layoutOf(context).hairline;
+    final colors = AetherTheme.colorsOf(context);
+    final reduce = AetherTheme.motionOf(context).reduceMotion;
+    final highContrast = AetherTheme.contrastOf(context) >= 0.8;
+    final hairline = AetherTheme.hairlineOf(context);
     y.reduceMotion = reduce;
     _pillY.reduceMotion = reduce;
     _pillScale.reduceMotion = reduce;
@@ -418,7 +416,7 @@ class _Refresh extends State<AetherPullToRefresh> {
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     color: colors.surfaceContainerHigh,
-                                    border: theme.contrastLevel >= 0.8
+                                    border: highContrast
                                         ? Border.all(
                                             color: (_armed || refreshing)
                                                 ? colors.primary
@@ -519,11 +517,11 @@ class _Wheel extends State<AetherWheelPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = AetherTheme.of(context);
-    final c = theme.colors;
-    final dark = theme.brightness == Brightness.dark;
-    final hairline = AetherTheme.layoutOf(context).hairline;
-    final radius = theme.shapes.md;
+    final c = AetherTheme.colorsOf(context);
+    final dark = c.scheme.brightness == Brightness.dark;
+    final hairline = AetherTheme.hairlineOf(context);
+    final highContrast = AetherTheme.contrastOf(context) >= 0.8;
+    final radius = AetherTheme.shapesOf(context).md;
     final frameBg = dark ? c.surfaceContainerHigh : c.surfaceContainerLowest;
     final frameH = widget.rowHeight * widget.visibleRows;
     final fadeH = math.min(frameH * 0.34, widget.rowHeight * 1.15);
@@ -556,7 +554,7 @@ class _Wheel extends State<AetherWheelPicker> {
           decoration: BoxDecoration(
             color: frameBg,
             borderRadius: BorderRadius.circular(radius),
-            border: (_focused || theme.contrastLevel >= 0.8)
+            border: (_focused || highContrast)
                 ? Border.all(
                     color: _focused ? c.primary : c.outlineVariant,
                     width: hairline,
@@ -601,11 +599,14 @@ class _Wheel extends State<AetherWheelPicker> {
                                         ? controller.offset / widget.rowHeight
                                         : widget.initialIndex))
                                 .abs();
-                        return MouseRegion(
+                        return AetherInteractiveSurface.hover(
                           cursor: SystemMouseCursors.click,
-                          onEnter: (_) => setState(() => _hoveredRow = i),
-                          onExit: (_) {
-                            if (_hoveredRow == i) {
+                          onHoverChanged: (hovered) {
+                            if (hovered) {
+                              if (_hoveredRow != i) {
+                                setState(() => _hoveredRow = i);
+                              }
+                            } else if (_hoveredRow == i) {
                               setState(() {
                                 _hoveredRow = -1;
                                 if (_pressedRow == i) _pressedRow = -1;

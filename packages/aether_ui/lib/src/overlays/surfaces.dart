@@ -329,11 +329,11 @@ Widget _buildDialogSurface({
   bool bottomSafeArea = false,
   double? maxHeight,
 }) {
-  final theme = AetherTheme.of(context);
-  final dark = theme.brightness == Brightness.dark;
+  final colors = AetherTheme.colorsOf(context);
+  final shapes = AetherTheme.shapesOf(context);
+  final dark = colors.scheme.brightness == Brightness.dark;
   final lab = AetherSurfaceLab.maybeOf(context);
-  final radius =
-      borderRadius ?? BorderRadius.circular(theme.shapes.lgIncreased);
+  final radius = borderRadius ?? BorderRadius.circular(shapes.lgIncreased);
   final scroll = SingleChildScrollView(
     padding: padding,
     child: Column(
@@ -365,7 +365,7 @@ Widget _buildDialogSurface({
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: theme.colors.outlineVariant,
+                color: colors.outlineVariant,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -392,9 +392,7 @@ Widget _buildDialogSurface({
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        theme.colors.danger.withValues(
-                          alpha: dark ? 0.14 : 0.08,
-                        ),
+                        colors.danger.withValues(alpha: dark ? 0.14 : 0.08),
                         Colors.transparent,
                       ],
                     ),
@@ -404,13 +402,13 @@ Widget _buildDialogSurface({
             ),
             Positioned(
               top: 0,
-              left: (theme.shapes.lgIncreased * 0.55).roundToDouble(),
-              right: (theme.shapes.lgIncreased * 0.55).roundToDouble(),
+              left: (shapes.lgIncreased * 0.55).roundToDouble(),
+              right: (shapes.lgIncreased * 0.55).roundToDouble(),
               height: 2,
               child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: theme.colors.danger.withValues(alpha: 0.85),
+                    color: colors.danger.withValues(alpha: 0.85),
                     borderRadius: BorderRadius.circular(1),
                   ),
                 ),
@@ -425,11 +423,11 @@ Widget _buildDialogSurface({
     child: AetherSurfaceBox(
       lab: lab,
       borderRadius: radius,
-      fill: theme.colors.surfaceContainerHigh,
+      fill: colors.surfaceContainerHigh,
       borderColor: destructive
-          ? theme.colors.danger.withValues(alpha: dark ? 0.45 : 0.35)
+          ? colors.danger.withValues(alpha: dark ? 0.45 : 0.35)
           : null,
-      borderWidth: destructive ? theme.layout.hairline : 0,
+      borderWidth: destructive ? AetherTheme.hairlineOf(context) : 0,
       elevation: 4,
       height: 2.0,
       travel: travel,
@@ -588,31 +586,27 @@ class _AetherDialogState extends State<AetherDialog> {
                     ),
                   );
                 },
-                child: Semantics(
-                  scopesRoute: true,
-                  explicitChildNodes: true,
-                  child: ListenableBuilder(
-                    listenable: owner.width,
-                    builder: (ctx, _) => _buildDialogSurface(
-                      context: ctx,
-                      width: widget.width,
-                      progress: owner.width.value,
-                      travel: owner.width.value - 1,
-                      header: resolvedHeader,
-                      body: widget.body,
-                      destructive: widget.destructive,
-                      footer:
-                          widget.footer ??
-                          _Actions(
-                            c,
-                            widget.destructive,
-                            widget.acceptLoading,
-                            widget.acceptText,
-                            widget.cancelText,
-                            widget.onAccept,
-                            widget.onCancel,
-                          ),
-                    ),
+                child: ListenableBuilder(
+                  listenable: owner.width,
+                  builder: (ctx, _) => _buildDialogSurface(
+                    context: ctx,
+                    width: widget.width,
+                    progress: owner.width.value,
+                    travel: owner.width.value - 1,
+                    header: resolvedHeader,
+                    body: widget.body,
+                    destructive: widget.destructive,
+                    footer:
+                        widget.footer ??
+                        _Actions(
+                          c,
+                          widget.destructive,
+                          widget.acceptLoading,
+                          widget.acceptText,
+                          widget.cancelText,
+                          widget.onAccept,
+                          widget.onCancel,
+                        ),
                   ),
                 ),
               ),
@@ -1021,7 +1015,7 @@ class AetherTooltip extends StatefulWidget {
     this.maxWidth = 280,
     this.maxLines = 2,
     this.delay = const Duration(milliseconds: 280),
-    this.timeout = const Duration(milliseconds: 5000),
+    this.timeout,
     this.showArrow = true,
     this.controller,
   }) : assert(
@@ -1047,24 +1041,30 @@ class AetherTooltip extends StatefulWidget {
 }
 
 class _TooltipState extends State<AetherTooltip> {
+  static const _hoverExitGrace = Duration(milliseconds: 120);
+
   final handle = AetherOverlayController();
   final _caretState = _TooltipCaretState();
   ValueListenable<bool>? _keyboard;
   Timer? timer;
   Timer? _timeoutTimer;
+  Timer? _exitTimer;
   bool hovered = false,
+      popupHovered = false,
       focused = false,
       suppressed = false,
       _dismissedByPress = false,
+      _dismissedByEscape = false,
       _focusFromPointer = false,
-      _tempVisible = false;
+      _tempVisible = false,
+      _listeningEscape = false;
 
   static const _enterScaleCurve = AetherOutBackCurve(1.1);
 
   bool get _shouldShow {
     if (_tempVisible) return true;
-    if (suppressed) return false;
-    final pointerHovered = hovered && !_dismissedByPress;
+    if (suppressed || _dismissedByEscape) return false;
+    final pointerHovered = (hovered || popupHovered) && !_dismissedByPress;
     final keyboardFocused =
         focused &&
         (_keyboard?.value ?? false) &&
@@ -1073,14 +1073,98 @@ class _TooltipState extends State<AetherTooltip> {
     return pointerHovered || keyboardFocused;
   }
 
+  void _attachEscapeListener() {
+    if (_listeningEscape) return;
+    _listeningEscape = true;
+    HardwareKeyboard.instance.addHandler(_onHardwareKeyEvent);
+  }
+
+  void _detachEscapeListener() {
+    if (!_listeningEscape) return;
+    _listeningEscape = false;
+    HardwareKeyboard.instance.removeHandler(_onHardwareKeyEvent);
+  }
+
+  bool _onHardwareKeyEvent(KeyEvent event) {
+    if (!mounted) return false;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape) {
+      _dismissByEscape();
+    }
+    return false;
+  }
+
+  void _maybeClearEscapeDismissal() {
+    if (!hovered && !popupHovered && !focused) {
+      _dismissedByEscape = false;
+    }
+  }
+
+  void _dismissByEscape() {
+    _exitTimer?.cancel();
+    _exitTimer = null;
+    timer?.cancel();
+    _timeoutTimer?.cancel();
+    _tempVisible = false;
+    popupHovered = false;
+    _dismissedByEscape = true;
+    _detachEscapeListener();
+    handle.close();
+    _maybeClearEscapeDismissal();
+  }
+
+  void _handleOverlayChanged(bool open) {
+    if (open) {
+      _attachEscapeListener();
+      return;
+    }
+    _detachEscapeListener();
+    if (popupHovered) {
+      popupHovered = false;
+      _maybeClearEscapeDismissal();
+    }
+  }
+
+  void _scheduleHoverExit() {
+    if (!handle.isOpen || handle._owner?.isClosing == true) {
+      _exitTimer?.cancel();
+      _exitTimer = null;
+      update();
+      return;
+    }
+    if (_shouldShow) return;
+    _exitTimer?.cancel();
+    _exitTimer = Timer(_hoverExitGrace, () {
+      _exitTimer = null;
+      if (!mounted) return;
+      update();
+    });
+  }
+
+  void _onPopupEnter() {
+    _exitTimer?.cancel();
+    _exitTimer = null;
+    popupHovered = true;
+    update();
+  }
+
+  void _onPopupExit() {
+    popupHovered = false;
+    _maybeClearEscapeDismissal();
+    _scheduleHoverExit();
+  }
+
   void _openWithTimeout() {
     handle.open();
+    _attachEscapeListener();
     _timeoutTimer?.cancel();
     final t = widget.timeout;
     if (t != null && t > Duration.zero) {
       _timeoutTimer = Timer(t, () {
         if (!mounted) return;
         _tempVisible = false;
+        _detachEscapeListener();
         handle.close();
       });
     }
@@ -1088,10 +1172,13 @@ class _TooltipState extends State<AetherTooltip> {
 
   void showTemporarily(Duration duration) {
     final ms = math.max(400, duration.inMilliseconds);
+    _exitTimer?.cancel();
+    _exitTimer = null;
     timer?.cancel();
     _timeoutTimer?.cancel();
     _tempVisible = true;
     handle.open();
+    _attachEscapeListener();
     _timeoutTimer = Timer(Duration(milliseconds: ms), () {
       if (!mounted) return;
       _tempVisible = false;
@@ -1100,19 +1187,29 @@ class _TooltipState extends State<AetherTooltip> {
   }
 
   void _hideNow() {
+    _exitTimer?.cancel();
+    _exitTimer = null;
     timer?.cancel();
     _timeoutTimer?.cancel();
     _tempVisible = false;
+    popupHovered = false;
+    _detachEscapeListener();
     handle.close();
+    _maybeClearEscapeDismissal();
   }
 
   void update() {
     timer?.cancel();
     if (!_shouldShow) {
+      _exitTimer?.cancel();
+      _exitTimer = null;
       _timeoutTimer?.cancel();
+      _detachEscapeListener();
       handle.close();
       return;
     }
+    _exitTimer?.cancel();
+    _exitTimer = null;
     if (handle.isOpen && handle._owner?.isClosing != true) return;
     timer = Timer(widget.delay, _openWithTimeout);
   }
@@ -1150,7 +1247,9 @@ class _TooltipState extends State<AetherTooltip> {
   @override
   void dispose() {
     if (widget.controller?._state == this) widget.controller?._state = null;
+    _detachEscapeListener();
     _keyboard?.removeListener(update);
+    _exitTimer?.cancel();
     timer?.cancel();
     _timeoutTimer?.cancel();
     super.dispose();
@@ -1168,6 +1267,7 @@ class _TooltipState extends State<AetherTooltip> {
       controller: handle,
       passive: true,
       layer: AetherOverlayLayer.tooltip,
+      onChanged: _handleOverlayChanged,
       transitionDurations: const (
         enter: Duration(milliseconds: 165),
         exit: Duration(milliseconds: 85),
@@ -1200,70 +1300,89 @@ class _TooltipState extends State<AetherTooltip> {
                 maxLines: widget.maxLines,
                 overflow: overflow,
               );
-        final tipCard = Builder(
-          builder: (ctx) {
-            final lab = AetherSurfaceLab.maybeOf(ctx);
-            final mono = AetherTheme.typographyOf(ctx).monoBody;
-            final tipRadius = BorderRadius.circular(
-              AetherTheme.shapesOf(ctx).sm,
-            );
-            final row = Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 8,
+        final tipCard = MouseRegion(
+          hitTestBehavior: HitTestBehavior.translucent,
+          onEnter: (_) => _onPopupEnter(),
+          onExit: (_) => _onPopupExit(),
+          child: Builder(
+            builder: (ctx) {
+              final lab = AetherSurfaceLab.maybeOf(ctx);
+              final mono = AetherTheme.typographyOf(ctx).monoBody;
+              final tipRadius = BorderRadius.circular(
+                AetherTheme.shapesOf(ctx).sm,
+              );
+              final bodyWidget = widget.content == null
+                  ? IgnorePointer(child: body)
+                  : body;
+              final row = Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    Flexible(child: bodyWidget),
+                    if (widget.shortcut != null)
+                      IgnorePointer(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.inverseOnSurface.withValues(
+                              alpha: .16,
+                            ),
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(
+                              color: colors.inverseOnSurface.withValues(
+                                alpha: .24,
+                              ),
+                              width: 1,
+                            ),
+                          ),
+                          child: Text(
+                            widget.shortcut!,
+                            style: style.copyWith(
+                              fontFamily: mono.fontFamily,
+                              fontFamilyFallback: mono.fontFamilyFallback,
+                              fontSize: 11,
+                              color: colors.inverseOnSurface,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+              final surface = AetherSurfaceBox(
+                lab: lab,
+                borderRadius: tipRadius,
+                fill: colors.inverseSurface,
+                height: 1.1,
+                child: row,
+              );
+              if (!widget.showArrow) return surface;
+              return Stack(
+                clipBehavior: Clip.none,
                 children: [
-                  Flexible(child: body),
-                  if (widget.shortcut != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.inverseOnSurface.withValues(alpha: .16),
-                        borderRadius: BorderRadius.circular(5),
-                        border: Border.all(
-                          color: colors.inverseOnSurface.withValues(alpha: .24),
-                          width: 1,
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: _TooltipCaretPainter(
+                          state: _caretState,
+                          color: colors.inverseSurface,
                         ),
                       ),
-                      child: Text(
-                        widget.shortcut!,
-                        style: style.copyWith(
-                          fontFamily: mono.fontFamily,
-                          fontFamilyFallback: mono.fontFamilyFallback,
-                          fontSize: 11,
-                          color: colors.inverseOnSurface,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            );
-            final surface = AetherSurfaceBox(
-              lab: lab,
-              borderRadius: tipRadius,
-              fill: colors.inverseSurface,
-              height: 1.1,
-              child: row,
-            );
-            if (!widget.showArrow) return surface;
-            return Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _TooltipCaretPainter(
-                      state: _caretState,
-                      color: colors.inverseSurface,
                     ),
                   ),
-                ),
-                surface,
-              ],
-            );
-          },
+                  surface,
+                ],
+              );
+            },
+          ),
         );
         return ListenableBuilder(
           listenable: owner.width,
@@ -1318,20 +1437,34 @@ class _TooltipState extends State<AetherTooltip> {
           },
           child: Focus(
             canRequestFocus: false,
+            onKeyEvent: (_, event) {
+              if (event is KeyDownEvent &&
+                  event.logicalKey == LogicalKeyboardKey.escape &&
+                  (handle.isOpen || timer != null)) {
+                _dismissByEscape();
+              }
+              return KeyEventResult.ignored;
+            },
             onFocusChange: (v) {
               focused = v;
-              if (!v) _focusFromPointer = false;
+              if (!v) {
+                _focusFromPointer = false;
+                _maybeClearEscapeDismissal();
+              }
               update();
             },
             child: MouseRegion(
               onEnter: (_) {
+                _exitTimer?.cancel();
+                _exitTimer = null;
                 hovered = true;
                 update();
               },
               onExit: (_) {
                 hovered = false;
                 _dismissedByPress = false;
-                update();
+                _maybeClearEscapeDismissal();
+                _scheduleHoverExit();
               },
               child: widget.child,
             ),

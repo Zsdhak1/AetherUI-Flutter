@@ -230,7 +230,7 @@ class _DrawerState extends State<AetherDrawer> {
   Widget build(BuildContext context) {
     final c = AetherTheme.colorsOf(context);
     final shapes = AetherTheme.shapesOf(context);
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final dark = c.scheme.brightness == Brightness.dark;
     final reduced = AetherTheme.motionOf(context).reduceMotion;
     final accent = widget.tone == AetherTone.neutral
@@ -320,7 +320,7 @@ class _DrawerState extends State<AetherDrawer> {
         final lab = AetherSurfaceLab.maybeOf(context);
         final borderColor = _resizing
             ? accent
-            : (AetherTheme.of(context).contrastLevel >= 0.8
+            : (AetherTheme.contrastOf(context) >= 0.8
                   ? c.outlineVariant
                   : null);
         final innerContent = SafeArea(
@@ -402,16 +402,12 @@ class _DrawerState extends State<AetherDrawer> {
                     : (_edge == AetherDrawerEdge.bottom ? null : 0),
                 width: _isHorizontalEdge ? null : 10,
                 height: _isHorizontalEdge ? 10 : null,
-                child: MouseRegion(
+                child: AetherInteractiveSurface.hover(
                   cursor: _isHorizontalEdge
                       ? SystemMouseCursors.resizeRow
                       : SystemMouseCursors.resizeColumn,
-                  onEnter: (_) {
-                    _resizeHover = true;
-                    _syncPill();
-                  },
-                  onExit: (_) {
-                    _resizeHover = false;
+                  onHoverChanged: (hovered) {
+                    _resizeHover = hovered;
                     _syncPill();
                   },
                   child: GestureDetector(
@@ -837,10 +833,13 @@ class _SidePanelState extends State<AetherSidePanel> {
           top: 0,
           bottom: 0,
           width: 8,
-          child: MouseRegion(
+          child: AetherInteractiveSurface.hover(
             cursor: SystemMouseCursors.resizeColumn,
-            onEnter: (_) => setState(() => _resizeHover = true),
-            onExit: (_) => setState(() => _resizeHover = false),
+            onHoverChanged: (hovered) {
+              if (_resizeHover != hovered) {
+                setState(() => _resizeHover = hovered);
+              }
+            },
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               dragStartBehavior: DragStartBehavior.down,
@@ -892,7 +891,7 @@ class _SidePanelState extends State<AetherSidePanel> {
   Widget build(BuildContext context) {
     final c = AetherTheme.colorsOf(context);
     final shapes = AetherTheme.shapesOf(context);
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final dark = c.scheme.brightness == Brightness.dark;
     final right = widget.edge == AetherSidePanelEdge.right;
     final lab = AetherSurfaceLab.maybeOf(context);
@@ -1518,7 +1517,7 @@ class _SplitHandleState extends State<_SplitHandle> {
 
   void _sync(BuildContext context, {bool snap = false}) {
     final c = AetherTheme.colorsOf(context);
-    final hairline = AetherTheme.layoutOf(context).hairline;
+    final hairline = AetherTheme.hairlineOf(context);
     final accent = widget.tone == AetherTone.neutral
         ? c.onSurface
         : widget.tone.resolve(c).base;
@@ -1642,18 +1641,15 @@ class _SplitHandleState extends State<_SplitHandle> {
       _gripOpacity,
       _gripColor,
     ]);
-    return MouseRegion(
+    return AetherInteractiveSurface.hover(
+      enabled: widget.canDrag,
       cursor: widget.canDrag
           ? (horizontal
                 ? SystemMouseCursors.resizeColumn
                 : SystemMouseCursors.resizeRow)
           : MouseCursor.defer,
-      onEnter: (_) {
-        _hovered = true;
-        _sync(context);
-      },
-      onExit: (_) {
-        _hovered = false;
+      onHoverChanged: (hovered) {
+        _hovered = hovered;
         _sync(context);
       },
       child: GestureDetector(
@@ -1875,10 +1871,31 @@ class _AppShellState extends State<AetherAppShell> {
   late bool _localInspectorVisible =
       widget.inspectorVisible ?? widget.inspector != null;
   AetherWindowSizeClass? _lastSizeClass;
+  final _inspectorOverlay = AetherOverlayController();
+  bool _inspectorOverlaySyncScheduled = false;
+  bool _targetInspectorOverlayOpen = false;
 
   bool get _effectiveInspectorVisible =>
       widget.inspector != null &&
       (widget.inspectorVisible ?? _localInspectorVisible);
+
+  void _scheduleInspectorOverlaySync(bool shouldOpen) {
+    _targetInspectorOverlayOpen = shouldOpen;
+    if (_inspectorOverlay.isOpen == shouldOpen ||
+        _inspectorOverlaySyncScheduled) {
+      return;
+    }
+    _inspectorOverlaySyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _inspectorOverlaySyncScheduled = false;
+      if (!mounted) return;
+      if (_targetInspectorOverlayOpen && !_inspectorOverlay.isOpen) {
+        _inspectorOverlay.open();
+      } else if (!_targetInspectorOverlayOpen && _inspectorOverlay.isOpen) {
+        _inspectorOverlay.close();
+      }
+    });
+  }
 
   void _setInspectorVisible(bool next) {
     setState(() => _localInspectorVisible = next);
@@ -1970,7 +1987,6 @@ class _AppShellState extends State<AetherAppShell> {
   @override
   Widget build(BuildContext context) {
     final c = AetherTheme.colorsOf(context);
-    final dark = c.scheme.brightness == Brightness.dark;
     return LayoutBuilder(
       builder: (context, box) {
         final layout = AetherLayoutMetrics(width: box.maxWidth);
@@ -2045,32 +2061,15 @@ class _AppShellState extends State<AetherAppShell> {
           upperInspW,
           math.min(200.0, math.max(120.0, box.maxWidth - 48)),
         );
-        final bodyArea = overlayInspector
-            ? Stack(
-                fit: StackFit.expand,
-                children: [
-                  widget.body,
-                  if (showInspector && inspectorPane != null) ...[
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _setInspectorVisible(false),
-                      child: ColoredBox(
-                        color: c.scrim.withValues(alpha: dark ? 0.46 : 0.32),
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: SizedBox(
-                        width: math
-                            .max(lowerInspW, box.maxWidth * 0.85)
-                            .clamp(lowerInspW, upperInspW)
-                            .toDouble(),
-                        child: inspectorPane,
-                      ),
-                    ),
-                  ],
-                ],
-              )
+        final shouldOpenInspectorOverlay =
+            overlayInspector && showInspector && inspectorPane != null;
+        _scheduleInspectorOverlaySync(shouldOpenInspectorOverlay);
+        final inspectorOverlayWidth = math
+            .max(lowerInspW, box.maxWidth * 0.85)
+            .clamp(lowerInspW, upperInspW)
+            .toDouble();
+        final innerBody = overlayInspector
+            ? widget.body
             : (inspectorPane == null
                   ? widget.body
                   : AetherSplitView(
@@ -2090,11 +2089,39 @@ class _AppShellState extends State<AetherAppShell> {
                         ),
                       ],
                     ));
+        final bodyArea = AetherOverlayAnchor(
+          controller: _inspectorOverlay,
+          layer: AetherOverlayLayer.drawer,
+          modal: overlayInspector && showInspector && inspectorPane != null,
+          dismissible: true,
+          dismissOnOutsideClick: true,
+          morphEnabled: false,
+          onCancel: () {
+            if (_effectiveInspectorVisible) {
+              _setInspectorVisible(false);
+            }
+          },
+          builder: (context, anchor, viewport, controller) {
+            if (!overlayInspector || inspectorPane == null) {
+              return const SizedBox.shrink();
+            }
+            return Align(
+              alignment: Alignment.centerRight,
+              child: SizedBox(
+                width: math.min(inspectorOverlayWidth, viewport.width),
+                height: viewport.height,
+                child: inspectorPane,
+              ),
+            );
+          },
+          child: innerBody,
+        );
 
         final content = Column(
           children: [
             ?topArea,
             Expanded(
+              key: const ValueKey('aether_app_shell_main_row'),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -2113,7 +2140,10 @@ class _AppShellState extends State<AetherAppShell> {
                       header: widget.railHeader,
                       footer: widget.railFooter,
                     ),
-                  Expanded(child: bodyArea),
+                  Expanded(
+                    key: const ValueKey('aether_app_shell_body_slot'),
+                    child: bodyArea,
+                  ),
                 ],
               ),
             ),

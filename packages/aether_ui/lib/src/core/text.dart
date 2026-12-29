@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../color/palette.dart';
 import '../foundation/icons.dart';
+import '../interaction/interactive_surface.dart';
 import '../theme/theme.dart';
 import '../tokens/typography.dart';
+import 'focus_ring.dart';
 import 'icon.dart';
 import 'state_layer.dart';
 
@@ -41,8 +43,6 @@ class AetherText extends StatefulWidget {
 
 class _AetherTextState extends State<AetherText> {
   bool _copiedRecently = false;
-  bool _hovered = false;
-  bool _pressed = false;
   Timer? _resetTimer;
 
   void _copy() {
@@ -103,22 +103,15 @@ class _AetherTextState extends State<AetherText> {
           child: Semantics(
             button: true,
             label: _copiedRecently ? 'Copied' : 'Copy',
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              onEnter: (_) => setState(() => _hovered = true),
-              onExit: (_) => setState(() {
-                _hovered = false;
-                _pressed = false;
-              }),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapDown: (_) => setState(() => _pressed = true),
-                onTapUp: (_) => setState(() => _pressed = false),
-                onTapCancel: () => setState(() => _pressed = false),
-                onTap: _copy,
+            child: AetherInteractiveSurface(
+              activate: _copy,
+              excludeFromSemantics: true,
+              builder: (hovered, pressed, focused) => AetherFocusRing(
+                focused: focused,
+                borderRadius: const BorderRadius.all(Radius.circular(4)),
                 child: AetherStateLayer(
-                  hovered: _hovered,
-                  pressed: _pressed,
+                  hovered: hovered,
+                  pressed: pressed,
                   color: colors.onSurface,
                   borderRadius: const BorderRadius.all(Radius.circular(4)),
                   child: Center(

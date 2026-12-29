@@ -35,6 +35,60 @@ void cmd(Editor e, String mode, [Json options = const {}]) {
 }
 
 void main() {
+  test('Fixed gaps are excluded from selection scaling and size matching', () {
+    final e = setup([
+      tile('a', 10, 20, 100),
+      tile('b', 130, 20, 50),
+      tile('c', 440, 20, 350),
+    ]);
+    e.select(['a', 'b']);
+    e.apply([
+      {'op': 'flow', 'action': 'set', 'gap': 20},
+    ]);
+    cmd(e, 'bounds', {'w': 320, 'x': 30});
+    expect(bounds(e.selected), const Rect.fromLTWH(30, 20, 320, 40));
+    expect(e.selected.map((l) => l.rect.width), [200, 100]);
+    expect(e.selected.last.rect.left - e.selected.first.rect.right, 20);
+    e.select(['a', 'c']);
+    cmd(e, 'sameWidth', {'keyId': 'c'});
+    expect(bounds(e.selected.take(2)).width, closeTo(350, .001));
+    e.select(['a']);
+    final doc = e.current.doc.encode();
+    expect(() => cmd(e, 'bounds', {'w': 23}), throwsFormatException);
+    expect(e.current.doc.encode(), doc);
+  });
+
+  test('Column resizing reserves gaps and preserves the opposite edge', () {
+    final e = setup([tile('a', 10, 10, 50, 40), tile('b', 10, 66, 50, 40)]);
+    e.apply([
+      {'op': 'flow', 'action': 'set', 'axis': 'column', 'gap': 16},
+    ]);
+    cmd(e, 'bounds', {'y': 42, 'h': 64});
+    expect(e.selected.last.rect.bottom, 106);
+    expect(e.selected.first.rect.height, 24);
+    expect(e.selected.last.rect.top, 82);
+  });
+
+  test(
+    'Responsive flow matches authored resize and preserves fixed spacing',
+    () {
+      final a = tile('a', 20, 30, 100, 40);
+      a.p['anchorX'] = 'stretch';
+      final b = tile('b', 200, 30, 60, 40);
+      final e = setup([a, b]);
+      e.apply([
+        {'op': 'flow', 'action': 'set', 'axis': 'row', 'gap': 12},
+      ]);
+      final expected = responsiveRects(e.page, const Size(1100, 500));
+      expect(expected['a']!.width, 200);
+      expect(expected['b']!.left, expected['a']!.right + 12);
+      e.apply([
+        {'op': 'resizePage', 'width': 1100},
+      ]);
+      expect({for (final l in e.page.layers) l.id: l.rect}, expected);
+    },
+  );
+
   test('Old documents and all new types round trip', () {
     final old = Design.parse(
       jsonDecode(File('examples/Workstation.aether').readAsStringSync()),
