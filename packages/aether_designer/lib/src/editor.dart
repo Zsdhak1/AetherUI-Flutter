@@ -183,10 +183,11 @@ class Editor extends ChangeNotifier {
       label: caption(label),
       ai: ai,
     );
+    final dirty = <Layer>{};
     for (final cmd in commands) {
-      _execute(f, cmd, ai);
+      _execute(f, cmd, ai, dirty);
     }
-    f.doc.check();
+    f.doc.check(dirty: dirty);
     if (ai && reviewAI) {
       pending = f;
       before = false;
@@ -196,7 +197,7 @@ class Editor extends ChangeNotifier {
     }
   }
 
-  void _execute(Frame f, Json cmd, bool ai) {
+  void _execute(Frame f, Json cmd, bool ai, Set<Layer> dirty) {
     final op = str(cmd['op']);
     final p = f.page, layers = p.layers;
     final limited = ai && restrictAI;
@@ -241,6 +242,7 @@ class Editor extends ChangeNotifier {
       }
       l.p.addAll(changes);
       l.check();
+      dirty.add(l);
     }
 
     if (op == 'page') {
@@ -264,7 +266,10 @@ class Editor extends ChangeNotifier {
                   height: p.height,
                 )
               : p.clone(fresh: true);
-          if (action == 'duplicate') next.name = '${p.name} 副本';
+          if (action == 'duplicate') {
+            next.name = '${p.name} 副本';
+            dirty.addAll(next.layers);
+          }
           if (cmd['name'] != null) next.name = caption(cmd['name']);
           pages.insert(pages.indexOf(p) + 1, next);
           f.pageId = next.id;
@@ -320,6 +325,7 @@ class Editor extends ChangeNotifier {
       }
       final l = Layer(str(cmd['type']), props: props);
       layers.add(l);
+      dirty.add(l);
       f.selection = {l.id};
       return;
     }
@@ -376,6 +382,7 @@ class Editor extends ChangeNotifier {
             n.p['target'] = '';
           }
           layers.add(n);
+          dirty.add(n);
           f.selection.add(n.id);
         }
       case 'delete':

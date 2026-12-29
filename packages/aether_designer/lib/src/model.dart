@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:aether_ui/aether_ui.dart';
@@ -225,27 +226,73 @@ const catalog = <String, Spec>{
 };
 
 const boundsKeys = {'x', 'y', 'w', 'h', 'anchorX', 'anchorY'};
+const _rectKeys = {'x', 'y', 'w', 'h'};
 const protections = {'locked', 'aiLocked', 'lockBounds', 'lockStyle'};
 const sharedKeys = {'name', 'hidden', 'opacity', ...boundsKeys, ...protections};
 const anchors = ['start', 'center', 'end', 'stretch'];
+final _iconChoices = List<String>.unmodifiable(
+  AetherIcons.values.map((i) => i.name),
+);
+final _buttonIconChoices = List<String>.unmodifiable(['', ..._iconChoices]);
+final _statusChoices = List<String>.unmodifiable(
+  AetherFeedbackTone.values.map((t) => t.name),
+);
+final _iconButtonVariantChoices = List<String>.unmodifiable(
+  AetherIconButtonVariant.values.map((v) => v.name),
+);
+final _cardVariantChoices = List<String>.unmodifiable(
+  AetherCardVariant.values.map((i) => i.name),
+);
+final _buttonVariantChoices = List<String>.unmodifiable(
+  AetherButtonVariant.values.map((i) => i.name),
+);
+final _toneChoices = List<String>.unmodifiable(
+  AetherTone.values.map((i) => i.name),
+);
+const _alignChoices = <String>['left', 'center', 'right'];
+const _axisChoices = <String>['horizontal', 'vertical'];
+const _fitChoices = <String>['contain', 'cover', 'fill'];
+const _emptyChoices = <String>[];
+
+final _iconChoiceSet = Set<String>.unmodifiable(_iconChoices);
+final _buttonIconChoiceSet = Set<String>.unmodifiable(_buttonIconChoices);
+final _statusChoiceSet = Set<String>.unmodifiable(_statusChoices);
+final _iconButtonVariantChoiceSet = Set<String>.unmodifiable(
+  _iconButtonVariantChoices,
+);
+final _cardVariantChoiceSet = Set<String>.unmodifiable(_cardVariantChoices);
+final _buttonVariantChoiceSet = Set<String>.unmodifiable(_buttonVariantChoices);
+final _toneChoiceSet = Set<String>.unmodifiable(_toneChoices);
+const _alignChoiceSet = <String>{'left', 'center', 'right'};
+const _axisChoiceSet = <String>{'horizontal', 'vertical'};
+const _anchorChoiceSet = <String>{'start', 'center', 'end', 'stretch'};
+const _fitChoiceSet = <String>{'contain', 'cover', 'fill'};
+const _emptyChoiceSet = <String>{};
+
 List<String> choices(String key, String type) => switch (key) {
-  'icon' => [
-    if (type == 'button') '',
-    ...AetherIcons.values.map((i) => i.name),
-  ],
-  'status' => AetherFeedbackTone.values.map((t) => t.name).toList(),
-  'variant' when type == 'iconButton' =>
-    AetherIconButtonVariant.values.map((v) => v.name).toList(),
-  'variant' =>
-    type == 'card'
-        ? AetherCardVariant.values.map((i) => i.name).toList()
-        : AetherButtonVariant.values.map((i) => i.name).toList(),
-  'tone' => AetherTone.values.map((i) => i.name).toList(),
-  'align' => ['left', 'center', 'right'],
-  'axis' => ['horizontal', 'vertical'],
+  'icon' => type == 'button' ? _buttonIconChoices : _iconChoices,
+  'status' => _statusChoices,
+  'variant' when type == 'iconButton' => _iconButtonVariantChoices,
+  'variant' => type == 'card' ? _cardVariantChoices : _buttonVariantChoices,
+  'tone' => _toneChoices,
+  'align' => _alignChoices,
+  'axis' => _axisChoices,
   'anchorX' || 'anchorY' => anchors,
-  'fit' => ['contain', 'cover', 'fill'],
-  _ => [],
+  'fit' => _fitChoices,
+  _ => _emptyChoices,
+};
+
+Set<String> _choiceSet(String key, String type) => switch (key) {
+  'icon' => type == 'button' ? _buttonIconChoiceSet : _iconChoiceSet,
+  'status' => _statusChoiceSet,
+  'variant' when type == 'iconButton' => _iconButtonVariantChoiceSet,
+  'variant' => type == 'card' ? _cardVariantChoiceSet : _buttonVariantChoiceSet,
+  'tone' => _toneChoiceSet,
+  'align' => _alignChoiceSet,
+  'axis' => _axisChoiceSet,
+  'anchorX' || 'anchorY' => _anchorChoiceSet,
+  'fit' => _fitChoiceSet,
+  _ => _emptyChoiceSet,
 };
 
 Never invalid(String message) => throw FormatException(message);
@@ -265,12 +312,41 @@ String caption(Object? o) {
   return name;
 }
 
-bool isColor(String v) => RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(v);
+final _colorRegExp = RegExp(r'^#[0-9A-Fa-f]{6}$');
+final _idRegExp = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+final _base64Table = Uint8List(128)
+  ..fillRange(0x41, 0x5B, 1) // A-Z
+  ..fillRange(0x61, 0x7B, 1) // a-z
+  ..fillRange(0x30, 0x3A, 1) // 0-9
+  ..[0x2B] =
+      1 // +
+  ..[0x2F] = 1; // /
+
+bool _isValidBase64(String value) {
+  final len = value.length;
+  if (len == 0) return false;
+  var end = len;
+  if (value.codeUnitAt(end - 1) == 0x3D) {
+    end--;
+    if (end > 0 && value.codeUnitAt(end - 1) == 0x3D) {
+      end--;
+    }
+  }
+  if (end == 0) return false;
+  final table = _base64Table;
+  for (var i = 0; i < end; i++) {
+    final c = value.codeUnitAt(i);
+    if (c >= 128 || table[c] == 0) return false;
+  }
+  return true;
+}
+
+bool isColor(String v) => _colorRegExp.hasMatch(v);
 Color colorOf(String hex) =>
     Color(0xff000000 | int.parse(hex.substring(1), radix: 16));
 String _id(Object? o) {
   final id = str(o);
-  if (!RegExp(r'^[A-Za-z0-9_-]{1,64}$').hasMatch(id)) invalid('ID 格式不正确');
+  if (!_idRegExp.hasMatch(id)) invalid('ID 格式不正确');
   return id;
 }
 
@@ -294,9 +370,17 @@ class Layer {
     };
     check();
   }
+  Layer._clone(
+    this.type,
+    this._validatedAsset, {
+    required this.id,
+    required this.group,
+    required Json props,
+  }) : p = {...props};
   final String id, type;
   String group;
   late final Json p;
+  String? _validatedAsset;
   String get name => p['name']! as String;
   bool flag(String k) => p[k] == true;
   bool get locked => flag('locked');
@@ -316,8 +400,13 @@ class Layer {
     group: j.containsKey('group') ? _id(j['group']) : '',
     props: asMap(j['props']),
   );
-  Layer clone({bool fresh = false}) =>
-      Layer(type, id: fresh ? null : id, group: group, props: p);
+  Layer clone({bool fresh = false}) => Layer._clone(
+    type,
+    _validatedAsset,
+    id: fresh ? uid() : id,
+    group: group,
+    props: p,
+  );
   void check() {
     final spec = catalog[type]!;
     for (final k in p.keys) {
@@ -327,7 +416,7 @@ class Layer {
       final v = p[k];
       if (protections.contains(k) || k == 'hidden' || spec.props[k] is bool) {
         if (v is! bool) invalid('$k 必须是布尔值');
-      } else if ({'x', 'y', 'w', 'h'}.contains(k) ||
+      } else if (_rectKeys.contains(k) ||
           k == 'opacity' ||
           spec.props[k] is num) {
         final value = number(v);
@@ -359,13 +448,17 @@ class Layer {
           invalid('颜色格式 #RRGGBB');
         }
         if (k != 'asset' && value.length > 2000) invalid('文字过长');
-        final options = choices(k, type);
+        final options = _choiceSet(k, type);
         if (options.isNotEmpty && !options.contains(value)) invalid('$k 值不支持');
-        if (k == 'asset' &&
-            value != '' &&
-            (value.length > 8000000 ||
-                !RegExp(r'^[A-Za-z0-9+/]+={0,2}$').hasMatch(value))) {
-          invalid('图片数据不正确');
+        if (k == 'asset') {
+          if (value == '') {
+            _validatedAsset = null;
+          } else if (!identical(value, _validatedAsset)) {
+            if (value.length > 8000000 || !_isValidBase64(value)) {
+              invalid('图片数据不正确');
+            }
+            _validatedAsset = value;
+          }
         }
       }
     }
@@ -473,10 +566,11 @@ class Design {
       pages: [for (final p in asList(j['pages'])) Sheet.parse(asMap(p))],
     )..check();
   }
-  void check() {
+  void check({Set<Layer>? dirty}) {
     if (!isColor(seed) || pages.isEmpty || pages.length > 100) {
       invalid('主题或页面数量无效');
     }
+    final pageIds = <String>{for (final p in pages) p.id};
     final ids = <String>{};
     var total = 0, assets = 0;
     for (final p in pages) {
@@ -492,12 +586,13 @@ class Design {
       caption(p.name);
       for (final l in p.layers) {
         if (!ids.add(l.id)) invalid('图层 ID 重复');
-        l.check();
+        if (dirty == null || dirty.contains(l)) l.check();
         if (l.type == 'image') assets += l.s('asset').length;
-        if (l.p.containsKey('target') &&
-            l.s('target') != '' &&
-            !pages.any((p) => p.id == l.s('target'))) {
-          invalid('跳转目标不存在');
+        if (l.p.containsKey('target')) {
+          final target = l.s('target');
+          if (target != '' && !pageIds.contains(target)) {
+            invalid('跳转目标不存在');
+          }
         }
         total++;
       }
