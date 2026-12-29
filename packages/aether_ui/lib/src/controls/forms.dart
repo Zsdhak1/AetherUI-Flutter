@@ -14,7 +14,10 @@ class AetherTextArea extends StatefulWidget {
     this.readOnly = false,
     this.invalid = false,
     this.autoGrow = false,
+    this.focusNode,
     this.autofocus = false,
+    this.tooltip,
+    this.semanticLabel,
     this.monospace = false,
     this.style,
     this.minLines = 3,
@@ -28,7 +31,14 @@ class AetherTextArea extends StatefulWidget {
   }) : assert(minLines > 0 && maxLines >= minLines),
        assert(controller == null || initialValue == null);
   final AetherTextFieldController? controller;
-  final String? initialValue, label, helperText, errorText, hintText;
+  final FocusNode? focusNode;
+  final String? initialValue,
+      label,
+      helperText,
+      errorText,
+      hintText,
+      tooltip,
+      semanticLabel;
   final ValueChanged<String>? onChanged;
   final bool enabled,
       readOnly,
@@ -58,28 +68,33 @@ class AetherTextAreaState extends State<AetherTextArea> {
   }
 
   @override
-  Widget build(BuildContext context) => AetherTextField(
-    controller: widget.controller ?? local,
-    label: widget.label,
-    helperText: widget.helperText,
-    errorText: widget.errorText,
-    hintText: widget.hintText,
-    enabled: widget.enabled,
-    readOnly: widget.readOnly,
-    invalid: widget.invalid,
-    autofocus: widget.autofocus,
-    monospace: widget.monospace,
-    style: widget.style,
-    minLines: widget.minLines,
-    maxLines: widget.autoGrow ? widget.maxLines : widget.minLines,
-    keyboardType: TextInputType.multiline,
-    textInputAction: widget.textInputAction,
-    textCapitalization: widget.textCapitalization,
-    autofillHints: widget.autofillHints,
-    scrollPadding: widget.scrollPadding,
-    onChanged: widget.onChanged,
-    maxLength: widget.maxLength,
-    showCounter: widget.showCounter,
+  Widget build(BuildContext context) => wrapAetherControlTooltip(
+    tooltip: widget.tooltip,
+    child: AetherTextField(
+      controller: widget.controller ?? local,
+      focusNode: widget.focusNode,
+      label: widget.label,
+      helperText: widget.helperText,
+      errorText: widget.errorText,
+      hintText: widget.hintText,
+      semanticLabel: widget.semanticLabel,
+      enabled: widget.enabled,
+      readOnly: widget.readOnly,
+      invalid: widget.invalid,
+      autofocus: widget.autofocus,
+      monospace: widget.monospace,
+      style: widget.style,
+      minLines: widget.minLines,
+      maxLines: widget.autoGrow ? widget.maxLines : widget.minLines,
+      keyboardType: TextInputType.multiline,
+      textInputAction: widget.textInputAction,
+      textCapitalization: widget.textCapitalization,
+      autofillHints: widget.autofillHints,
+      scrollPadding: widget.scrollPadding,
+      onChanged: widget.onChanged,
+      maxLength: widget.maxLength,
+      showCounter: widget.showCounter,
+    ),
   );
 }
 

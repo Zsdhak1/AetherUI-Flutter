@@ -53,7 +53,11 @@ class AetherButton extends StatelessWidget {
     this.pill = true,
     this.magneticHover = true,
     this.canRequestFocus = true,
+    this.enabled = true,
     this.focusNode,
+    this.autofocus = false,
+    this.tooltip,
+    this.semanticLabel,
     this.backlight,
   });
   final String label;
@@ -63,27 +67,34 @@ class AetherButton extends StatelessWidget {
   final AetherControlSize size;
   final AetherIconName? leadingIcon, trailingIcon;
   final Widget? iconWidget;
-  final bool loading, pill, magneticHover, canRequestFocus;
+  final bool loading, pill, magneticHover, canRequestFocus, enabled, autofocus;
   final Widget? badge;
   final FocusNode? focusNode;
+  final String? tooltip, semanticLabel;
   final AetherBacklightStyle? backlight;
   @override
-  Widget build(BuildContext context) => _ButtonSurface(
-    label: label,
-    onPressed: onPressed,
-    variant: variant,
-    tone: tone,
-    size: size,
-    leading: leadingIcon,
-    leadingWidget: iconWidget,
-    trailing: trailingIcon,
-    loading: loading,
-    badge: badge,
-    pill: pill,
-    magnetic: magneticHover,
-    canRequestFocus: canRequestFocus,
-    focusNode: focusNode,
-    backlight: backlight,
+  Widget build(BuildContext context) => wrapAetherControlTooltip(
+    tooltip: tooltip,
+    child: _ButtonSurface(
+      label: label,
+      onPressed: onPressed,
+      variant: variant,
+      tone: tone,
+      size: size,
+      leading: leadingIcon,
+      leadingWidget: iconWidget,
+      trailing: trailingIcon,
+      loading: loading,
+      badge: badge,
+      pill: pill,
+      magnetic: magneticHover,
+      canRequestFocus: canRequestFocus,
+      enabled: enabled,
+      focusNode: focusNode,
+      autofocus: autofocus,
+      semanticLabel: semanticLabel,
+      backlight: backlight,
+    ),
   );
 }
 
@@ -181,9 +192,11 @@ class AetherIconButton extends StatelessWidget {
         backlight: backlight,
       ),
     );
-    return tooltip == null
-        ? button
-        : AetherTooltip(message: tooltip!, shortcut: shortcut, child: button);
+    return wrapAetherControlTooltip(
+      tooltip: tooltip,
+      shortcut: shortcut,
+      child: button,
+    );
   }
 }
 
@@ -205,7 +218,10 @@ class _ButtonSurface extends StatefulWidget {
     this.pill = true,
     required this.magnetic,
     this.canRequestFocus = true,
+    this.enabled = true,
     this.focusNode,
+    this.autofocus = false,
+    this.semanticLabel,
     this.backlight,
   });
   final String label;
@@ -215,10 +231,18 @@ class _ButtonSurface extends StatefulWidget {
   final AetherControlSize size;
   final AetherIconName? leading, trailing;
   final Widget? leadingWidget;
-  final bool icon, flat, loading, pill, magnetic, canRequestFocus;
+  final bool icon,
+      flat,
+      loading,
+      pill,
+      magnetic,
+      canRequestFocus,
+      enabled,
+      autofocus;
   final bool? selected;
   final Widget? badge;
   final FocusNode? focusNode;
+  final String? semanticLabel;
   final AetherBacklightStyle? backlight;
   @override
   State<_ButtonSurface> createState() => _ButtonState();
@@ -339,7 +363,11 @@ class _ButtonState extends State<_ButtonSurface>
     final line = AetherTheme.hairlineOf(context);
     final decorative = AetherTheme.performanceOf(context)
         .decorativeMotionEnabled;
-    final enabled = w.onPressed != null && !w.loading;
+    final effectiveEnabled = resolveAetherControlEnabled(
+      enabled: w.enabled,
+      hasCallback: w.onPressed != null,
+    );
+    final enabled = effectiveEnabled && !w.loading;
     final lab = !flatToolbar && enabled && !text && !outlined
         ? AetherSurfaceLab.maybeOf(context)
         : null;
@@ -357,16 +385,20 @@ class _ButtonState extends State<_ButtonSurface>
     ];
     final contentChannels = Listenable.merge([_contentOpacity, _contentScale]);
     final spinnerChannels = Listenable.merge([_spinnerOpacity, _spinnerScale]);
+    final semanticLabel = w.icon
+        ? w.label
+        : resolveAetherSemanticLabel(w.semanticLabel);
     return Semantics(
       button: true,
       enabled: enabled,
       selected: w.selected,
-      label: w.icon ? w.label : null,
+      label: semanticLabel,
       value: w.loading ? 'Loading' : null,
       child: AetherInteractiveSurface(
         activate: enabled ? w.onPressed : null,
         canRequestFocus: w.canRequestFocus,
         focusNode: w.focusNode,
+        autofocus: w.autofocus,
         builder: (hover, down, focused) {
           _scale(
             scale,
@@ -388,10 +420,10 @@ class _ButtonState extends State<_ButtonSurface>
             c,
             w.tone,
             w.variant,
-            w.onPressed != null || w.loading,
+            w.enabled && (w.onPressed != null || w.loading),
             hover || down,
           );
-          final disabled = w.onPressed == null && !w.loading;
+          final disabled = !w.enabled || (w.onPressed == null && !w.loading);
           final _Ink ink;
           if (flatToolbar) {
             final effectiveTone = w.tone == AetherTone.neutral
@@ -545,17 +577,20 @@ class _ButtonState extends State<_ButtonSurface>
                       else if (w.leading != null)
                         AetherIcon(w.leading, size: glyph, color: ink.fg),
                       Flexible(
-                        child: Text(
-                          w.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AetherTheme.typographyOf(context)
-                              .style(
-                                w.size == AetherControlSize.small
-                                    ? AetherTypeRole.labelMedium
-                                    : AetherTypeRole.labelLarge,
-                              )
-                              .copyWith(color: ink.fg),
+                        child: ExcludeSemantics(
+                          excluding: w.semanticLabel != null,
+                          child: Text(
+                            w.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AetherTheme.typographyOf(context)
+                                .style(
+                                  w.size == AetherControlSize.small
+                                      ? AetherTypeRole.labelMedium
+                                      : AetherTypeRole.labelLarge,
+                                )
+                                .copyWith(color: ink.fg),
+                          ),
                         ),
                       ),
                       if (w.trailing != null)

@@ -112,9 +112,9 @@ class _FieldState extends State<AetherTextField>
         SingleTickerProviderStateMixin,
         AetherMotionChannelsMixin<AetherTextField> {
   late final owned = TextEditingController(text: widget.initialValue);
-  final localFocus = FocusNode();
+  late final _focusOwner = AetherFocusNodeOwner(external: widget.focusNode);
   TextEditingController get editor => widget.controller ?? owned;
-  FocusNode get node => widget.focusNode ?? localFocus;
+  FocusNode get node => _focusOwner.node;
   late final expand = spring();
   late final grow = spring()
     ..updateSpec(
@@ -183,6 +183,9 @@ class _FieldState extends State<AetherTextField>
   void didUpdateWidget(AetherTextField oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.password != widget.password) reveal = false;
+    if (oldWidget.focusNode != widget.focusNode) {
+      _focusOwner.update(widget.focusNode);
+    }
     if (oldWidget.controller != widget.controller) {
       _watch(oldWidget.controller, false);
       _watch(widget.controller, true);
@@ -197,7 +200,7 @@ class _FieldState extends State<AetherTextField>
     _borderColor?.dispose();
     _leadingColor?.dispose();
     owned.dispose();
-    localFocus.dispose();
+    _focusOwner.dispose();
     shakeTime.dispose();
     super.dispose();
   }
@@ -459,10 +462,11 @@ class _FieldState extends State<AetherTextField>
                                         ),
                                       ),
                                     Semantics(
-                                      label:
-                                          w.semanticLabel ??
-                                          w.label ??
-                                          w.hintText,
+                                      container: true,
+                                      label: resolveAetherSemanticLabel(
+                                        w.semanticLabel,
+                                        fallback: w.label ?? w.hintText,
+                                      ),
                                       child: Transform.translate(
                                         offset: Offset(
                                           0,

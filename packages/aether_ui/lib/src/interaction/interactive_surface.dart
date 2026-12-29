@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../core/control_contract.dart';
 import '../input/haptics.dart';
 import '../input/modality.dart';
 import '../theme/theme.dart';
@@ -26,6 +27,7 @@ class AetherInteractiveSurface extends StatefulWidget {
     this.excludeFromSemantics = false,
     this.onDelete,
     this.focusNode,
+    this.autofocus = false,
     this.canRequestFocus = true,
     this.haptic = AetherHapticStyle.light,
     this.triggerHaptics = true,
@@ -70,6 +72,7 @@ class AetherInteractiveSurface extends StatefulWidget {
        excludeFromSemantics = false,
        onDelete = null,
        focusNode = null,
+       autofocus = false,
        canRequestFocus = false,
        haptic = AetherHapticStyle.light,
        triggerHaptics = false,
@@ -83,7 +86,11 @@ class AetherInteractiveSurface extends StatefulWidget {
   final GestureDragStartCallback? dragStart;
   final GestureDragUpdateCallback? dragUpdate;
   final GestureDragEndCallback? dragEnd;
-  final bool shapeHit, excludeFromSemantics, canRequestFocus, triggerHaptics;
+  final bool shapeHit,
+      excludeFromSemantics,
+      canRequestFocus,
+      autofocus,
+      triggerHaptics;
   final FocusNode? focusNode;
   final AetherHapticStyle haptic;
   final MouseCursor? cursor;
@@ -109,9 +116,10 @@ class _AetherInteractiveSurfaceState extends State<AetherInteractiveSurface> {
   bool _hover = false, _pressed = false, _focus = false;
   bool _externalCanRequestFocus = true;
   bool? _lastWrittenCanRequestFocus;
-  FocusNode? _owned;
+  AetherFocusNodeOwner? _focusOwner;
 
-  FocusNode get _node => widget.focusNode ?? (_owned ??= FocusNode());
+  FocusNode get _node =>
+      (_focusOwner ??= AetherFocusNodeOwner(external: widget.focusNode)).node;
 
   void _press(bool down) {
     if (_pressed != down) setState(() => _pressed = down);
@@ -146,6 +154,7 @@ class _AetherInteractiveSurfaceState extends State<AetherInteractiveSurface> {
   void didUpdateWidget(AetherInteractiveSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.focusNode != oldWidget.focusNode) {
+      _focusOwner?.update(widget.focusNode);
       _externalCanRequestFocus = widget.focusNode?.canRequestFocus ?? true;
       _lastWrittenCanRequestFocus = null;
     }
@@ -153,7 +162,7 @@ class _AetherInteractiveSurfaceState extends State<AetherInteractiveSurface> {
 
   @override
   void dispose() {
-    _owned?.dispose();
+    _focusOwner?.dispose();
     super.dispose();
   }
 
@@ -217,6 +226,7 @@ class _AetherInteractiveSurfaceState extends State<AetherInteractiveSurface> {
 
     return Focus(
       focusNode: node,
+      autofocus: widget.autofocus,
       canRequestFocus: allowFocus,
       onFocusChange: (v) {
         if (mounted) {

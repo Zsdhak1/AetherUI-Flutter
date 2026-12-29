@@ -8,6 +8,7 @@ Widget _labeled(
   String? description,
   bool enabled, {
   bool invalid = false,
+  bool excludeLabelFromSemantics = false,
 }) {
   if (label == null && description == null) return indicator;
   final c = AetherTheme.colorsOf(context);
@@ -26,10 +27,13 @@ Widget _labeled(
           spacing: 2,
           children: [
             if (label != null)
-              AetherText(
-                label,
-                role: size.body,
-                color: enabled ? c.onSurface : c.onSurfaceVariant,
+              ExcludeSemantics(
+                excluding: excludeLabelFromSemantics,
+                child: AetherText(
+                  label,
+                  role: size.body,
+                  color: enabled ? c.onSurface : c.onSurfaceVariant,
+                ),
               ),
             if (description != null)
               AetherText(
@@ -59,30 +63,43 @@ class AetherCheckBox extends StatelessWidget {
     this.size = AetherControlSize.standard,
     this.tone = AetherTone.primary,
     this.invalid = false,
+    this.enabled = true,
     this.focusNode,
+    this.autofocus = false,
+    this.tooltip,
+    this.semanticLabel,
   }) : assert(tristate || value != null);
   final bool? value;
   final ValueChanged<bool?>? onChanged;
-  final bool tristate, invalid;
-  final String? label, description;
+  final bool tristate, invalid, enabled, autofocus;
+  final String? label, description, tooltip, semanticLabel;
   final AetherControlSize size;
   final AetherTone tone;
   final FocusNode? focusNode;
   @override
-  Widget build(BuildContext context) => _Choice(
-    value: value,
-    activate: onChanged == null
-        ? null
-        : () => onChanged!(
-            value == true ? (tristate ? null : false) : value == false,
-          ),
-    label: label,
-    description: description,
-    size: size,
-    tone: tone,
-    invalid: invalid,
-    focusNode: focusNode,
-  );
+  Widget build(BuildContext context) {
+    final effectiveEnabled = resolveAetherControlEnabled(
+      enabled: enabled,
+      hasCallback: onChanged != null,
+    );
+    return _Choice(
+      value: value,
+      activate: !effectiveEnabled
+          ? null
+          : () => onChanged!(
+              value == true ? (tristate ? null : false) : value == false,
+            ),
+      label: label,
+      description: description,
+      size: size,
+      tone: tone,
+      invalid: invalid,
+      focusNode: focusNode,
+      autofocus: autofocus,
+      tooltip: tooltip,
+      semanticLabel: semanticLabel,
+    );
+  }
 }
 
 /// Use a native `RadioGroup<T>` for roving focus or supply groupValue/onChanged.
@@ -171,13 +188,16 @@ class _Choice extends StatefulWidget {
     this.label,
     this.description,
     this.focusNode,
+    this.autofocus = false,
+    this.tooltip,
+    this.semanticLabel,
   });
   final bool? value;
   final VoidCallback? activate;
   final AetherControlSize size;
   final AetherTone tone;
-  final bool radio, invalid;
-  final String? label, description;
+  final bool radio, invalid, autofocus;
+  final String? label, description, tooltip, semanticLabel;
   final FocusNode? focusNode;
   @override
   State<_Choice> createState() => _ChoiceState();
@@ -226,16 +246,18 @@ class _ChoiceState extends State<_Choice>
       w.radio ? AetherMotionTokens.radioDot : AetherMotionTokens.checkboxCheck,
       active,
     );
-    return MergeSemantics(
+    final body = MergeSemantics(
       child: Semantics(
         enabled: enabled,
         checked: w.value == true,
         mixed: w.value == null ? true : null,
         inMutuallyExclusiveGroup: w.radio,
+        label: resolveAetherSemanticLabel(w.semanticLabel),
         child: AetherInteractiveSurface(
           activate: w.activate,
           haptic: AetherHapticStyle.selection,
           focusNode: w.focusNode,
+          autofocus: w.autofocus,
           builder: (hover, down, focus) {
             box.drive(AetherMotionTokens.checkboxBox, down);
             final border = !enabled
@@ -405,12 +427,14 @@ class _ChoiceState extends State<_Choice>
                 w.description,
                 enabled,
                 invalid: w.invalid,
+                excludeLabelFromSemantics: w.semanticLabel != null,
               ),
             );
           },
         ),
       ),
     );
+    return wrapAetherControlTooltip(tooltip: w.tooltip, child: body);
   }
 }
 
@@ -426,11 +450,15 @@ class AetherSwitch extends StatefulWidget {
     this.uncheckedIcon,
     this.tone = AetherTone.primary,
     this.size = AetherControlSize.standard,
+    this.enabled = true,
     this.focusNode,
+    this.autofocus = false,
+    this.tooltip,
+    this.semanticLabel,
   });
-  final bool value, loading;
+  final bool value, loading, enabled, autofocus;
   final ValueChanged<bool>? onChanged;
-  final String? label, description;
+  final String? label, description, tooltip, semanticLabel;
   final AetherTone tone;
   final AetherControlSize size;
   final AetherIconName? checkedIcon, uncheckedIcon;
@@ -481,7 +509,10 @@ class _SwitchState extends State<AetherSwitch>
   Widget build(BuildContext context) {
     final w = widget,
         c = AetherTheme.colorsOf(context),
-        visuallyEnabled = w.onChanged != null,
+        visuallyEnabled = resolveAetherControlEnabled(
+          enabled: w.enabled,
+          hasCallback: w.onChanged != null,
+        ),
         interactive = visuallyEnabled && !w.loading;
     final ink = (w.tone == AetherTone.neutral ? AetherTone.secondary : w.tone)
         .resolve(c);
@@ -498,13 +529,15 @@ class _SwitchState extends State<AetherSwitch>
       detent.reset();
       drag = dragTarget = null;
     }
-    return MergeSemantics(
+    final body = MergeSemantics(
       child: Semantics(
         toggled: w.value,
         enabled: interactive,
+        label: resolveAetherSemanticLabel(w.semanticLabel),
         value: w.loading ? 'Loading' : null,
         child: AetherInteractiveSurface(
           focusNode: w.focusNode,
+          autofocus: w.autofocus,
           haptic: AetherHapticStyle.selection,
           activate: interactive ? () => w.onChanged!(!w.value) : null,
           dragStart: (_) {
@@ -814,10 +847,12 @@ class _SwitchState extends State<AetherSwitch>
               w.label,
               w.description,
               visuallyEnabled,
+              excludeLabelFromSemantics: w.semanticLabel != null,
             );
           },
         ),
       ),
     );
+    return wrapAetherControlTooltip(tooltip: w.tooltip, child: body);
   }
 }

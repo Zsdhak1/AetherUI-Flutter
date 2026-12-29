@@ -12,6 +12,11 @@ class AetherSplitButton extends StatefulWidget {
     this.leadingIcon,
     this.loading = false,
     this.pill = true,
+    this.enabled = true,
+    this.focusNode,
+    this.autofocus = false,
+    this.tooltip,
+    this.semanticLabel,
     this.backlight,
   });
   final String label;
@@ -21,7 +26,9 @@ class AetherSplitButton extends StatefulWidget {
   final AetherTone tone;
   final AetherControlSize size;
   final AetherIconName? leadingIcon;
-  final bool loading, pill;
+  final bool loading, pill, enabled, autofocus;
+  final FocusNode? focusNode;
+  final String? tooltip, semanticLabel;
   final AetherBacklightStyle? backlight;
   @override
   State<AetherSplitButton> createState() => _SplitState();
@@ -65,7 +72,10 @@ class _SplitState extends State<AetherSplitButton>
       AetherControlSize.standard => 16.0,
       AetherControlSize.large => 20.0,
     };
-    final enabled = w.onPressed != null;
+    final enabled = resolveAetherControlEnabled(
+      enabled: w.enabled,
+      hasCallback: w.onPressed != null,
+    );
     final interactive = enabled && !w.loading;
     final filled = w.variant == AetherButtonVariant.filled;
     final elevated = w.variant == AetherButtonVariant.elevated;
@@ -116,9 +126,13 @@ class _SplitState extends State<AetherSplitButton>
     Widget segment(
       int i,
       VoidCallback? action,
-      Widget child,
-    ) => AetherInteractiveSurface(
+      Widget child, {
+      FocusNode? focusNode,
+      bool autofocus = false,
+    }) => AetherInteractiveSurface(
       activate: interactive ? action : null,
+      focusNode: focusNode,
+      autofocus: autofocus,
       builder: (hover, down, focus) {
         final wasP = pressed.contains(i), wasH = hot.contains(i);
         if (enabled && down) {
@@ -206,12 +220,15 @@ class _SplitState extends State<AetherSplitButton>
                 children: [
                   if (w.leadingIcon != null)
                     AetherIcon(w.leadingIcon, size: glyph, color: ink.fg),
-                  AetherText(
-                    w.label,
-                    color: ink.fg,
-                    role: w.size == AetherControlSize.small
-                        ? AetherTypeRole.labelMedium
-                        : AetherTypeRole.labelLarge,
+                  ExcludeSemantics(
+                    excluding: w.semanticLabel != null,
+                    child: AetherText(
+                      w.label,
+                      color: ink.fg,
+                      role: w.size == AetherControlSize.small
+                          ? AetherTypeRole.labelMedium
+                          : AetherTypeRole.labelLarge,
+                    ),
                   ),
                 ],
               ),
@@ -222,7 +239,18 @@ class _SplitState extends State<AetherSplitButton>
         final rowContent = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            segment(0, w.onPressed, primaryContent),
+            Semantics(
+              button: true,
+              enabled: interactive,
+              label: resolveAetherSemanticLabel(w.semanticLabel),
+              child: segment(
+                0,
+                w.onPressed,
+                primaryContent,
+                focusNode: w.focusNode,
+                autofocus: w.autofocus,
+              ),
+            ),
             Container(
               width: line,
               height: outlined ? h : (h * .54).roundToDouble(),
@@ -251,7 +279,7 @@ class _SplitState extends State<AetherSplitButton>
             ),
           ],
         );
-        return MotionTransform(
+        final body = MotionTransform(
           motion: scale,
           matrix: (s) => centeredMatrix(s, scale.value),
           child: AetherFocusRing(
@@ -280,6 +308,7 @@ class _SplitState extends State<AetherSplitButton>
             ),
           ),
         );
+        return wrapAetherControlTooltip(tooltip: w.tooltip, child: body);
       },
     );
   }
@@ -293,6 +322,10 @@ class AetherFab extends StatelessWidget {
     this.size = AetherControlSize.standard,
     this.variant = AetherButtonVariant.tonal,
     this.tone = AetherTone.primary,
+    this.enabled = true,
+    this.focusNode,
+    this.autofocus = false,
+    this.tooltip,
     this.semanticLabel,
     this.rotation = 0,
     this.backlight,
@@ -302,7 +335,9 @@ class AetherFab extends StatelessWidget {
   final AetherButtonVariant variant;
   final AetherTone tone;
   final VoidCallback? onPressed;
-  final String? semanticLabel;
+  final bool enabled, autofocus;
+  final FocusNode? focusNode;
+  final String? tooltip, semanticLabel;
   final double rotation;
   final AetherBacklightStyle? backlight;
   @override
@@ -312,6 +347,10 @@ class AetherFab extends StatelessWidget {
     variant: variant,
     tone: tone,
     onPressed: onPressed,
+    enabled: enabled,
+    focusNode: focusNode,
+    autofocus: autofocus,
+    tooltip: tooltip,
     semanticLabel: semanticLabel,
     rotation: rotation,
     backlight: backlight,
@@ -328,6 +367,11 @@ class AetherExtendedFab extends StatelessWidget {
     this.tone = AetherTone.primary,
     this.expanded = true,
     this.pill = false,
+    this.enabled = true,
+    this.focusNode,
+    this.autofocus = false,
+    this.tooltip,
+    this.semanticLabel,
     this.backlight,
   });
   final AetherIconName icon;
@@ -335,7 +379,9 @@ class AetherExtendedFab extends StatelessWidget {
   final AetherButtonVariant variant;
   final AetherTone tone;
   final VoidCallback? onPressed;
-  final bool expanded, pill;
+  final bool expanded, pill, enabled, autofocus;
+  final FocusNode? focusNode;
+  final String? tooltip, semanticLabel;
   final AetherBacklightStyle? backlight;
   @override
   Widget build(BuildContext context) => _FabBody(
@@ -346,6 +392,11 @@ class AetherExtendedFab extends StatelessWidget {
     label: label,
     expanded: expanded,
     pill: pill,
+    enabled: enabled,
+    focusNode: focusNode,
+    autofocus: autofocus,
+    tooltip: tooltip,
+    semanticLabel: semanticLabel,
     backlight: backlight,
   );
 }
@@ -359,6 +410,10 @@ class _FabBody extends StatefulWidget {
     this.tone = AetherTone.primary,
     this.label,
     this.semanticLabel,
+    this.tooltip,
+    this.enabled = true,
+    this.focusNode,
+    this.autofocus = false,
     this.expanded = false,
     this.pill = false,
     this.rotation = 0,
@@ -369,8 +424,9 @@ class _FabBody extends StatefulWidget {
   final AetherButtonVariant variant;
   final AetherTone tone;
   final VoidCallback? onPressed;
-  final String? label, semanticLabel;
-  final bool expanded, pill;
+  final String? label, semanticLabel, tooltip;
+  final bool enabled, autofocus, expanded, pill;
+  final FocusNode? focusNode;
   final double rotation;
   final AetherBacklightStyle? backlight;
   @override
@@ -407,7 +463,10 @@ class _FabState extends State<_FabBody>
         c = AetherTheme.colorsOf(context),
         s = AetherTheme.shapesOf(context),
         extended = w.label != null,
-        enabled = w.onPressed != null,
+        enabled = resolveAetherControlEnabled(
+          enabled: w.enabled,
+          hasCallback: w.onPressed != null,
+        ),
         i = w.size.index,
         d = [40.0, 56.0, 96.0][i],
         cornerR = extended && w.pill ? 28.0 : [s.md, s.lg, s.xl][i],
@@ -438,13 +497,15 @@ class _FabState extends State<_FabBody>
       AetherMotionTokens.fabExpand,
       w.expanded && (w.label?.isNotEmpty ?? false),
     );
-    return Semantics(
+    final body = Semantics(
       button: true,
       enabled: enabled,
-      label: w.semanticLabel ?? w.label,
+      label: resolveAetherSemanticLabel(w.semanticLabel, fallback: w.label),
       excludeSemantics: false,
       child: AetherInteractiveSurface(
-        activate: w.onPressed,
+        activate: enabled ? w.onPressed : null,
+        focusNode: w.focusNode,
+        autofocus: w.autofocus,
         builder: (hover, down, focus) {
           scale.drive(
             down
@@ -490,10 +551,12 @@ class _FabState extends State<_FabBody>
                   listenable: width,
                   child: Padding(
                     padding: const EdgeInsets.only(right: 20),
-                    child: AetherText(
-                      w.label!,
-                      role: AetherTypeRole.labelLarge,
-                      color: fg,
+                    child: ExcludeSemantics(
+                      child: AetherText(
+                        w.label!,
+                        role: AetherTypeRole.labelLarge,
+                        color: fg,
+                      ),
                     ),
                   ),
                   builder: (_, child) => ClipRect(
@@ -546,6 +609,7 @@ class _FabState extends State<_FabBody>
         },
       ),
     );
+    return wrapAetherControlTooltip(tooltip: w.tooltip, child: body);
   }
 }
 

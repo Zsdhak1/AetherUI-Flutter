@@ -16,6 +16,10 @@ class AetherComboBox<T> extends StatefulWidget {
     this.pill = false,
     this.invalid = false,
     this.enabled = true,
+    this.focusNode,
+    this.autofocus = false,
+    this.tooltip,
+    this.semanticLabel,
     this.morphEnabled = true,
     this.adaptToMobileSheet = false,
     this.searchHintText = 'Filter…',
@@ -31,13 +35,16 @@ class AetherComboBox<T> extends StatefulWidget {
   final ValueChanged<List<T>>? onSelectionChanged;
   final String Function(T)? labelFor;
   final String placeholder, searchHintText;
+  final String? tooltip, semanticLabel;
   final bool searchable,
       clearable,
       pill,
       invalid,
       enabled,
+      autofocus,
       morphEnabled,
       adaptToMobileSheet;
+  final FocusNode? focusNode;
   final AetherIconName? leadingIcon;
   final AetherControlSize size;
   final AetherOverlayController? controller;
@@ -49,7 +56,9 @@ class AetherComboBox<T> extends StatefulWidget {
 class _ComboState<T> extends State<AetherComboBox<T>> {
   final local = AetherOverlayController();
   AetherOverlayController get control => widget.controller ?? local;
-  final focus = FocusNode(), searchFocus = FocusNode();
+  late final _focusOwner = AetherFocusNodeOwner(external: widget.focusNode);
+  FocusNode get focus => _focusOwner.node;
+  final searchFocus = FocusNode();
   final chevron = AetherSpringController(spec: _spec(560, .56));
   final focusExpand = AetherSpringController(
     spec: AetherMotionTokens.inputFocus.enter,
@@ -109,6 +118,9 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
   @override
   void didUpdateWidget(AetherComboBox<T> old) {
     super.didUpdateWidget(old);
+    if (old.focusNode != widget.focusNode) {
+      _focusOwner.update(widget.focusNode);
+    }
     if (!widget.enabled && old.enabled) {
       hovered = false;
       pressed = false;
@@ -129,7 +141,7 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
 
   @override
   void dispose() {
-    focus.dispose();
+    _focusOwner.dispose();
     searchFocus.dispose();
     chevron.dispose();
     focusExpand.dispose();
@@ -246,6 +258,284 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
         ? c.onSurfaceVariant
         : c.outline;
 
+    final trigger = Builder(
+      builder: (context) {
+        final owner = control._owner!;
+        return ListenableBuilder(
+          listenable: owner.shakeListenable,
+          builder: (_, body) => Transform.translate(
+            offset: Offset(owner.shakeOffset, 0),
+            child: body,
+          ),
+          child: Focus(
+            focusNode: focus,
+            autofocus: w.autofocus,
+            canRequestFocus: w.enabled,
+            onFocusChange: (v) {
+              setState(() => focused = v);
+              _syncSprings(nextFocused: v);
+            },
+            onKeyEvent: (_, e) {
+              if (!w.enabled) return KeyEventResult.ignored;
+              if (e is KeyDownEvent &&
+                  [
+                    LogicalKeyboardKey.arrowDown,
+                    LogicalKeyboardKey.arrowUp,
+                    LogicalKeyboardKey.space,
+                    LogicalKeyboardKey.enter,
+                  ].contains(e.logicalKey)) {
+                control.open();
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: Semantics(
+              button: true,
+              expanded: open,
+              enabled: w.enabled,
+              label: resolveAetherSemanticLabel(w.semanticLabel),
+              child: MouseRegion(
+                cursor: w.enabled
+                    ? SystemMouseCursors.click
+                    : SystemMouseCursors.basic,
+                onEnter: w.enabled
+                    ? (_) => setState(() => hovered = true)
+                    : null,
+                onExit: (_) {
+                  if (hovered) setState(() => hovered = false);
+                },
+                child: Listener(
+                  onPointerDown: w.enabled
+                      ? (_) => setState(() => pressed = true)
+                      : null,
+                  onPointerUp: (_) {
+                    if (pressed) setState(() => pressed = false);
+                  },
+                  onPointerCancel: (_) {
+                    if (pressed) setState(() => pressed = false);
+                  },
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: w.enabled
+                        ? () {
+                            focus.requestFocus();
+                            control.open();
+                          }
+                        : null,
+                    child: Builder(
+                      builder: (ctx) {
+                        final lab = w.enabled
+                            ? AetherSurfaceLab.maybeOf(ctx)
+                            : null;
+                        final rowContent = SizedBox(
+                          height: h,
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: m.formPaddingH,
+                            ),
+                            child: Row(
+                              spacing: 6,
+                              children: [
+                                if (w.leadingIcon != null)
+                                  AetherAnimatedColor(
+                                    color: targetLeadingColor,
+                                    duration: const Duration(milliseconds: 120),
+                                    curve: Curves.easeOutCubic,
+                                    reduceMotion: reduce,
+                                    builder: (_, color, _) => AetherIcon(
+                                      w.leadingIcon!,
+                                      size: icon,
+                                      color: color,
+                                    ),
+                                  ),
+                                Expanded(
+                                  child: multi && selected.isNotEmpty
+                                      ? _Chips(
+                                          selected.map(label).toList(),
+                                          enabled: w.enabled,
+                                          onRemove: (i) => select(selected[i]),
+                                        )
+                                      : ExcludeSemantics(
+                                          excluding: w.semanticLabel != null,
+                                          child: Text(
+                                            selected.isEmpty
+                                                ? w.placeholder
+                                                : label(selected.first),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: typography
+                                                .style(w.size.body)
+                                                .copyWith(
+                                                  color:
+                                                      selected.isEmpty ||
+                                                          !w.enabled
+                                                      ? c.outline
+                                                      : c.onSurface,
+                                                ),
+                                          ),
+                                        ),
+                                ),
+                                ListenableBuilder(
+                                  listenable: clearSpring,
+                                  builder: (_, child) {
+                                    final v = clearSpring.value;
+                                    if (!clear && v <= 0.02) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    return IgnorePointer(
+                                      ignoring: !clear,
+                                      child: Opacity(
+                                        opacity: v.clamp(0.0, 1.0),
+                                        child: Transform.scale(
+                                          scale: math.max(0.0, v),
+                                          child: child,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  child: AetherIconButton(
+                                    icon: AetherIcons.close,
+                                    semanticLabel: 'Clear selection',
+                                    size: AetherControlSize.small,
+                                    onPressed: clear
+                                        ? () {
+                                            if (multi) {
+                                              w.onSelectionChanged?.call(<T>[]);
+                                            } else {
+                                              w.onChanged?.call(null);
+                                            }
+                                          }
+                                        : null,
+                                  ),
+                                ),
+                                ListenableBuilder(
+                                  listenable: chevron,
+                                  builder: (_, child) => Transform.rotate(
+                                    angle: math.pi * chevron.value,
+                                    child: child,
+                                  ),
+                                  child: AetherIcon(
+                                    AetherIcons.expandMore,
+                                    size: icon,
+                                    color: chevronColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                        return AetherAnimatedColor(
+                          color: targetFill,
+                          duration: const Duration(milliseconds: 120),
+                          curve: Curves.easeOutCubic,
+                          reduceMotion: reduce,
+                          builder: (_, fill, _) => AetherAnimatedColor(
+                            color: targetBorder,
+                            duration: const Duration(milliseconds: 120),
+                            curve: Curves.easeOutCubic,
+                            reduceMotion: reduce,
+                            builder: (_, borderColor, _) => Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: ListenableBuilder(
+                                      listenable: focusExpand,
+                                      builder: (_, _) {
+                                        final raw = focusExpand.value;
+                                        final expand = raw * 2.0;
+                                        final haloSpread = math.max(0.0, raw);
+                                        final haloOpacity = haloSpread.clamp(
+                                          0.0,
+                                          1.0,
+                                        );
+                                        final bgR = w.pill
+                                            ? (h + expand * 2.0) * 0.5
+                                            : shapes.sm +
+                                                  math.max(0.0, expand) * 0.5;
+                                        final radius = BorderRadius.circular(
+                                          bgR,
+                                        );
+                                        return Stack(
+                                          clipBehavior: Clip.none,
+                                          children: [
+                                            if (haloOpacity > 0.005)
+                                              Positioned(
+                                                left:
+                                                    -expand - 3.0 * haloSpread,
+                                                right:
+                                                    -expand - 3.0 * haloSpread,
+                                                top: -expand - 3.0 * haloSpread,
+                                                bottom:
+                                                    -expand - 3.0 * haloSpread,
+                                                child: Opacity(
+                                                  opacity: haloOpacity,
+                                                  child: DecoratedBox(
+                                                    decoration: BoxDecoration(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            bgR +
+                                                                3.0 *
+                                                                    haloSpread,
+                                                          ),
+                                                      border: Border.all(
+                                                        width: 4,
+                                                        color: accent
+                                                            .withValues(
+                                                              alpha: dark
+                                                                  ? 0.26
+                                                                  : 0.18,
+                                                            ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            Positioned(
+                                              left: -expand,
+                                              right: -expand,
+                                              top: -expand,
+                                              bottom: -expand,
+                                              child: AetherSurfaceBox(
+                                                lab: lab,
+                                                borderRadius: radius,
+                                                fill: fill,
+                                                borderColor: borderColor,
+                                                borderWidth: hairline,
+                                                inset: true,
+                                                castShadow: false,
+                                                child: _TimedStateLayer(
+                                                  hovered:
+                                                      w.enabled &&
+                                                      hovered &&
+                                                      !open,
+                                                  pressed: w.enabled && pressed,
+                                                  color: c.onSurface,
+                                                  borderRadius: radius,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                                rowContent,
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
     return AetherOverlayAnchor(
       layer: AetherOverlayLayer.menu,
       kind: AetherPopupKind.comboBox,
@@ -269,289 +559,7 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
         });
         _syncSprings(nextOpen: value);
       },
-      child: Builder(
-        builder: (context) {
-          final owner = control._owner!;
-          return ListenableBuilder(
-            listenable: owner.shakeListenable,
-            builder: (_, body) => Transform.translate(
-              offset: Offset(owner.shakeOffset, 0),
-              child: body,
-            ),
-            child: Focus(
-              focusNode: focus,
-              canRequestFocus: w.enabled,
-              onFocusChange: (v) {
-                setState(() => focused = v);
-                _syncSprings(nextFocused: v);
-              },
-              onKeyEvent: (_, e) {
-                if (e is KeyDownEvent &&
-                    [
-                      LogicalKeyboardKey.arrowDown,
-                      LogicalKeyboardKey.arrowUp,
-                      LogicalKeyboardKey.space,
-                      LogicalKeyboardKey.enter,
-                    ].contains(e.logicalKey)) {
-                  control.open();
-                  return KeyEventResult.handled;
-                }
-                return KeyEventResult.ignored;
-              },
-              child: Semantics(
-                button: true,
-                expanded: open,
-                enabled: w.enabled,
-                child: MouseRegion(
-                  cursor: w.enabled
-                      ? SystemMouseCursors.click
-                      : SystemMouseCursors.basic,
-                  onEnter: w.enabled
-                      ? (_) => setState(() => hovered = true)
-                      : null,
-                  onExit: (_) {
-                    if (hovered) setState(() => hovered = false);
-                  },
-                  child: Listener(
-                    onPointerDown: w.enabled
-                        ? (_) => setState(() => pressed = true)
-                        : null,
-                    onPointerUp: (_) {
-                      if (pressed) setState(() => pressed = false);
-                    },
-                    onPointerCancel: (_) {
-                      if (pressed) setState(() => pressed = false);
-                    },
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: w.enabled
-                          ? () {
-                              focus.requestFocus();
-                              control.open();
-                            }
-                          : null,
-                      child: Builder(
-                        builder: (ctx) {
-                          final lab = w.enabled
-                              ? AetherSurfaceLab.maybeOf(ctx)
-                              : null;
-                          final rowContent = SizedBox(
-                            height: h,
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: m.formPaddingH,
-                              ),
-                              child: Row(
-                                spacing: 6,
-                                children: [
-                                  if (w.leadingIcon != null)
-                                    AetherAnimatedColor(
-                                      color: targetLeadingColor,
-                                      duration: const Duration(
-                                        milliseconds: 120,
-                                      ),
-                                      curve: Curves.easeOutCubic,
-                                      reduceMotion: reduce,
-                                      builder: (_, color, _) => AetherIcon(
-                                        w.leadingIcon!,
-                                        size: icon,
-                                        color: color,
-                                      ),
-                                    ),
-                                  Expanded(
-                                    child: multi && selected.isNotEmpty
-                                        ? _Chips(
-                                            selected.map(label).toList(),
-                                            enabled: w.enabled,
-                                            onRemove: (i) =>
-                                                select(selected[i]),
-                                          )
-                                        : Text(
-                                            selected.isEmpty
-                                                ? w.placeholder
-                                                : label(selected.first),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: typography
-                                                .style(w.size.body)
-                                                .copyWith(
-                                                  color:
-                                                      selected.isEmpty ||
-                                                          !w.enabled
-                                                      ? c.outline
-                                                      : c.onSurface,
-                                                ),
-                                          ),
-                                  ),
-                                  ListenableBuilder(
-                                    listenable: clearSpring,
-                                    builder: (_, child) {
-                                      final v = clearSpring.value;
-                                      if (!clear && v <= 0.02) {
-                                        return const SizedBox.shrink();
-                                      }
-                                      return IgnorePointer(
-                                        ignoring: !clear,
-                                        child: Opacity(
-                                          opacity: v.clamp(0.0, 1.0),
-                                          child: Transform.scale(
-                                            scale: math.max(0.0, v),
-                                            child: child,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    child: AetherIconButton(
-                                      icon: AetherIcons.close,
-                                      semanticLabel: 'Clear selection',
-                                      size: AetherControlSize.small,
-                                      onPressed: clear
-                                          ? () {
-                                              if (multi) {
-                                                w.onSelectionChanged?.call(
-                                                  <T>[],
-                                                );
-                                              } else {
-                                                w.onChanged?.call(null);
-                                              }
-                                            }
-                                          : null,
-                                    ),
-                                  ),
-                                  ListenableBuilder(
-                                    listenable: chevron,
-                                    builder: (_, child) => Transform.rotate(
-                                      angle: math.pi * chevron.value,
-                                      child: child,
-                                    ),
-                                    child: AetherIcon(
-                                      AetherIcons.expandMore,
-                                      size: icon,
-                                      color: chevronColor,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                          return AetherAnimatedColor(
-                            color: targetFill,
-                            duration: const Duration(milliseconds: 120),
-                            curve: Curves.easeOutCubic,
-                            reduceMotion: reduce,
-                            builder: (_, fill, _) => AetherAnimatedColor(
-                              color: targetBorder,
-                              duration: const Duration(milliseconds: 120),
-                              curve: Curves.easeOutCubic,
-                              reduceMotion: reduce,
-                              builder: (_, borderColor, _) => Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Positioned.fill(
-                                    child: IgnorePointer(
-                                      child: ListenableBuilder(
-                                        listenable: focusExpand,
-                                        builder: (_, _) {
-                                          final raw = focusExpand.value;
-                                          final expand = raw * 2.0;
-                                          final haloSpread = math.max(0.0, raw);
-                                          final haloOpacity = haloSpread.clamp(
-                                            0.0,
-                                            1.0,
-                                          );
-                                          final bgR = w.pill
-                                              ? (h + expand * 2.0) * 0.5
-                                              : shapes.sm +
-                                                    math.max(0.0, expand) * 0.5;
-                                          final radius = BorderRadius.circular(
-                                            bgR,
-                                          );
-                                          return Stack(
-                                            clipBehavior: Clip.none,
-                                            children: [
-                                              if (haloOpacity > 0.005)
-                                                Positioned(
-                                                  left:
-                                                      -expand -
-                                                      3.0 * haloSpread,
-                                                  right:
-                                                      -expand -
-                                                      3.0 * haloSpread,
-                                                  top:
-                                                      -expand -
-                                                      3.0 * haloSpread,
-                                                  bottom:
-                                                      -expand -
-                                                      3.0 * haloSpread,
-                                                  child: Opacity(
-                                                    opacity: haloOpacity,
-                                                    child: DecoratedBox(
-                                                      decoration: BoxDecoration(
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              bgR +
-                                                                  3.0 *
-                                                                      haloSpread,
-                                                            ),
-                                                        border: Border.all(
-                                                          width: 4,
-                                                          color: accent
-                                                              .withValues(
-                                                                alpha: dark
-                                                                    ? 0.26
-                                                                    : 0.18,
-                                                              ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              Positioned(
-                                                left: -expand,
-                                                right: -expand,
-                                                top: -expand,
-                                                bottom: -expand,
-                                                child: AetherSurfaceBox(
-                                                  lab: lab,
-                                                  borderRadius: radius,
-                                                  fill: fill,
-                                                  borderColor: borderColor,
-                                                  borderWidth: hairline,
-                                                  inset: true,
-                                                  castShadow: false,
-                                                  child: _TimedStateLayer(
-                                                    hovered:
-                                                        w.enabled &&
-                                                        hovered &&
-                                                        !open,
-                                                    pressed:
-                                                        w.enabled && pressed,
-                                                    color: c.onSurface,
-                                                    borderRadius: radius,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          );
-                                        },
-                                      ),
-                                    ),
-                                  ),
-                                  rowContent,
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
+      child: wrapAetherControlTooltip(tooltip: w.tooltip, child: trigger),
     );
   }
 }

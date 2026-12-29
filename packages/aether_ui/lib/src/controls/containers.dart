@@ -21,11 +21,15 @@ class AetherListItem extends StatefulWidget {
     this.showDivider = false,
     this.tone = AetherTone.neutral,
     this.enabled = true,
+    this.focusNode,
+    this.autofocus = false,
+    this.tooltip,
+    this.semanticLabel,
     this.sharedHover = false,
     this.stateInset = EdgeInsets.zero,
   });
   final String title;
-  final String? overline, subtitle, trailingText;
+  final String? overline, subtitle, trailingText, tooltip, semanticLabel;
   final Widget? leading, trailing;
   final AetherIconName? leadingIcon, trailingIcon;
   final bool leadingIconFilled,
@@ -34,10 +38,12 @@ class AetherListItem extends StatefulWidget {
       showSelectedIndicator,
       showDivider,
       enabled,
+      autofocus,
       sharedHover;
   final int badgeCount;
   final AetherTone badgeTone, tone;
   final VoidCallback? onPressed;
+  final FocusNode? focusNode;
   final EdgeInsets stateInset;
 
   @override
@@ -101,7 +107,10 @@ class _ListItemState extends State<AetherListItem>
     final m = AetherTheme.metricsOf(context);
     final shapes = AetherTheme.shapesOf(context);
     final r = BorderRadius.circular(shapes.sm);
-    final effectiveEnabled = widget.enabled && widget.onPressed != null;
+    final effectiveEnabled = resolveAetherControlEnabled(
+      enabled: widget.enabled,
+      hasCallback: widget.onPressed != null,
+    );
     final toneGroup = widget.tone == AetherTone.neutral
         ? AetherColorGroup(
             c.primary,
@@ -161,12 +170,15 @@ class _ListItemState extends State<AetherListItem>
     final hasSubOrOver = widget.subtitle != null || widget.overline != null;
     final badgeDim = hasSubOrOver ? 34.0 : 28.0;
 
-    return Semantics(
+    final body = Semantics(
       selected: widget.selected,
       button: effectiveEnabled,
       enabled: widget.enabled,
+      label: resolveAetherSemanticLabel(widget.semanticLabel),
       child: AetherInteractiveSurface(
         activate: effectiveEnabled ? widget.onPressed : null,
+        focusNode: widget.focusNode,
+        autofocus: widget.autofocus,
         builder: (hover, pressed, focused) {
           final showState = !widget.sharedHover && effectiveEnabled;
           final stateTarget = !showState
@@ -363,10 +375,13 @@ class _ListItemState extends State<AetherListItem>
                                     ? toneAccent
                                     : secondaryFg,
                               ),
-                            AetherText(
-                              widget.title,
-                              emphasized: widget.selected,
-                              color: titleColor,
+                            ExcludeSemantics(
+                              excluding: widget.semanticLabel != null,
+                              child: AetherText(
+                                widget.title,
+                                emphasized: widget.selected,
+                                color: titleColor,
+                              ),
                             ),
                             if (widget.subtitle != null)
                               AetherText(
@@ -406,6 +421,7 @@ class _ListItemState extends State<AetherListItem>
         },
       ),
     );
+    return wrapAetherControlTooltip(tooltip: widget.tooltip, child: body);
   }
 }
 
@@ -419,15 +435,20 @@ class AetherSettingRow extends StatelessWidget {
     this.trailing,
     this.onPressed,
     this.enabled = true,
+    this.focusNode,
+    this.autofocus = false,
+    this.tooltip,
+    this.semanticLabel,
     this.tone = AetherTone.neutral,
   });
   final String title;
-  final String? subtitle;
+  final String? subtitle, tooltip, semanticLabel;
   final AetherIconName? icon;
-  final bool iconFilled, enabled;
+  final bool iconFilled, enabled, autofocus;
   final AetherTone tone;
   final Widget? trailing;
   final VoidCallback? onPressed;
+  final FocusNode? focusNode;
   @override
   Widget build(BuildContext context) {
     final inGroup = context.findAncestorStateOfType<_GroupState>() != null;
@@ -440,6 +461,10 @@ class AetherSettingRow extends StatelessWidget {
       trailingIcon: showChevron ? AetherIcons.chevronRight : null,
       onPressed: onPressed,
       enabled: enabled,
+      focusNode: focusNode,
+      autofocus: autofocus,
+      tooltip: tooltip,
+      semanticLabel: semanticLabel,
       tone: tone,
       sharedHover: inGroup,
       stateInset: inGroup
@@ -550,17 +575,22 @@ class AetherExpander extends StatefulWidget {
     this.headerTrailing,
     this.paddingSize = 12,
     this.enabled = true,
+    this.focusNode,
+    this.autofocus = false,
+    this.tooltip,
+    this.semanticLabel,
     this.initiallyExpanded = false,
     this.expanded,
     this.onChanged,
   });
   final String title;
-  final String? subtitle;
+  final String? subtitle, tooltip, semanticLabel;
   final AetherIconName? icon;
   final Widget? headerTrailing;
   final double paddingSize;
   final Widget child;
-  final bool initiallyExpanded, enabled;
+  final bool initiallyExpanded, enabled, autofocus;
+  final FocusNode? focusNode;
   final bool? expanded;
   final ValueChanged<bool>? onChanged;
   @override
@@ -645,7 +675,7 @@ class _ExpanderState extends State<AetherExpander>
     height.drive(AetherMotionTokens.expanderHeight, open);
     chevron.drive(_chevronPair, open, open ? 0.0 : -math.pi / 2);
 
-    return ListenableBuilder(
+    final body = ListenableBuilder(
       listenable: _borderColor,
       builder: (_, child) => DecoratedBox(
         decoration: BoxDecoration(
@@ -663,107 +693,119 @@ class _ExpanderState extends State<AetherExpander>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AetherInteractiveSurface(
-            activate: widget.enabled
-                ? () {
-                    final next = !open;
-                    setState(() => local = next);
-                    widget.onChanged?.call(next);
-                  }
-                : null,
-            builder: (hover, pressed, focused) {
-              if (_hovered != hover) {
-                _hovered = hover;
-                _borderColor.animateTo(
-                  widget.enabled
-                      ? (_hovered ? c.outline : c.outlineVariant)
-                      : c.outlineVariant,
-                  duration: const Duration(milliseconds: 120),
-                );
-              }
-              return ListenableBuilder(
-                listenable: Listenable.merge([height, _headerBg, _iconColor]),
-                builder: (_, _) {
-                  final openFrac = height.value.clamp(0.0, 1.0);
-                  final bottomR = openFrac < 0.05 ? cardRadius : 0.0;
-                  final headerRadius = BorderRadius.vertical(
-                    top: Radius.circular(cardRadius),
-                    bottom: Radius.circular(bottomR),
+          Semantics(
+            button: true,
+            enabled: widget.enabled,
+            expanded: open,
+            label: resolveAetherSemanticLabel(widget.semanticLabel),
+            child: AetherInteractiveSurface(
+              focusNode: widget.focusNode,
+              autofocus: widget.autofocus,
+              activate: widget.enabled
+                  ? () {
+                      final next = !open;
+                      setState(() => local = next);
+                      widget.onChanged?.call(next);
+                    }
+                  : null,
+              builder: (hover, pressed, focused) {
+                if (_hovered != hover) {
+                  _hovered = hover;
+                  _borderColor.animateTo(
+                    widget.enabled
+                        ? (_hovered ? c.outline : c.outlineVariant)
+                        : c.outlineVariant,
+                    duration: const Duration(milliseconds: 120),
                   );
-                  return AetherFocusRing(
-                    focused: focused,
-                    borderRadius: BorderRadius.circular(cardRadius),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: _headerBg.value,
-                        borderRadius: headerRadius,
-                      ),
-                      child: AetherStateLayer(
-                        hovered: widget.enabled && hover,
-                        pressed: widget.enabled && pressed,
-                        borderRadius: headerRadius,
-                        child: Container(
-                          constraints: BoxConstraints(
-                            minHeight: m.controlHeight + 6,
-                          ),
-                          padding: EdgeInsets.symmetric(
-                            horizontal: widget.paddingSize,
-                            vertical: 7,
-                          ),
-                          child: Row(
-                            spacing: 10,
-                            children: [
-                              ListenableBuilder(
-                                listenable: chevron,
-                                builder: (_, child) => Transform.rotate(
-                                  angle: chevron.value,
-                                  child: child,
+                }
+                return ListenableBuilder(
+                  listenable: Listenable.merge([height, _headerBg, _iconColor]),
+                  builder: (_, _) {
+                    final openFrac = height.value.clamp(0.0, 1.0);
+                    final bottomR = openFrac < 0.05 ? cardRadius : 0.0;
+                    final headerRadius = BorderRadius.vertical(
+                      top: Radius.circular(cardRadius),
+                      bottom: Radius.circular(bottomR),
+                    );
+                    return AetherFocusRing(
+                      focused: focused,
+                      borderRadius: BorderRadius.circular(cardRadius),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: _headerBg.value,
+                          borderRadius: headerRadius,
+                        ),
+                        child: AetherStateLayer(
+                          hovered: widget.enabled && hover,
+                          pressed: widget.enabled && pressed,
+                          borderRadius: headerRadius,
+                          child: Container(
+                            constraints: BoxConstraints(
+                              minHeight: m.controlHeight + 6,
+                            ),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: widget.paddingSize,
+                              vertical: 7,
+                            ),
+                            child: Row(
+                              spacing: 10,
+                              children: [
+                                ListenableBuilder(
+                                  listenable: chevron,
+                                  builder: (_, child) => Transform.rotate(
+                                    angle: chevron.value,
+                                    child: child,
+                                  ),
+                                  child: AetherIcon(
+                                    AetherIcons.expandMore,
+                                    size: 18,
+                                    color: widget.enabled
+                                        ? c.onSurfaceVariant
+                                        : c.outline,
+                                  ),
                                 ),
-                                child: AetherIcon(
-                                  AetherIcons.expandMore,
-                                  size: 18,
-                                  color: widget.enabled
-                                      ? c.onSurfaceVariant
-                                      : c.outline,
-                                ),
-                              ),
-                              if (widget.icon != null)
-                                AetherIcon(
-                                  widget.icon,
-                                  size: m.iconSizeButton,
-                                  color: _iconColor.value,
-                                ),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    AetherText(
-                                      widget.title,
-                                      role: AetherTypeRole.titleSmall,
-                                      color: widget.enabled
-                                          ? c.onSurface
-                                          : c.onSurfaceVariant,
-                                    ),
-                                    if (widget.subtitle != null)
-                                      AetherText(
-                                        widget.subtitle!,
-                                        role: AetherTypeRole.bodySmall,
-                                        color: c.onSurfaceVariant,
+                                if (widget.icon != null)
+                                  AetherIcon(
+                                    widget.icon,
+                                    size: m.iconSizeButton,
+                                    color: _iconColor.value,
+                                  ),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ExcludeSemantics(
+                                        excluding: widget.semanticLabel != null,
+                                        child: AetherText(
+                                          widget.title,
+                                          role: AetherTypeRole.titleSmall,
+                                          color: widget.enabled
+                                              ? c.onSurface
+                                              : c.onSurfaceVariant,
+                                        ),
                                       ),
-                                  ],
+                                      if (widget.subtitle != null)
+                                        AetherText(
+                                          widget.subtitle!,
+                                          role: AetherTypeRole.bodySmall,
+                                          color: c.onSurfaceVariant,
+                                        ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              ?widget.headerTrailing,
-                            ],
+                                ?widget.headerTrailing,
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                },
-              );
-            },
+                    );
+                  },
+                );
+              },
+            ),
           ),
           ListenableBuilder(
             listenable: height,
@@ -798,6 +840,7 @@ class _ExpanderState extends State<AetherExpander>
         ],
       ),
     );
+    return wrapAetherControlTooltip(tooltip: widget.tooltip, child: body);
   }
 }
 
@@ -845,6 +888,10 @@ class _AccordionState extends State<AetherAccordion> {
           headerTrailing: item.headerTrailing,
           paddingSize: item.paddingSize,
           enabled: item.enabled,
+          focusNode: item.focusNode,
+          autofocus: item.autofocus,
+          tooltip: item.tooltip,
+          semanticLabel: item.semanticLabel,
           expanded: open.contains(i),
           onChanged: (v) {
             setState(() {
