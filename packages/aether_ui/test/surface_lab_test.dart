@@ -414,6 +414,354 @@ void main() {
     );
     expect(light.at(captured!, Offset.zero), const Offset(0, 1));
   });
+
+  testWidgets(
+    'AetherSurfaceBox stays flat by default and inherits ambient lab when inheritLab is true',
+    (t) async {
+      late StateSetter update;
+      var preset = AetherSurfacePreset.standard;
+      var labEnabled = true;
+      var mounts = 0;
+
+      await t.pumpWidget(
+        MaterialApp(
+          home: AetherTheme(
+            data: AetherThemeData(),
+            child: StatefulBuilder(
+              builder: (_, setState) {
+                update = setState;
+                return AetherSurfaceLab.preset(
+                  preset,
+                  enabled: labEnabled,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AetherSurfaceBox(
+                        key: const ValueKey('defaultFlat'),
+                        borderRadius: BorderRadius.circular(12),
+                        fill: const Color(0xffffffff),
+                        child: const SizedBox(width: 80, height: 40),
+                      ),
+                      AetherSurfaceBox(
+                        key: const ValueKey('explicitNull'),
+                        lab: null,
+                        borderRadius: BorderRadius.circular(12),
+                        fill: const Color(0xffffffff),
+                        child: const SizedBox(width: 80, height: 40),
+                      ),
+                      AetherSurfaceBox(
+                        key: const ValueKey('inherited'),
+                        inheritLab: true,
+                        borderRadius: BorderRadius.circular(12),
+                        fill: const Color(0xffffffff),
+                        child: _MountCounter(
+                          onMount: () => mounts++,
+                          child: const SizedBox(width: 80, height: 40),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+
+      int boxPainters(Key key) => t
+          .widgetList<CustomPaint>(
+            find.descendant(
+              of: find.byKey(key),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .where((p) => p.painter is AetherSurfaceFinishPainter)
+          .length;
+
+      expect(mounts, 1);
+      expect(boxPainters(const ValueKey('defaultFlat')), 0);
+      expect(boxPainters(const ValueKey('explicitNull')), 0);
+      expect(boxPainters(const ValueKey('inherited')), 1);
+
+      // Toggling ambient lab enabled switches painters without remounting child.
+      update(() => labEnabled = false);
+      await t.pump();
+      expect(mounts, 1);
+      expect(boxPainters(const ValueKey('defaultFlat')), 0);
+      expect(boxPainters(const ValueKey('explicitNull')), 0);
+      expect(boxPainters(const ValueKey('inherited')), 0);
+
+      update(() {
+        labEnabled = true;
+        preset = AetherSurfacePreset.expressive;
+      });
+      await t.pump();
+      expect(mounts, 1);
+      expect(boxPainters(const ValueKey('defaultFlat')), 0);
+      expect(boxPainters(const ValueKey('explicitNull')), 0);
+      expect(boxPainters(const ValueKey('inherited')), 1);
+    },
+  );
+
+  testWidgets(
+    'AetherSurfaceBox only subscribes to ambient AetherSurfaceLab when inheritLab is true and lab is null',
+    (t) async {
+      late StateSetter update;
+      var preset = AetherSurfacePreset.subtle;
+      var labEnabled = true;
+      final explicitLab = AetherSurfaceLab.preset(
+        AetherSurfacePreset.standard,
+        child: const SizedBox.shrink(),
+      );
+
+      var defaultBuilds = 0;
+      var explicitNullBuilds = 0;
+      var inheritedBuilds = 0;
+      var explicitWithInheritBuilds = 0;
+
+      final defaultBox = _TrackingSurfaceBox(
+        onBuild: () => defaultBuilds++,
+        child: const SizedBox(width: 40, height: 20),
+      );
+      final explicitNullBox = _TrackingSurfaceBox(
+        lab: null,
+        onBuild: () => explicitNullBuilds++,
+        child: const SizedBox(width: 40, height: 20),
+      );
+      final inheritedBox = _TrackingSurfaceBox(
+        inheritLab: true,
+        onBuild: () => inheritedBuilds++,
+        child: const SizedBox(width: 40, height: 20),
+      );
+      final explicitWithInheritBox = _TrackingSurfaceBox(
+        key: const ValueKey('explicitWithInherit'),
+        lab: explicitLab,
+        inheritLab: true,
+        onBuild: () => explicitWithInheritBuilds++,
+        child: const SizedBox(width: 40, height: 20),
+      );
+
+      await t.pumpWidget(
+        MaterialApp(
+          home: AetherTheme(
+            data: AetherThemeData(),
+            child: StatefulBuilder(
+              builder: (_, setState) {
+                update = setState;
+                return AetherSurfaceLab.preset(
+                  preset,
+                  enabled: labEnabled,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      defaultBox,
+                      explicitNullBox,
+                      inheritedBox,
+                      explicitWithInheritBox,
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      expect(
+        (
+          defaultBuilds,
+          explicitNullBuilds,
+          inheritedBuilds,
+          explicitWithInheritBuilds,
+        ),
+        (1, 1, 1, 1),
+      );
+
+      update(() {
+        preset = AetherSurfacePreset.expressive;
+        labEnabled = false;
+      });
+      await t.pump();
+      expect(
+        (
+          defaultBuilds,
+          explicitNullBuilds,
+          inheritedBuilds,
+          explicitWithInheritBuilds,
+        ),
+        (1, 1, 2, 1),
+      );
+      // Explicit lab takes precedence even when inheritLab is true and ambient is disabled.
+      final explicitPainters = t
+          .widgetList<CustomPaint>(
+            find.descendant(
+              of: find.byKey(const ValueKey('explicitWithInherit')),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .where((p) => p.painter is AetherSurfaceFinishPainter)
+          .toList();
+      expect(explicitPainters, hasLength(1));
+      expect(
+        (explicitPainters.single.painter! as AetherSurfaceFinishPainter).lab,
+        same(explicitLab),
+      );
+    },
+  );
+
+  testWidgets(
+    'disabled, unselected, dot-mode, plain, outlined, and docked controls stay flat inside AetherSurfaceLab',
+    (t) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: AetherTheme(
+            data: AetherThemeData(),
+            child: AetherOverlayHost(
+              child: AetherSurfaceLab.preset(
+                AetherSurfacePreset.standard,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 8,
+                    children: [
+                      AetherToggleGroup(
+                        key: const ValueKey('toggleGroup'),
+                        items: [
+                          AetherToggleItem(
+                            icon: AetherIcons.formatBold,
+                            semanticLabel: 'Unselected',
+                            selected: false,
+                            onChanged: (_) {},
+                          ),
+                          AetherToggleItem(
+                            icon: AetherIcons.formatItalic,
+                            semanticLabel: 'DisabledSelected',
+                            selected: true,
+                            enabled: false,
+                            onChanged: (_) {},
+                          ),
+                        ],
+                      ),
+                      const AetherTag(
+                        key: ValueKey('disabledTag'),
+                        label: 'Disabled',
+                        enabled: false,
+                      ),
+                      const AetherTag(
+                        key: ValueKey('outlinedTag'),
+                        label: 'Outlined',
+                        outlined: true,
+                      ),
+                      const AetherBadge(key: ValueKey('dotBadge'), dot: true),
+                      const AetherSplitButton(
+                        key: ValueKey('disabledSplit'),
+                        label: 'Disabled',
+                        onPressed: null,
+                        items: [AetherMenuItem('One')],
+                      ),
+                      AetherSplitButton(
+                        key: ValueKey('outlinedSplit'),
+                        label: 'Outlined',
+                        variant: AetherButtonVariant.outlined,
+                        onPressed: () {},
+                        items: const [AetherMenuItem('One')],
+                      ),
+                      const AetherFab(
+                        key: ValueKey('disabledFab'),
+                        icon: AetherIcons.add,
+                        onPressed: null,
+                      ),
+                      const AetherRangeSlider(
+                        key: ValueKey('disabledRange'),
+                        values: RangeValues(0.2, 0.8),
+                        onChanged: null,
+                      ),
+                      AetherNavigationBar(
+                        key: const ValueKey('dockedNav'),
+                        variant: AetherNavigationBarVariant.docked,
+                        selectedIndex: 0,
+                        onChanged: (_) {},
+                        items: const [
+                          AetherNavigationItem('Home', AetherIcons.home),
+                          AetherNavigationItem(
+                            'Settings',
+                            AetherIcons.settings,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(
+                        key: ValueKey('disabledCombo'),
+                        width: 200,
+                        child: AetherComboBox<String>(
+                          items: ['A', 'B'],
+                          value: 'A',
+                          enabled: false,
+                        ),
+                      ),
+                      const AetherExpandingMenu(
+                        key: ValueKey('disabledMenu'),
+                        label: 'Menu',
+                        icon: AetherIcons.sort,
+                        enabled: false,
+                        items: [AetherMenuItem('One')],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      int finishCountIn(Key key) => t
+          .widgetList<CustomPaint>(
+            find.descendant(
+              of: find.byKey(key),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .where((p) => p.painter is AetherSurfaceFinishPainter)
+          .length;
+
+      // ToggleGroup has 1 finish painter for its inset track, 0 for unselected/disabled cells.
+      expect(finishCountIn(const ValueKey('toggleGroup')), 1);
+      expect(finishCountIn(const ValueKey('disabledTag')), 0);
+      expect(finishCountIn(const ValueKey('outlinedTag')), 0);
+      expect(finishCountIn(const ValueKey('dotBadge')), 0);
+      expect(finishCountIn(const ValueKey('disabledSplit')), 0);
+      expect(finishCountIn(const ValueKey('outlinedSplit')), 0);
+      expect(finishCountIn(const ValueKey('disabledFab')), 0);
+      expect(finishCountIn(const ValueKey('disabledRange')), 0);
+      // Docked nav bar keeps its outer bar flat (only its active pill uses lab).
+      expect(
+        finishCountIn(const ValueKey('dockedNav')),
+        finishCountIn(const ValueKey('aether.activePill')),
+      );
+      expect(finishCountIn(const ValueKey('disabledCombo')), 0);
+      expect(finishCountIn(const ValueKey('disabledMenu')), 0);
+    },
+  );
+}
+
+class _TrackingSurfaceBox extends AetherSurfaceBox {
+  const _TrackingSurfaceBox({
+    super.key,
+    required this.onBuild,
+    super.lab,
+    super.inheritLab = false,
+    super.child,
+  }) : super(
+         borderRadius: const BorderRadius.all(Radius.circular(8)),
+         fill: const Color(0xffffffff),
+       );
+
+  final VoidCallback onBuild;
+
+  @override
+  Widget build(BuildContext context) {
+    onBuild();
+    return super.build(context);
+  }
 }
 
 class _MountCounter extends StatefulWidget {

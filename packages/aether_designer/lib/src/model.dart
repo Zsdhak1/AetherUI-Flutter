@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:aether_ui/aether_ui.dart';
@@ -225,27 +226,73 @@ const catalog = <String, Spec>{
 };
 
 const boundsKeys = {'x', 'y', 'w', 'h', 'anchorX', 'anchorY'};
+const _rectKeys = {'x', 'y', 'w', 'h'};
 const protections = {'locked', 'aiLocked', 'lockBounds', 'lockStyle'};
 const sharedKeys = {'name', 'hidden', 'opacity', ...boundsKeys, ...protections};
 const anchors = ['start', 'center', 'end', 'stretch'];
+final _iconChoices = List<String>.unmodifiable(
+  AetherIcons.values.map((i) => i.name),
+);
+final _buttonIconChoices = List<String>.unmodifiable(['', ..._iconChoices]);
+final _statusChoices = List<String>.unmodifiable(
+  AetherFeedbackTone.values.map((t) => t.name),
+);
+final _iconButtonVariantChoices = List<String>.unmodifiable(
+  AetherIconButtonVariant.values.map((v) => v.name),
+);
+final _cardVariantChoices = List<String>.unmodifiable(
+  AetherCardVariant.values.map((i) => i.name),
+);
+final _buttonVariantChoices = List<String>.unmodifiable(
+  AetherButtonVariant.values.map((i) => i.name),
+);
+final _toneChoices = List<String>.unmodifiable(
+  AetherTone.values.map((i) => i.name),
+);
+const _alignChoices = <String>['left', 'center', 'right'];
+const _axisChoices = <String>['horizontal', 'vertical'];
+const _fitChoices = <String>['contain', 'cover', 'fill'];
+const _emptyChoices = <String>[];
+
+final _iconChoiceSet = Set<String>.unmodifiable(_iconChoices);
+final _buttonIconChoiceSet = Set<String>.unmodifiable(_buttonIconChoices);
+final _statusChoiceSet = Set<String>.unmodifiable(_statusChoices);
+final _iconButtonVariantChoiceSet = Set<String>.unmodifiable(
+  _iconButtonVariantChoices,
+);
+final _cardVariantChoiceSet = Set<String>.unmodifiable(_cardVariantChoices);
+final _buttonVariantChoiceSet = Set<String>.unmodifiable(_buttonVariantChoices);
+final _toneChoiceSet = Set<String>.unmodifiable(_toneChoices);
+const _alignChoiceSet = <String>{..._alignChoices};
+const _axisChoiceSet = <String>{..._axisChoices};
+const _anchorChoiceSet = <String>{...anchors};
+const _fitChoiceSet = <String>{..._fitChoices};
+const _emptyChoiceSet = <String>{};
+
 List<String> choices(String key, String type) => switch (key) {
-  'icon' => [
-    if (type == 'button') '',
-    ...AetherIcons.values.map((i) => i.name),
-  ],
-  'status' => AetherFeedbackTone.values.map((t) => t.name).toList(),
-  'variant' when type == 'iconButton' =>
-    AetherIconButtonVariant.values.map((v) => v.name).toList(),
-  'variant' =>
-    type == 'card'
-        ? AetherCardVariant.values.map((i) => i.name).toList()
-        : AetherButtonVariant.values.map((i) => i.name).toList(),
-  'tone' => AetherTone.values.map((i) => i.name).toList(),
-  'align' => ['left', 'center', 'right'],
-  'axis' => ['horizontal', 'vertical'],
+  'icon' => type == 'button' ? _buttonIconChoices : _iconChoices,
+  'status' => _statusChoices,
+  'variant' when type == 'iconButton' => _iconButtonVariantChoices,
+  'variant' => type == 'card' ? _cardVariantChoices : _buttonVariantChoices,
+  'tone' => _toneChoices,
+  'align' => _alignChoices,
+  'axis' => _axisChoices,
   'anchorX' || 'anchorY' => anchors,
-  'fit' => ['contain', 'cover', 'fill'],
-  _ => [],
+  'fit' => _fitChoices,
+  _ => _emptyChoices,
+};
+
+Set<String> _choiceSet(String key, String type) => switch (key) {
+  'icon' => type == 'button' ? _buttonIconChoiceSet : _iconChoiceSet,
+  'status' => _statusChoiceSet,
+  'variant' when type == 'iconButton' => _iconButtonVariantChoiceSet,
+  'variant' => type == 'card' ? _cardVariantChoiceSet : _buttonVariantChoiceSet,
+  'tone' => _toneChoiceSet,
+  'align' => _alignChoiceSet,
+  'axis' => _axisChoiceSet,
+  'anchorX' || 'anchorY' => _anchorChoiceSet,
+  'fit' => _fitChoiceSet,
+  _ => _emptyChoiceSet,
 };
 
 Never invalid(String message) => throw FormatException(message);
@@ -265,12 +312,39 @@ String caption(Object? o) {
   return name;
 }
 
-bool isColor(String v) => RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(v);
+final _colorRegExp = RegExp(r'^#[0-9A-Fa-f]{6}$');
+final _idRegExp = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+final _base64Table = Uint8List(128)
+  ..fillRange(0x41, 0x5B, 1) // A-Z
+  ..fillRange(0x61, 0x7B, 1) // a-z
+  ..fillRange(0x30, 0x3A, 1) // 0-9
+  ..[0x2B] = 1
+  ..[0x2F] = 1;
+
+// Match the original [A-Za-z0-9+/]+={0,2} without a length-dependent stack.
+// Documents historically allow lengths that are not multiples of four.
+bool _isValidBase64(String value) {
+  var end = value.length;
+  if (value.endsWith('==')) {
+    end -= 2;
+  } else if (value.endsWith('=')) {
+    end--;
+  }
+  if (end == 0) return false;
+  final table = _base64Table;
+  for (var i = 0; i < end; i++) {
+    final c = value.codeUnitAt(i);
+    if (c >= table.length || table[c] == 0) return false;
+  }
+  return true;
+}
+
+bool isColor(String v) => _colorRegExp.hasMatch(v);
 Color colorOf(String hex) =>
     Color(0xff000000 | int.parse(hex.substring(1), radix: 16));
 String _id(Object? o) {
   final id = str(o);
-  if (!RegExp(r'^[A-Za-z0-9_-]{1,64}$').hasMatch(id)) invalid('ID 格式不正确');
+  if (!_idRegExp.hasMatch(id)) invalid('ID 格式不正确');
   return id;
 }
 
@@ -294,9 +368,17 @@ class Layer {
     };
     check();
   }
+  Layer._clone(
+    this.type,
+    this._validatedAsset, {
+    required this.id,
+    required this.group,
+    required Json props,
+  }) : p = {...props};
   final String id, type;
   String group;
   late final Json p;
+  String? _validatedAsset;
   String get name => p['name']! as String;
   bool flag(String k) => p[k] == true;
   bool get locked => flag('locked');
@@ -316,8 +398,13 @@ class Layer {
     group: j.containsKey('group') ? _id(j['group']) : '',
     props: asMap(j['props']),
   );
-  Layer clone({bool fresh = false}) =>
-      Layer(type, id: fresh ? null : id, group: group, props: p);
+  Layer clone({bool fresh = false}) => Layer._clone(
+    type,
+    _validatedAsset,
+    id: fresh ? uid() : id,
+    group: group,
+    props: p,
+  );
   void check() {
     final spec = catalog[type]!;
     for (final k in p.keys) {
@@ -327,7 +414,7 @@ class Layer {
       final v = p[k];
       if (protections.contains(k) || k == 'hidden' || spec.props[k] is bool) {
         if (v is! bool) invalid('$k 必须是布尔值');
-      } else if ({'x', 'y', 'w', 'h'}.contains(k) ||
+      } else if (_rectKeys.contains(k) ||
           k == 'opacity' ||
           spec.props[k] is num) {
         final value = number(v);
@@ -359,13 +446,17 @@ class Layer {
           invalid('颜色格式 #RRGGBB');
         }
         if (k != 'asset' && value.length > 2000) invalid('文字过长');
-        final options = choices(k, type);
+        final options = _choiceSet(k, type);
         if (options.isNotEmpty && !options.contains(value)) invalid('$k 值不支持');
-        if (k == 'asset' &&
-            value != '' &&
-            (value.length > 8000000 ||
-                !RegExp(r'^[A-Za-z0-9+/]+={0,2}$').hasMatch(value))) {
-          invalid('图片数据不正确');
+        if (k == 'asset') {
+          if (value.isEmpty) {
+            _validatedAsset = null;
+          } else if (!identical(value, _validatedAsset)) {
+            if (value.length > 8000000 || !_isValidBase64(value)) {
+              invalid('图片数据不正确');
+            }
+            _validatedAsset = value;
+          }
         }
       }
     }
@@ -399,6 +490,48 @@ Rect anchored(Layer l, Size delta) {
   );
 }
 
+/// Persistent, single-level automatic layout for one existing layer group.
+/// Member order is explicit and independent from paint/z order.
+class FlowLayout {
+  FlowLayout({
+    required this.axis,
+    required this.gap,
+    required this.cross,
+    required Iterable<String> members,
+  }) : members = List.unmodifiable(members) {
+    if (!{'row', 'column'}.contains(axis) ||
+        !{'start', 'center', 'end'}.contains(cross) ||
+        !gap.isFinite ||
+        gap < 0 ||
+        gap > 4096 ||
+        this.members.length < 2 ||
+        this.members.toSet().length != this.members.length) {
+      invalid('自动布局配置无效');
+    }
+  }
+  final String axis, cross;
+  final double gap;
+  final List<String> members;
+  Json toJson() => {
+    'axis': axis,
+    'gap': gap,
+    'cross': cross,
+    'members': members,
+  };
+  factory FlowLayout.parse(Json data) => FlowLayout(
+    axis: str(data['axis']),
+    gap: number(data['gap']),
+    cross: str(data['cross']),
+    members: asList(data['members']).map(_id),
+  );
+  FlowLayout remap(Map<String, String> ids) => FlowLayout(
+    axis: axis,
+    gap: gap,
+    cross: cross,
+    members: members.map((id) => ids[id] ?? invalid('自动布局成员丢失')),
+  );
+}
+
 class Sheet {
   Sheet(
     this.name, {
@@ -407,13 +540,16 @@ class Sheet {
     this.height = 720,
     this.background = '',
     List<Layer>? layers,
+    Map<String, FlowLayout>? flows,
   }) : id = id ?? uid(),
-       layers = layers ?? [];
+       layers = layers ?? [],
+       flows = flows ?? {};
   final String id;
   String name, background;
   double width, height;
   Size get size => Size(width, height);
   final List<Layer> layers;
+  final Map<String, FlowLayout> flows;
   Json toJson() => {
     'id': id,
     'name': name,
@@ -421,6 +557,10 @@ class Sheet {
     'height': height,
     'background': background,
     'layers': [for (final l in layers) l.toJson()],
+    if (flows.isNotEmpty)
+      'flows': {
+        for (final entry in flows.entries) entry.key: entry.value.toJson(),
+      },
   };
   factory Sheet.parse(Json j) => Sheet(
     caption(j['name']),
@@ -429,6 +569,11 @@ class Sheet {
     height: number(j['height']),
     background: str(j['background']),
     layers: [for (final l in asList(j['layers'])) Layer.parse(asMap(l))],
+    flows: {
+      if (j['flows'] != null)
+        for (final entry in asMap(j['flows']).entries)
+          _id(entry.key): FlowLayout.parse(asMap(entry.value)),
+    },
   );
   Sheet clone({bool fresh = false}) {
     final copy = Sheet(
@@ -438,12 +583,18 @@ class Sheet {
       height: height,
       background: background,
       layers: [for (final l in layers) l.clone(fresh: fresh)],
+      flows: fresh ? {} : {...flows},
     );
     if (fresh) {
       final groups = <String, String>{};
-      for (final l in copy.layers) {
+      final ids = <String, String>{};
+      for (final (i, l) in copy.layers.indexed) {
+        ids[layers[i].id] = l.id;
         if (l.group != '') l.group = groups.putIfAbsent(l.group, uid);
         if (l.p['target'] == id) l.p['target'] = copy.id;
+      }
+      for (final entry in flows.entries) {
+        copy.flows[groups[entry.key]!] = entry.value.remap(ids);
       }
     }
     return copy;
@@ -473,10 +624,15 @@ class Design {
       pages: [for (final p in asList(j['pages'])) Sheet.parse(asMap(p))],
     )..check();
   }
-  void check() {
+
+  /// Only skip local checks for layers known to be valid. [dirty] must
+  /// contain instances from this design, not from a previous frame.
+  /// Page, flow, ID, target and size constraints always apply.
+  void check({Set<Layer>? dirty}) {
     if (!isColor(seed) || pages.isEmpty || pages.length > 100) {
       invalid('主题或页面数量无效');
     }
+    final pageIds = <String>{for (final p in pages) p.id};
     final ids = <String>{};
     var total = 0, assets = 0;
     for (final p in pages) {
@@ -490,14 +646,27 @@ class Design {
         invalid('页面或尺寸无效 (160×120 至 4096×4096)');
       }
       caption(p.name);
+      for (final entry in p.flows.entries) {
+        final group = entry.key;
+        final actual = p.layers
+            .where((l) => l.group == group)
+            .map((l) => l.id)
+            .toSet();
+        if (group.isEmpty ||
+            actual.length != entry.value.members.length ||
+            !actual.containsAll(entry.value.members)) {
+          invalid('自动布局成员与组合不一致');
+        }
+      }
       for (final l in p.layers) {
         if (!ids.add(l.id)) invalid('图层 ID 重复');
-        l.check();
+        if (dirty == null || dirty.contains(l)) l.check();
         if (l.type == 'image') assets += l.s('asset').length;
-        if (l.p.containsKey('target') &&
-            l.s('target') != '' &&
-            !pages.any((p) => p.id == l.s('target'))) {
-          invalid('跳转目标不存在');
+        if (l.p.containsKey('target')) {
+          final target = l.s('target');
+          if (target != '' && !pageIds.contains(target)) {
+            invalid('跳转目标不存在');
+          }
         }
         total++;
       }

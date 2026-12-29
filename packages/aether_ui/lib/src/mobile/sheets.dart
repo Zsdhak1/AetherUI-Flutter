@@ -1449,13 +1449,11 @@ class _SheetState extends State<_Sheet> {
                             borderRadius: cardRadius,
                             border: cardBorder,
                           ),
-                          child: MouseRegion(
+                          child: AetherInteractiveSurface.hover(
                             cursor: SystemMouseCursors.click,
-                            onEnter: (_) =>
-                                setState(() => _cancelHovered = true),
-                            onExit: (_) => setState(() {
-                              _cancelHovered = false;
-                              _cancelPressed = false;
+                            onHoverChanged: (hovered) => setState(() {
+                              _cancelHovered = hovered;
+                              if (!hovered) _cancelPressed = false;
                             }),
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,

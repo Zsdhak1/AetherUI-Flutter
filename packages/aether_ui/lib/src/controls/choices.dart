@@ -203,7 +203,8 @@ class _Choice extends StatefulWidget {
   State<_Choice> createState() => _ChoiceState();
 }
 
-class _ChoiceState extends State<_Choice> with _Springs<_Choice> {
+class _ChoiceState extends State<_Choice>
+    with AetherMotionChannelsMixin<_Choice> {
   late final box = spring(), glyph = spring(widget.value == false ? 0 : 1);
   final _haloOpacity = AetherTimedScalar(0);
   final _fillColor = AetherTimedColor(Colors.transparent);
@@ -254,7 +255,7 @@ class _ChoiceState extends State<_Choice> with _Springs<_Choice> {
           mixed: w.value == null ? true : null,
           inMutuallyExclusiveGroup: w.radio,
           label: resolveAetherSemanticLabel(w.semanticLabel),
-          child: _Action(
+          child: AetherInteractiveSurface(
             activate: w.activate,
             haptic: AetherHapticStyle.selection,
             focusNode: w.focusNode,
@@ -482,7 +483,8 @@ class AetherSwitch extends StatefulWidget {
   State<AetherSwitch> createState() => _SwitchState();
 }
 
-class _SwitchState extends State<AetherSwitch> with _Springs<AetherSwitch> {
+class _SwitchState extends State<AetherSwitch>
+    with AetherMotionChannelsMixin<AetherSwitch> {
   final detent = _MovingDetent();
   late final pos = spring(widget.value ? 1 : 0), press = spring();
   late final flexY = spring();
@@ -551,7 +553,7 @@ class _SwitchState extends State<AetherSwitch> with _Springs<AetherSwitch> {
           enabled: interactive,
           label: resolveAetherSemanticLabel(w.semanticLabel),
           value: w.loading ? 'Loading' : null,
-          child: _Action(
+          child: AetherInteractiveSurface(
             focusNode: w.focusNode,
             autofocus: w.autofocus,
             haptic: AetherHapticStyle.selection,

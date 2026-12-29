@@ -168,12 +168,11 @@ class _Swipe extends State<AetherSwipeListItem> {
                   ),
                 Transform.translate(
                   offset: Offset(x.value, 0),
-                  child: MouseRegion(
+                  child: AetherInteractiveSurface.hover(
                     cursor: SystemMouseCursors.click,
-                    onEnter: (_) => setState(() => _hovered = true),
-                    onExit: (_) => setState(() {
-                      _hovered = false;
-                      _pressed = false;
+                    onHoverChanged: (hovered) => setState(() {
+                      _hovered = hovered;
+                      if (!hovered) _pressed = false;
                     }),
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
@@ -215,12 +214,11 @@ class _SwipeActionSlotState extends State<_SwipeActionSlot> {
   @override
   Widget build(BuildContext context) {
     final colors = AetherTheme.colorsOf(context);
-    return MouseRegion(
+    return AetherInteractiveSurface.hover(
       cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() {
-        _hovered = false;
-        _pressed = false;
+      onHoverChanged: (hovered) => setState(() {
+        _hovered = hovered;
+        if (!hovered) _pressed = false;
       }),
       child: Listener(
         onPointerDown: (_) => setState(() => _pressed = true),
@@ -601,11 +599,14 @@ class _Wheel extends State<AetherWheelPicker> {
                                         ? controller.offset / widget.rowHeight
                                         : widget.initialIndex))
                                 .abs();
-                        return MouseRegion(
+                        return AetherInteractiveSurface.hover(
                           cursor: SystemMouseCursors.click,
-                          onEnter: (_) => setState(() => _hoveredRow = i),
-                          onExit: (_) {
-                            if (_hoveredRow == i) {
+                          onHoverChanged: (hovered) {
+                            if (hovered) {
+                              if (_hoveredRow != i) {
+                                setState(() => _hoveredRow = i);
+                              }
+                            } else if (_hoveredRow == i) {
                               setState(() {
                                 _hoveredRow = -1;
                                 if (_pressedRow == i) _pressedRow = -1;
