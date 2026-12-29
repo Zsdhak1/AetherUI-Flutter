@@ -147,19 +147,31 @@ class _StudioState extends State<Studio> {
   RandomAccessFile? draftLock;
   Directory get snapshots => Directory('${widget.home.path}/snapshots');
   List<File> get savedFrames {
-    if (!snapshots.existsSync()) return [];
+    if (!isOwnedStudioDirectory(widget.home) ||
+        !isOwnedStudioDirectory(snapshots)) {
+      return [];
+    }
     return snapshots
-        .listSync()
+        .listSync(followLinks: false)
         .whereType<File>()
         .where((f) => f.path.endsWith('.aether'))
         .toList()
       ..sort((a, b) => b.path.compareTo(a.path));
   }
 
+  // When every probe fails, chooseHome still returns a path for the UI.
+  // A safe snapshots leaf alone cannot establish that its parent is trusted.
+  void checkRecoveryHome() {
+    if (!isOwnedStudioDirectory(widget.home)) {
+      throw FileSystemException('恢复目录不可用', widget.home.path);
+    }
+  }
+
   void snapshot(Design doc, String reason) {
+    checkRecoveryHome();
     final stamp = DateTime.now().toIso8601String().replaceAll(':', '-');
     final file = File('${snapshots.path}/$stamp-$reason-${uid()}.aether');
-    atomicWrite(file, utf8.encode(doc.encode()));
+    atomicWrite(file, utf8.encode(doc.encode()), private: true);
   }
 
   void recoverSnapshot(File file) {
@@ -172,9 +184,13 @@ class _StudioState extends State<Studio> {
     final dir = widget.home;
     if (widget.initial == null) {
       try {
-        if (!dir.existsSync()) dir.createSync(recursive: true);
-        final handle = File('${dir.path}/draft.lock')
-            .openSync(mode: FileMode.append);
+        checkRecoveryHome();
+        final lock = File('${dir.path}/draft.lock');
+        if (FileSystemEntity.isLinkSync(lock.path) ||
+            FileSystemEntity.isLinkSync('${dir.path}/draft.aether')) {
+          throw FileSystemException('恢复文件为符号链接', dir.path);
+        }
+        final handle = lock.openSync(mode: FileMode.append);
         try {
           handle.lockSync(FileLock.exclusive);
           draftLock = handle;
@@ -323,7 +339,7 @@ class _StudioState extends State<Studio> {
       notice = '正在使用备用目录，请另存设计';
     }
     Design? recovered;
-    if (widget.initial == null && draft.existsSync()) {
+    if (draftLock != null && draft.existsSync()) {
       try {
         recovered = readDesign(draft);
         notice = '已恢复上次的画布 · 请另存为设计文件';
@@ -367,7 +383,8 @@ class _StudioState extends State<Studio> {
         if (widget.initial == null && e.current.ai && recorded != null) {
           snapshot(recorded!, 'AI前');
         }
-        atomicWrite(draft, utf8.encode(e.current.doc.encode()));
+        if (draft.parent.path != widget.home.path) checkRecoveryHome();
+        atomicWrite(draft, utf8.encode(e.current.doc.encode()), private: true);
         recorded = e.current.doc;
         notice = draft.parent.path != widget.home.path
             ? '独立草稿已保存，请另存设计'

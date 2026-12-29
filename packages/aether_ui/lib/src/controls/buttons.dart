@@ -1072,9 +1072,7 @@ class _ExpressiveState extends State<AetherExpressiveButton>
             final glowBase = dark
                 ? (w.active ? .5 : .3)
                 : (w.active ? .36 : .22);
-            final overlayTint = down
-                ? Colors.black
-                : (filled ? Colors.white : ink.fg);
+            final overlayTint = down ? c.scrim : ink.fg;
             final overlayStrength = !enabled
                 ? 0.0
                 : down
