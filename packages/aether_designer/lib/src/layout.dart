@@ -311,3 +311,41 @@ void _sortByAxis(
     return cmp == 0 ? order[a]!.compareTo(order[b]!) : cmp;
   });
 }
+
+/// Resolves an `instance` layer's [ComponentDef] slots with merged overrides
+/// and local rects fitted to the instance bounds.
+List<Layer> resolveInstanceLayers(Design design, Layer instance) {
+  if (instance.type != 'instance') return const [];
+  final compId = instance.s('componentId');
+  if (compId.isEmpty) return const [];
+  final def = design.components[compId];
+  if (def == null) return const [];
+  final overrides = asMap(instance.p['overrides']);
+  final size = instance.rect.size;
+  final delta = Size(size.width - def.width, size.height - def.height);
+  final responsive = def.flows.isNotEmpty && size != def.size
+      ? responsiveRects(
+          Sheet(
+            def.name,
+            id: def.id,
+            width: def.width,
+            height: def.height,
+            layers: def.layers,
+            flows: def.flows,
+          ),
+          size,
+        )
+      : const <String, Rect>{};
+  final result = <Layer>[];
+  for (final slot in def.layers) {
+    final copy = slot.clone();
+    final patch = overrides[slot.id];
+    if (patch is Json && patch.isNotEmpty) {
+      copy.p.addAll(patch);
+    }
+    final rect = responsive[slot.id] ?? anchored(copy, delta);
+    copy.p.addAll(geometry(rect));
+    result.add(copy);
+  }
+  return result;
+}

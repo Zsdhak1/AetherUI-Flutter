@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:aether_designer/aether_designer.dart';
 import 'package:aether_ui/aether_ui.dart';
+import 'package:aether_ui/surface_lab.dart';
 import 'package:aether_window/aether_window.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show listEquals, setEquals;
@@ -1304,6 +1305,9 @@ const opLabels = {
   'ungroup': '取消组合',
   'theme': '主题设置',
   'resizePage': '画布设置',
+  'component': '组件操作',
+  'override': '插槽覆盖',
+  'detach': '分离实例',
 };
 const pageLabels = {
   'add': '新建',

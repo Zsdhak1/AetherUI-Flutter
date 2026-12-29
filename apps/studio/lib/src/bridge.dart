@@ -160,8 +160,32 @@ class StudioBridge {
       case 'get_document':
         return {
           ..._state(),
+          'version': 2,
           'seed': e.visible.doc.seed,
           'dark': e.visible.doc.dark,
+          'variant': e.visible.doc.variant,
+          'contrastLevel': e.visible.doc.contrastLevel,
+          'density': e.visible.doc.density,
+          'surfacePreset': e.visible.doc.surfacePreset,
+          'backlightMode': e.visible.doc.backlightMode,
+          'backlightTone': e.visible.doc.backlightTone,
+          'backlightIntensity': e.visible.doc.backlightIntensity,
+          if (e.visible.doc.components.isNotEmpty)
+            'components': {
+              for (final entry in e.visible.doc.components.entries)
+                entry.key: {
+                  'id': entry.value.id,
+                  'name': entry.value.name,
+                  'width': entry.value.width,
+                  'height': entry.value.height,
+                  'layers': entry.value.layers.map(_element).toList(),
+                  if (entry.value.flows.isNotEmpty)
+                    'flows': {
+                      for (final f in entry.value.flows.entries)
+                        f.key: f.value.toJson(),
+                    },
+                },
+            },
           'pages': [
             for (final p in e.visible.doc.pages)
               {

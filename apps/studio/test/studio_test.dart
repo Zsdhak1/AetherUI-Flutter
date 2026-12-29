@@ -6,6 +6,9 @@ import 'package:aether_designer/aether_designer.dart';
 import 'package:aether_studio/main.dart';
 import 'package:aether_studio/src/canvas.dart';
 import 'package:aether_studio/src/example.dart';
+import 'package:aether_studio/src/templates.dart';
+import 'package:aether_ui/aether_ui.dart';
+import 'package:aether_ui/surface_lab.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -224,4 +227,70 @@ void main() {
           .writeAsStringSync(e.current.doc.encode());
     }
   });
+
+  testWidgets(
+    'All 7 theme axes and semantic tokens update DesignSurface live and persist',
+    (t) async {
+      final doc = telemetryExample();
+      final e = Editor(doc);
+      await start(t, e);
+
+      // Verify telemetryExample uses semantic tokens and resolves live on DesignSurface.
+      expect(e.page.background, 'token:surface');
+      expect(e.page.layers.any((l) => l.p['color'] == 'token:primary'), isTrue);
+
+      AetherTheme surfaceTheme() => t.widget<AetherTheme>(
+        find.descendant(
+          of: find.byType(DesignSurface),
+          matching: find.byType(AetherTheme),
+        ),
+      );
+      AetherSurfaceLab surfaceLab() => t.widget<AetherSurfaceLab>(
+        find.descendant(
+          of: find.byType(DesignSurface),
+          matching: find.byType(AetherSurfaceLab),
+        ),
+      );
+
+      final darkSurfaceColor = surfaceTheme().data.colors.surface;
+      expect(surfaceLab().enabled, isFalse);
+
+      // Change all 7 AetherUI theme and optical axes.
+      e.apply([
+        {
+          'op': 'theme',
+          'dark': false,
+          'seed': '#7055D9',
+          'variant': 'fidelity',
+          'contrastLevel': 0.5,
+          'density': 'touch',
+          'surfacePreset': 'expressive',
+          'backlightMode': 'solid',
+          'backlightTone': 'success',
+          'backlightIntensity': 0.7,
+        },
+      ]);
+      await settle(t);
+
+      final updatedTheme = surfaceTheme().data;
+      expect(updatedTheme.colors.surface, isNot(darkSurfaceColor));
+      expect(updatedTheme.variant, DynamicSchemeVariant.fidelity);
+      expect(updatedTheme.contrastLevel, 0.5);
+      expect(updatedTheme.metrics.density, AetherDensity.touch);
+      expect(surfaceLab().enabled, isTrue);
+
+      // Persist through JSON save and reload.
+      final reloaded = Design.parse(jsonDecode(e.current.doc.encode()));
+      expect(reloaded.dark, isFalse);
+      expect(reloaded.seed, '#7055D9');
+      expect(reloaded.variant, 'fidelity');
+      expect(reloaded.contrastLevel, 0.5);
+      expect(reloaded.density, 'touch');
+      expect(reloaded.surfacePreset, 'expressive');
+      expect(reloaded.backlightMode, 'solid');
+      expect(reloaded.backlightTone, 'success');
+      expect(reloaded.backlightIntensity, 0.7);
+      expect(t.takeException(), isNull);
+    },
+  );
 }

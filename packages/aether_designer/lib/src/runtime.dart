@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:aether_ui/aether_ui.dart';
+import 'package:aether_ui/surface_lab.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'layout.dart';
@@ -37,13 +38,25 @@ class DesignSurface extends StatefulWidget {
 /// subtrees and the theme until a document revision changes the layers.
 class _DesignSurfaceState extends State<DesignSurface> {
   late AetherThemeData theme;
+  late AetherBacklightStyle backlight;
   late List<Widget> children;
   void rebuild() {
     final design = widget.design;
     theme = AetherThemeData(
       seedColor: colorOf(design.seed),
       brightness: design.dark ? Brightness.dark : Brightness.light,
+      variant: DynamicSchemeVariant.values.byName(design.variant),
+      contrastLevel: design.contrastLevel,
+      density: AetherDensity.values.byName(design.density),
     );
+    final mode = AetherBacklightMode.values.byName(design.backlightMode);
+    backlight = mode == AetherBacklightMode.off
+        ? const AetherBacklightStyle.off()
+        : AetherBacklightStyle(
+            mode: mode,
+            tone: AetherTone.values.byName(design.backlightTone),
+            intensity: design.backlightIntensity,
+          );
     children = [for (final l in widget.page.layers) content(l)];
   }
 
@@ -73,8 +86,12 @@ class _DesignSurfaceState extends State<DesignSurface> {
           opacity: l.n('opacity'),
           child: Component(
             layer: l,
+            design: widget.design,
+            backlight: backlight,
             imageProvider: widget.preloadedImages[l.id],
+            preloadedImages: widget.preloadedImages,
             interactive: widget.interactive,
+            onNavigate: widget.onNavigate,
             onTap: () {
               if (l.p.containsKey('target') && l.s('target') != '') {
                 widget.onNavigate?.call(l.s('target'));
@@ -96,39 +113,47 @@ class _DesignSurfaceState extends State<DesignSurface> {
     final responsive = page.flows.isNotEmpty && size != page.size
         ? responsiveRects(page, size)
         : const <String, Rect>{};
+    final surfaceEnabled = widget.design.surfacePreset != 'none';
+    final surfacePreset = surfaceEnabled
+        ? AetherSurfacePreset.values.byName(widget.design.surfacePreset)
+        : AetherSurfacePreset.standard;
     return SizedBox.fromSize(
       size: size,
       child: Theme(
         data: theme.toThemeData(),
         child: AetherTheme(
           data: theme,
-          child: AetherOverlayHost(
-            child: Material(
-              color: page.background == ''
-                  ? theme.colors.surface
-                  : colorOf(page.background),
-              child: Stack(
-                clipBehavior: Clip.hardEdge,
-                children: [
-                  for (final (index, l) in page.layers.indexed)
-                    if (!l.hidden)
-                      Positioned.fromRect(
-                        key: ValueKey(l.id),
-                        rect:
-                            (copyPreview ? null : overrides[l.id]) ??
-                            responsive[l.id] ??
-                            anchored(l, delta),
-                        child: children[index],
-                      ),
-                  if (copyPreview)
-                    for (final l in page.layers)
-                      if (!l.hidden && overrides.containsKey(l.id))
+          child: AetherSurfaceLab.preset(
+            surfacePreset,
+            enabled: surfaceEnabled,
+            child: AetherOverlayHost(
+              child: Material(
+                color: page.background == ''
+                    ? theme.colors.surface
+                    : resolveColor(page.background, theme.colors),
+                child: Stack(
+                  clipBehavior: Clip.hardEdge,
+                  children: [
+                    for (final (index, l) in page.layers.indexed)
+                      if (!l.hidden)
                         Positioned.fromRect(
-                          rect: overrides[l.id]!,
-                          key: ValueKey('ghost-${l.id}'),
-                          child: content(l),
+                          key: ValueKey(l.id),
+                          rect:
+                              (copyPreview ? null : overrides[l.id]) ??
+                              responsive[l.id] ??
+                              anchored(l, delta),
+                          child: children[index],
                         ),
-                ],
+                    if (copyPreview)
+                      for (final l in page.layers)
+                        if (!l.hidden && overrides.containsKey(l.id))
+                          Positioned.fromRect(
+                            rect: overrides[l.id]!,
+                            key: ValueKey('ghost-${l.id}'),
+                            child: content(l),
+                          ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -142,14 +167,26 @@ class Component extends StatefulWidget {
   const Component({
     super.key,
     required this.layer,
+    this.design,
+    this.backlight,
     this.onTap,
+    this.onNavigate,
     this.interactive = false,
     this.imageProvider,
+    this.preloadedImages = const {},
+    this.imagePrefix = '',
+    this.depth = 0,
   });
   final Layer layer;
+  final Design? design;
+  final AetherBacklightStyle? backlight;
   final bool interactive;
   final VoidCallback? onTap;
+  final ValueChanged<String>? onNavigate;
   final ImageProvider? imageProvider;
+  final Map<String, ImageProvider> preloadedImages;
+  final String imagePrefix;
+  final int depth;
   @override
   State<Component> createState() => _ComponentState();
 }
@@ -181,13 +218,77 @@ class _ComponentState extends State<Component> {
     final tone = AetherTone.values.byName(p['tone'] as String? ?? 'primary');
     final palette = AetherTheme.colorsOf(context);
     final color = p['color'] is String && p['color'] != ''
-        ? colorOf(l.s('color'))
+        ? resolveColor(l.s('color'), palette)
         : null;
     final icon = p['icon'] is String && p['icon'] != ''
         ? AetherIcons.values.byName(l.s('icon'))
         : null;
+    final backlight =
+        widget.backlight != null && widget.backlight!.mode.isVisible
+        ? widget.backlight
+        : null;
     final value = simulated ?? p['value'] ?? p['checked'] ?? p['index'];
     switch (l.type) {
+      case 'instance':
+        final design = widget.design;
+        final compId = l.s('componentId');
+        if (design == null ||
+            compId.isEmpty ||
+            !design.components.containsKey(compId) ||
+            widget.depth >= 8) {
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              color: palette.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: palette.outlineVariant),
+            ),
+            child: Center(
+              child: AetherIcon(
+                AetherIcons.layers,
+                color: palette.onSurfaceVariant,
+                size: 24,
+              ),
+            ),
+          );
+        }
+        final slots = resolveInstanceLayers(design, l);
+        final prefix = '${widget.imagePrefix}${l.id}:';
+        return Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            for (final slot in slots)
+              if (!slot.hidden)
+                Positioned.fromRect(
+                  key: ValueKey('${l.id}:${slot.id}'),
+                  rect: slot.rect,
+                  child: ClipRect(
+                    child: Opacity(
+                      opacity: slot.n('opacity'),
+                      child: Component(
+                        layer: slot,
+                        design: design,
+                        backlight: widget.backlight,
+                        interactive: widget.interactive,
+                        imageProvider:
+                            widget.preloadedImages['$prefix${slot.id}'] ??
+                            widget.preloadedImages[slot.id],
+                        preloadedImages: widget.preloadedImages,
+                        imagePrefix: prefix,
+                        depth: widget.depth + 1,
+                        onNavigate: widget.onNavigate,
+                        onTap: () {
+                          if (slot.p.containsKey('target') &&
+                              slot.s('target') != '') {
+                            widget.onNavigate?.call(slot.s('target'));
+                          }
+                          widget.onTap?.call();
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+          ],
+        );
       case 'text':
         final align = TextAlign.values.byName(l.s('align'));
         return Align(
@@ -222,7 +323,7 @@ class _ComponentState extends State<Component> {
                 ? color!
                 : l.s('stroke').isEmpty
                 ? palette.outlineVariant
-                : colorOf(l.s('stroke')),
+                : resolveColor(l.s('stroke'), palette),
             child: Padding(
               padding: EdgeInsets.all(stroke),
               child: ClipOval(child: ColoredBox(color: color!)),
@@ -238,7 +339,7 @@ class _ComponentState extends State<Component> {
                 ? Border.all(
                     color: l.s('stroke').isEmpty
                         ? palette.outlineVariant
-                        : colorOf(l.s('stroke')),
+                        : resolveColor(l.s('stroke'), palette),
                     width: l.n('strokeWidth'),
                   )
                 : null,
@@ -249,6 +350,7 @@ class _ComponentState extends State<Component> {
           variant: AetherCardVariant.values.byName(l.s('variant')),
           borderRadius: BorderRadius.circular(l.n('radius')),
           padding: EdgeInsets.zero,
+          backlight: backlight,
           child: const SizedBox.expand(),
         );
       case 'icon':
@@ -351,11 +453,13 @@ class _ComponentState extends State<Component> {
         tone: tone,
         circular: l.flag('circular'),
         variant: AetherIconButtonVariant.values.byName(l.s('variant')),
+        backlight: backlight,
         onPressed: enabled ? widget.onTap : null,
       ),
       'fab' => AetherFab(
         icon: icon!,
         tone: tone,
+        backlight: backlight,
         onPressed: enabled ? widget.onTap : null,
       ),
       'combo' => AetherComboBox<int>(
@@ -391,6 +495,7 @@ class _ComponentState extends State<Component> {
         tone: tone,
         pill: l.flag('pill'),
         leadingIcon: icon,
+        backlight: backlight,
         onPressed: enabled ? widget.onTap : null,
       ),
       'switch' => AetherSwitch(
@@ -414,10 +519,15 @@ class _ComponentState extends State<Component> {
         label: label,
         dot: l.flag('dot'),
         tone: tone,
+        backlight: backlight,
         onPressed: widget.onTap,
       ),
       'badge' => AetherBadge(label: label, tone: tone),
-      'input' => AetherTextField(hintText: label, enabled: enabled),
+      'input' => AetherTextField(
+        hintText: label,
+        enabled: enabled,
+        backlight: backlight,
+      ),
       'segments' => AetherSegmentedControl<int>(
         segments: [
           for (final (i, v) in label.split('|').indexed)
