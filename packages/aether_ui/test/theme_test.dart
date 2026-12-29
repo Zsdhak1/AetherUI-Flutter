@@ -308,4 +308,155 @@ void main() {
     expect(scopedReduceMotion, isFalse);
     expect(scopedReduceTransparency, isFalse);
   });
+
+  testWidgets(
+    'contrastLevelOf rebuilds on contrastLevel change and ignores layout, metrics, and modality updates',
+    (tester) async {
+      var contrastBuilds = 0;
+      var seenContrast = -1.0;
+      final input = AetherInputModalityController();
+      addTearDown(input.dispose);
+
+      final child = Builder(
+        builder: (context) {
+          seenContrast = AetherTheme.contrastLevelOf(context);
+          contrastBuilds++;
+          return const SizedBox.shrink();
+        },
+      );
+
+      Widget buildTree({
+        required AetherThemeData data,
+        Size size = const Size(900, 600),
+        EdgeInsets viewInsets = EdgeInsets.zero,
+      }) => MediaQuery(
+        data: MediaQueryData(size: size, viewInsets: viewInsets),
+        child: AetherTheme(data: data, inputController: input, child: child),
+      );
+
+      final base = AetherThemeData(contrastLevel: 0.0);
+      await tester.pumpWidget(buildTree(data: base));
+      expect(contrastBuilds, 1);
+      expect(seenContrast, 0.0);
+
+      // Layout (window resize + keyboard inset) update must not rebuild.
+      await tester.pumpWidget(
+        buildTree(
+          data: base,
+          size: const Size(1280, 720),
+          viewInsets: const EdgeInsets.only(bottom: 280),
+        ),
+      );
+      expect(contrastBuilds, 1);
+
+      // Metrics (density) update must not rebuild.
+      final touchDensity = base.copyWith(density: AetherDensity.touch);
+      await tester.pumpWidget(
+        buildTree(data: touchDensity, size: const Size(1280, 720)),
+      );
+      expect(contrastBuilds, 1);
+
+      // Input modality update must not rebuild.
+      input.handleKeyboard();
+      await tester.pump();
+      expect(contrastBuilds, 1);
+
+      // Contrast level update (0.0 -> 0.8) must rebuild immediately.
+      await tester.pumpWidget(
+        buildTree(
+          data: touchDensity.copyWith(contrastLevel: 0.8),
+          size: const Size(1280, 720),
+        ),
+      );
+      expect(contrastBuilds, 2);
+      expect(seenContrast, 0.8);
+    },
+  );
+
+  testWidgets(
+    'migrated widgets do not rebuild on MediaQuery size or input modality updates',
+    (tester) async {
+      final input = AetherInputModalityController();
+      addTearDown(input.dispose);
+
+      final content = Directionality(
+        textDirection: TextDirection.ltr,
+        child: SizedBox(
+          width: 600,
+          height: 400,
+          child: Column(
+            children: [
+              AetherTag(label: 'Filter', checked: true, onChanged: (_) {}),
+              const AetherExpander(
+                title: 'Details',
+                child: SizedBox(height: 20),
+              ),
+              Expanded(
+                child: AetherListDetailPane(
+                  list: const SizedBox.shrink(),
+                  detail: const SizedBox.shrink(),
+                  showDetail: false,
+                  onBack: () {},
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      Widget buildTree({
+        required AetherThemeData data,
+        Size size = const Size(900, 600),
+        EdgeInsets viewInsets = EdgeInsets.zero,
+      }) => MediaQuery(
+        data: MediaQueryData(size: size, viewInsets: viewInsets),
+        child: AetherTheme(data: data, inputController: input, child: content),
+      );
+
+      final base = AetherThemeData(contrastLevel: 0.0);
+      await tester.pumpWidget(buildTree(data: base));
+
+      var tagRebuilds = 0;
+      var expanderRebuilds = 0;
+      var paneRebuilds = 0;
+      final prevCallback = debugOnRebuildDirtyWidget;
+      debugOnRebuildDirtyWidget = (Element e, bool builtOnce) {
+        prevCallback?.call(e, builtOnce);
+        final widget = e.widget;
+        if (widget is AetherTag) tagRebuilds++;
+        if (widget is AetherExpander) expanderRebuilds++;
+        if (widget is AetherListDetailPane) paneRebuilds++;
+      };
+      addTearDown(() => debugOnRebuildDirtyWidget = prevCallback);
+
+      // Window resize + keyboard inset change should not rebuild widgets
+      // without a layout aspect subscription.
+      await tester.pumpWidget(
+        buildTree(
+          data: base,
+          size: const Size(1280, 720),
+          viewInsets: const EdgeInsets.only(bottom: 240),
+        ),
+      );
+      expect((expanderRebuilds, paneRebuilds), (0, 0));
+
+      // Input modality switch should not rebuild any of the migrated widgets.
+      tagRebuilds = 0;
+      input.handleKeyboard();
+      await tester.pump();
+      expect((tagRebuilds, expanderRebuilds, paneRebuilds), (0, 0, 0));
+
+      // High-contrast update should rebuild all three migrated widgets.
+      await tester.pumpWidget(
+        buildTree(
+          data: base.copyWith(contrastLevel: 0.8),
+          size: const Size(1280, 720),
+          viewInsets: const EdgeInsets.only(bottom: 240),
+        ),
+      );
+      expect(tagRebuilds, greaterThan(0));
+      expect(expanderRebuilds, greaterThan(0));
+      expect(paneRebuilds, greaterThan(0));
+    },
+  );
 }
