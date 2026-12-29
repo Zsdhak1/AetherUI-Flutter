@@ -178,7 +178,12 @@ try{
  const components=(await call('list_components')).components;
  assert.equal(Object.keys(components).length,24);
  assert.ok(components.ring && components.combo && components.number);
- assert.ok((await call('export_flutter')).dart.includes('DesignPlayer'));
+ const exportedWidget=(await call('export_flutter')).dart;
+ assert.ok(exportedWidget.includes('StatelessWidget'));
+ assert.ok(exportedWidget.includes('package:aether_ui/aether_ui.dart'));
+ assert.ok(!exportedWidget.includes('package:aether_designer'));
+ assert.ok(!exportedWidget.includes('DesignPlayer'));
+ assert.ok((await call('export_flutter',{mode:'prototypePlayer'})).dart.includes('DesignPlayer'));
  await call('get_canvas_preview');
  await call('validate_layout');
  const fixture=process.env.FIXTURE_HOME;

@@ -738,6 +738,7 @@ class _StudioState extends State<Studio> {
     String ext = 'aether',
     bool choose = false,
     double pngScale = 1,
+    ExportMode exportMode = ExportMode.widgetTree,
   ]) => asyncTask(() async {
     String? dest = ext == 'aether' && !choose ? path : null;
     if (ext == 'png') pngSize(e.page, pngScale);
@@ -786,7 +787,7 @@ class _StudioState extends State<Studio> {
       case 'png':
         await persistence.writeBytes(target, await capture(scale: pngScale));
       case 'dart':
-        await persistence.writeString(target, e.exportDart());
+        await persistence.writeString(target, e.exportDart(mode: exportMode));
       default:
         final doc = e.current.doc;
         final expected =

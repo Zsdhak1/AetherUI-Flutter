@@ -745,6 +745,13 @@ extension _Shell on _StudioState {
           () => unawaited(save(ext)),
         ),
       item(
+        '导出 Flutter 交互原型 (Dart)',
+        '文件',
+        I.download,
+        'export dart prototype',
+        () => unawaited(save('dart', false, 1, ExportMode.prototypePlayer)),
+      ),
+      item(
         '导出全部页面 PNG',
         '文件',
         I.download,
@@ -966,6 +973,8 @@ extension _Shell on _StudioState {
       '全部页面 · PNG 2×': () => unawaited(exportAllPng(2)),
       '设计文档 · JSON': () => unawaited(save('json')),
       'Flutter 页面 · Dart': () => unawaited(save('dart')),
+      'Flutter 交互原型 · Dart': () =>
+          unawaited(save('dart', false, 1, ExportMode.prototypePlayer)),
     }, Offset(MediaQuery.sizeOf(context).width - 320, 54)),
   );
   void canvasMenu(Offset pos, {Offset? at}) {
