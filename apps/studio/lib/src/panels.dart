@@ -65,6 +65,29 @@ const chinese = {
   'aiLocked': '禁止 AI 修改',
   'lockBounds': '锁定位置与尺寸',
   'lockStyle': '锁定外观',
+  'subtitle': '副标题',
+  'scrolledUnder': '滚动阴影',
+  'actions': '操作图标',
+  'icons': '图标列表',
+  'title': '标题',
+  'expanded': '展开',
+  'columns': '列标题',
+  'rows': '表格数据',
+  'selectionMode': '选择模式',
+  'rowHeight': '行高',
+  'loading': '加载中',
+  'items': '树节点',
+  'multiSelect': '多选',
+  'trailingText': '右侧文字',
+  'selected': '已选中',
+  'actionText': '操作按钮',
+  'small': '紧凑',
+  'centerAligned': '居中',
+  'medium': '中等',
+  'large': '大号',
+  'single': '单选',
+  'multi': '多选',
+  'checkbox': '勾选',
 };
 String fmt(Object? v) => v is double
     ? v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')
@@ -219,12 +242,25 @@ extension _Panels on _StudioState {
                     ],
                   ),
                   (
+                    '导航',
+                    [
+                      'topBar',
+                      'navRail',
+                      'tabBar',
+                      'breadcrumb',
+                      'floatingBar',
+                    ],
+                  ),
+                  ('数据', ['dataTable', 'treeView', 'listItem', 'settingRow']),
+                  (
                     '交互',
                     [
                       'button',
                       'switch',
                       'check',
+                      'radio',
                       'slider',
+                      'rangeSlider',
                       'input',
                       'segments',
                       'combo',
@@ -235,7 +271,15 @@ extension _Panels on _StudioState {
                   ),
                   (
                     '状态',
-                    ['progress', 'ring', 'badge', 'tag', 'alert', 'skeleton'],
+                    [
+                      'progress',
+                      'ring',
+                      'badge',
+                      'tag',
+                      'alert',
+                      'skeleton',
+                      'emptyState',
+                    ],
                   ),
                 ])
                   if (found.any((e) => types.contains(e.key))) ...[
@@ -1227,10 +1271,19 @@ extension _Panels on _StudioState {
         ],
       );
     }
-    if (key == 'value' || key == 'opacity') {
+    if (key == 'value' || key == 'opacity' || key == 'start' || key == 'end') {
       return Column(
         children: [
-          setting(key == 'opacity' ? '不透明度' : '数值 0–1', field),
+          setting(
+            key == 'opacity'
+                ? '不透明度'
+                : key == 'start'
+                ? '起点 0–1'
+                : key == 'end'
+                ? '终点 0–1'
+                : '数值 0–1',
+            field,
+          ),
           if (!mixed)
             _Fraction(value: l.n(key), onChange: set)
           else

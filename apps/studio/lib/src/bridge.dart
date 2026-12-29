@@ -16,6 +16,7 @@ class StudioBridge {
     Directory? home,
     List<Directory>? fallback,
     this.editing,
+    this.capturePage,
   }) : home = home ?? chooseHome(studioRoots()),
        fallback = fallback ?? (home == null ? studioRoots() : []);
   final Directory home;
@@ -24,6 +25,7 @@ class StudioBridge {
   final bool Function()? editing;
   final Editor editor;
   final Future<Uint8List> Function() capture;
+  final Future<Uint8List> Function(String pageId)? capturePage;
   HttpServer? _server;
   String _secret = '';
   bool _starting = false;
@@ -151,7 +153,9 @@ class StudioBridge {
   };
   Future<Json> call(String name, Json args) async {
     final e = editor;
-    if ((name == 'apply_edits' || name == 'undo_transaction') &&
+    if ((name == 'apply_edits' ||
+            name == 'undo_transaction' ||
+            name == 'switch_page') &&
         editing?.call() == true) {
       invalid('本机正在输入或打开了对话框，请稍后重试');
     }
@@ -210,24 +214,53 @@ class StudioBridge {
               },
           },
         };
+      case 'switch_page':
+        e.switchPage(str(args['pageId']));
+        return _state();
       case 'get_canvas_preview':
         final token = e.token;
-        final png = await capture();
+        final targetPageId = args['pageId'] == null
+            ? null
+            : str(args['pageId']);
+        if (targetPageId != null &&
+            !e.visible.doc.pages.any((p) => p.id == targetPageId)) {
+          invalid('页面不存在');
+        }
+        final png = targetPageId != null && targetPageId != e.page.id
+            ? await (capturePage != null
+                  ? capturePage!(targetPageId)
+                  : capture())
+            : await capture();
         if (token != e.token) invalid('画布已更新，请重新获取');
-        return {..._state(), 'png': base64Encode(png)};
+        return {
+          ..._state(),
+          'targetPageId': ?targetPageId,
+          'png': base64Encode(png),
+        };
       case 'validate_layout':
-        return {..._state(), 'issues': e.issues()};
+        final targetPageId = args['pageId'] == null
+            ? null
+            : str(args['pageId']);
+        return {
+          ..._state(),
+          'targetPageId': ?targetPageId,
+          'issues': e.issues(pageId: targetPageId),
+        };
       case 'export_flutter':
         return {..._state(), 'dart': e.exportDart()};
       case 'undo_transaction':
         e.undo(ai: true, expected: str(args['revision']));
       case 'apply_edits':
         final operations = asList(args['edits']).map(asMap).toList();
+        final targetPageId = args['pageId'] == null
+            ? null
+            : str(args['pageId']);
         e.apply(
           operations,
           expected: str(args['revision']),
           label: str(args['label']),
           ai: true,
+          pageId: targetPageId,
         );
       default:
         invalid('未知工具');

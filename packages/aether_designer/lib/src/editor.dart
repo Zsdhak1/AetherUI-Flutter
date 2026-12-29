@@ -1,10 +1,37 @@
 import 'dart:convert';
 import 'dart:ui';
 
+import 'package:aether_ui/aether_ui.dart';
 import 'package:flutter/foundation.dart';
 
 import 'layout.dart';
 import 'model.dart';
+
+const _reviewRequiredOps = {'flow', 'theme', 'resizePage'};
+const _interactiveTypes = {
+  'button',
+  'iconButton',
+  'fab',
+  'switch',
+  'check',
+  'radio',
+  'slider',
+  'rangeSlider',
+  'input',
+  'textarea',
+  'combo',
+  'number',
+  'segments',
+  'tabBar',
+  'navRail',
+  'breadcrumb',
+  'floatingBar',
+  'listItem',
+  'settingRow',
+  'dataTable',
+  'treeView',
+  'tag',
+};
 
 class Frame {
   Frame(
@@ -192,8 +219,9 @@ class Editor extends ChangeNotifier {
     String label = '编辑',
     bool ai = false,
     String? expected,
+    String? pageId,
   }) {
-    _apply(commands, label: label, ai: ai, expected: expected);
+    _apply(commands, label: label, ai: ai, expected: expected, pageId: pageId);
   }
 
   void _apply(
@@ -202,16 +230,22 @@ class Editor extends ChangeNotifier {
     String label = '编辑',
     bool ai = false,
     String? expected,
+    String? pageId,
   }) {
     _idle();
     if (ai && expected != token) invalid('文档或选区已变化，请重新读取 revision');
     if (commands.isEmpty || commands.length > (ai ? 200 : 500)) {
       invalid('单次操作数量超出范围');
     }
+    final targetPageId = pageId ?? current.pageId;
+    if (!current.doc.pages.any((p) => p.id == targetPageId)) {
+      invalid('页面不存在');
+    }
+    final crossPage = targetPageId != current.pageId;
     final f = Frame(
       current.doc.clone(),
-      current.pageId,
-      {...current.selection},
+      targetPageId,
+      crossPage ? {} : {...current.selection},
       label: caption(label),
       ai: ai,
     );
@@ -222,9 +256,15 @@ class Editor extends ChangeNotifier {
     }
     _reflow(f, ai);
     f.doc.check(dirty: dirty);
-    // Persistent layouts outlive this edit. Always preview their creation,
-    // reorder or removal, even when one-off AI edits are allowed directly.
-    if (ai && (reviewAI || commands.any((op) => op['op'] == 'flow'))) {
+    if (crossPage && f.pageId == targetPageId) {
+      f.pageId = current.pageId;
+      f.selection = {...current.selection};
+    }
+    // Persistent layouts and global theme/page-size edits outlive this edit.
+    // Always preview them, even when one-off AI edits are allowed directly.
+    if (ai &&
+        (reviewAI ||
+            commands.any((op) => _reviewRequiredOps.contains(op['op'])))) {
       pending = f;
       before = false;
       signal();
@@ -392,19 +432,23 @@ class Editor extends ChangeNotifier {
       return;
     }
     if (op == 'theme') {
-      if (ai) invalid('全局主题由用户管理');
       if (cmd['seed'] != null) f.doc.seed = str(cmd['seed']);
-      if (cmd['dark'] != null) f.doc.dark = cmd['dark']! as bool;
+      if (cmd['dark'] != null) {
+        if (cmd['dark'] is! bool) invalid('深色模式必须是布尔值');
+        f.doc.dark = cmd['dark']! as bool;
+      }
       return;
     }
     if (op == 'resizePage') {
-      if (ai) invalid('页面设置由用户管理');
       final w = number(cmd['width'] ?? p.width),
           h = number(cmd['height'] ?? p.height);
       if (w != p.width || h != p.height) {
         for (final l in layers) {
           final r = anchored(l, Size(w - p.width, h - p.height));
-          if (r != l.rect) patch(l, geometry(r));
+          if (r != l.rect) {
+            if (ai && l.flag('aiLocked')) invalid('${l.name} 受保护');
+            patch(l, geometry(r));
+          }
         }
       }
       p.width = w;
@@ -614,21 +658,93 @@ class Editor extends ChangeNotifier {
     }
   }
 
-  List<String> issues() {
-    final items = page.layers.where((l) => !l.hidden).toList();
-    final area = Offset.zero & page.size;
+  List<String> issues({String? pageId}) {
+    final doc = visible.doc;
+    final targetPage = pageId == null
+        ? page
+        : doc.pages.firstWhere(
+            (p) => p.id == pageId,
+            orElse: () => invalid('页面不存在'),
+          );
+    final items = targetPage.layers.where((l) => !l.hidden).toList();
+    final area = Offset.zero & targetPage.size;
+    final theme = AetherThemeData(
+      seedColor: colorOf(doc.seed),
+      brightness: doc.dark ? Brightness.dark : Brightness.light,
+    );
+    final pageBg = targetPage.background.isEmpty
+        ? theme.colors.surface
+        : colorOf(targetPage.background);
+    Color backdropFor(int index, Rect rect) {
+      var bg = pageBg;
+      final center = rect.center;
+      for (final other in items.take(index)) {
+        if (!other.rect.contains(center)) continue;
+        final alpha = other.n('opacity');
+        if (alpha <= 0) continue;
+        Color? fill;
+        if (other.type == 'panel' || other.type == 'ellipse') {
+          fill = colorOf(other.s('color'));
+        } else if (other.type == 'card') {
+          fill = switch (other.s('variant')) {
+            'elevated' => theme.colors.surfaceContainerLow,
+            'outlined' => theme.colors.surface,
+            _ => theme.colors.surfaceContainerHighest,
+          };
+        }
+        if (fill != null) {
+          bg = AetherColorMath.composite(fill.withValues(alpha: alpha), bg);
+        }
+      }
+      return bg;
+    }
+
     final warnings = <String>[];
     for (final (i, l) in items.indexed) {
       final rect = l.rect;
       if (!area.contains(rect.topLeft) ||
-          rect.right > page.width ||
-          rect.bottom > page.height) {
+          rect.right > targetPage.width ||
+          rect.bottom > targetPage.height) {
         warnings.add('${l.name} 超出画布');
       }
-      if ({'panel', 'card', 'divider'}.contains(l.type)) continue;
-      if (l.type == 'text' && l.n('font') * 1.1 > rect.height) {
-        warnings.add('${l.name} 文字高度不足');
+      if (_interactiveTypes.contains(l.type) &&
+          (rect.width < 24 || rect.height < 24)) {
+        warnings.add('${l.name} 交互点击区域小于 24×24 dp');
       }
+      if (l.type == 'text') {
+        if (l.n('font') * 1.1 > rect.height) {
+          warnings.add('${l.name} 文字高度不足');
+        }
+        final fg =
+            (l.s('color').isEmpty
+                    ? theme.colors.onSurface
+                    : colorOf(l.s('color')))
+                .withValues(alpha: l.n('opacity'));
+        final bg = backdropFor(i, rect);
+        final fontSize = l.n('font');
+        final large = fontSize >= 24.0 || (l.flag('bold') && fontSize >= 18.66);
+        final minimum = large ? 3.0 : 4.5;
+        final ratio = AetherColorMath.contrastRatio(fg, bg);
+        if (ratio < minimum) {
+          warnings.add(
+            '${l.name} 对比度不足 (${ratio.toStringAsFixed(2)}:1 < ${minimum.toStringAsFixed(1)}:1)',
+          );
+        }
+      } else if (l.type == 'icon') {
+        final fg =
+            (l.s('color').isEmpty
+                    ? theme.colors.primary
+                    : colorOf(l.s('color')))
+                .withValues(alpha: l.n('opacity'));
+        final bg = backdropFor(i, rect);
+        final ratio = AetherColorMath.contrastRatio(fg, bg);
+        if (ratio < 3.0) {
+          warnings.add(
+            '${l.name} 对比度不足 (${ratio.toStringAsFixed(2)}:1 < 3.0:1)',
+          );
+        }
+      }
+      if ({'panel', 'card', 'divider'}.contains(l.type)) continue;
       for (final other in items.take(i)) {
         if ({'panel', 'card', 'divider'}.contains(other.type) ||
             l.group != '' && l.group == other.group) {
@@ -637,7 +753,40 @@ class Editor extends ChangeNotifier {
         if (rect.overlaps(other.rect)) {
           warnings.add('${l.name} 与 ${other.name} 重叠');
         }
-        if (warnings.length >= 80) return warnings;
+        if (warnings.length >= 80) break;
+      }
+    }
+    final pageIds = {for (final p in doc.pages) p.id};
+    final graph = <String, Set<String>>{
+      for (final p in doc.pages) p.id: <String>{},
+    };
+    for (final p in doc.pages) {
+      for (final l in p.layers) {
+        if (!l.p.containsKey('target')) continue;
+        final target = l.s('target');
+        if (target.isEmpty) continue;
+        if (!pageIds.contains(target)) {
+          if (warnings.length < 80) {
+            warnings.add('${l.name} 跳转目标页面不存在 ($target)');
+          }
+        } else if (!l.hidden) {
+          graph[p.id]!.add(target);
+        }
+      }
+    }
+    if (doc.pages.length > 1) {
+      final reachable = <String>{doc.pages.first.id};
+      final queue = <String>[doc.pages.first.id];
+      while (queue.isNotEmpty) {
+        final currentId = queue.removeLast();
+        for (final nextId in graph[currentId] ?? const <String>{}) {
+          if (reachable.add(nextId)) queue.add(nextId);
+        }
+      }
+      for (final p in doc.pages) {
+        if (!reachable.contains(p.id) && warnings.length < 80) {
+          warnings.add('页面「${p.name}」不可达 (${p.id})');
+        }
       }
     }
     return warnings;

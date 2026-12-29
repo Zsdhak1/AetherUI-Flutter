@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:aether_designer/aether_designer.dart';
@@ -148,6 +149,123 @@ void main() {
       timeout: const Timeout(Duration(seconds: 70)),
     );
   }
+  testWidgets(
+    'MCP multi-page targeting, switch_page, and review-gated theme/resizePage',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1366, 768);
+      addTearDown(t.view.reset);
+      final root = Directory.systemTemp.createTempSync('aether-mcp-fixture');
+      addTearDown(() {
+        if (root.existsSync()) root.deleteSync(recursive: true);
+      });
+      final local = Directory('${root.path}/local');
+      final roaming = Directory('${root.path}/roaming');
+      final temp = Directory('${root.path}/temp')..createSync();
+      final env = {
+        'LOCALAPPDATA': local.path,
+        'APPDATA': roaming.path,
+        'TEMP': temp.path,
+        'TMP': temp.path,
+        if (!Platform.isWindows) ...{
+          'TMPDIR': temp.path,
+          'HOME': root.path,
+          'XDG_RUNTIME_DIR': local.path,
+          'XDG_STATE_HOME': roaming.path,
+        },
+        'FIXTURE_DIR': root.path,
+      };
+      final roots = studioRoots(environment: env, temp: temp.path);
+      final home = chooseHome(roots);
+      env['FIXTURE_HOME'] = home.path;
+      final e = Editor(example())
+        ..restrictAI = false
+        ..reviewAI = false;
+      await t.pumpWidget(StudioApp(initial: e, home: home));
+      await t.pumpAndSettle();
+      final node = find
+          .ancestor(
+            of: find.byType(DesignSurface),
+            matching: find.byType(RepaintBoundary),
+          )
+          .first;
+      final boundary = t.renderObject<RenderRepaintBoundary>(node);
+      Future<Uint8List> snap() async {
+        final img = await boundary.toImage(pixelRatio: .5);
+        final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+        img.dispose();
+        return bytes!.buffer.asUint8List();
+      }
+
+      await t.runAsync(() async {
+        final server = StudioBridge(
+          e,
+          snap,
+          capturePage: (_) => snap(),
+          home: home,
+        );
+        await server.start();
+        try {
+          e.reviewAI = false;
+          final r1 = await Process.run(
+            'node',
+            ['../../tools/aether_mcp/test.mjs'],
+            environment: {...env, 'STUDIO_MULTIPAGE_TEST': '1'},
+            stdoutEncoding: utf8,
+            stderrEncoding: utf8,
+          );
+          expect(r1.exitCode, 0, reason: '${r1.stderr}');
+          expect(r1.stdout, contains('multipage & theme review OK'));
+        } finally {
+          await server.stop();
+        }
+      });
+      await t.pumpAndSettle();
+      expect(e.pending, isNotNull);
+      expect(e.current.doc.dark, isFalse);
+      expect(
+        e.current.doc.pages[1].layers.any((l) => l.type == 'tabBar'),
+        isTrue,
+      );
+      e.decide(true);
+      await t.pumpAndSettle();
+      expect(e.current.doc.dark, isTrue);
+      expect(e.current.doc.seed, '#099573');
+
+      await t.runAsync(() async {
+        final server = StudioBridge(
+          e,
+          snap,
+          capturePage: (_) => snap(),
+          home: home,
+        );
+        await server.start();
+        try {
+          e.reviewAI = false;
+          final r2 = await Process.run(
+            'node',
+            ['../../tools/aether_mcp/test.mjs'],
+            environment: {...env, 'STUDIO_RESIZE_TEST': '1'},
+            stdoutEncoding: utf8,
+            stderrEncoding: utf8,
+          );
+          expect(r2.exitCode, 0, reason: '${r2.stderr}');
+          expect(r2.stdout, contains('resizePage review OK'));
+        } finally {
+          await server.stop();
+        }
+      });
+      await t.pumpAndSettle();
+      expect(e.pending, isNotNull);
+      expect(e.current.doc.pages[1].width, 1120);
+      e.decide(true);
+      await t.pumpAndSettle();
+      expect(e.current.doc.pages[1].width, 1440);
+      expect(e.current.doc.pages[1].height, 900);
+      expect(e.current.doc.pages[1].background, '#17243C');
+    },
+    timeout: const Timeout(Duration(seconds: 70)),
+  );
   test('Fallback preserves the newest draft when the primary directory becomes accessible', () {
     final root = Directory.systemTemp.createTempSync('studio-recovery');
     final a = Directory('${root.path}/a');
