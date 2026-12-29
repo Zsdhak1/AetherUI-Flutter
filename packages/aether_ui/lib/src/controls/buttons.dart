@@ -388,7 +388,7 @@ class _ButtonState extends State<_ButtonSurface> with _Springs<_ButtonSurface> {
       enterSpec: magSpec.enter,
       exitSpec: magSpec.exit,
     );
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final decorative = AetherTheme.performanceOf(context)
         .decorativeMotionEnabled;
     final effectiveEnabled = resolveAetherControlEnabled(
@@ -1387,7 +1387,7 @@ class _ToggleGroupState extends State<AetherToggleGroup> {
   Widget build(BuildContext context) {
     final c = AetherTheme.colorsOf(context);
     final m = AetherTheme.metricsOf(context);
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final dark = c.scheme.brightness == Brightness.dark;
     final h = widget.size.height(m);
     final innerH = math.max(18.0, h - 4);

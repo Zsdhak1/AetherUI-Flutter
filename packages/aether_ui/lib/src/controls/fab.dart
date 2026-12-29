@@ -64,7 +64,7 @@ class _SplitState extends State<AetherSplitButton>
     final w = widget;
     final c = AetherTheme.colorsOf(context);
     final m = AetherTheme.metricsOf(context);
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final h = w.size.height(m);
     final glyph = w.size.icon(m);
     final pad = switch (w.size) {

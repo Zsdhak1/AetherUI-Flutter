@@ -934,7 +934,7 @@ class _TabDividersState extends State<_TabDividers> {
   @override
   Widget build(BuildContext context) {
     final c = AetherTheme.colorsOf(context);
-    final hairline = AetherTheme.layoutOf(context).hairline;
+    final hairline = AetherTheme.hairlineOf(context);
     return CustomPaint(
       painter: _TabDividersPainter(
         items: widget.items,

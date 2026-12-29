@@ -411,7 +411,7 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
         ? c.primary
         : (enabled ? c.onSurfaceVariant : c.outline);
     final divider = SizedBox(
-      width: AetherTheme.layoutOf(context).hairline,
+      width: AetherTheme.hairlineOf(context),
       height: (m.controlHeight - 2) * 0.56,
       child: ColoredBox(color: c.outlineVariant),
     );

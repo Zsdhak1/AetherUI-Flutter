@@ -326,7 +326,7 @@ class AetherKbd extends StatelessWidget {
     final lab = AetherSurfaceLab.maybeOf(context);
     final dark = c.scheme.brightness == Brightness.dark;
     final reduced = AetherTheme.motionOf(context).reduceMotion;
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final capH = small ? 18.0 : 22.0;
     final capMinW = small ? 18.0 : 22.0;
     final padH = small ? 5.0 : 6.0;

@@ -216,7 +216,7 @@ class _FieldState extends State<AetherTextField>
         m = AetherTheme.metricsOf(context);
     final h = w.size.height(m),
         glyph = w.size == AetherControlSize.small ? 16.0 : m.iconSizeButton;
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final dark = c.scheme.brightness == Brightness.dark;
     final isInvalid = w.invalid || w.errorText != null;
     final accent = isInvalid ? c.danger : c.primary;

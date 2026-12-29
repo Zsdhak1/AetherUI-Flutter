@@ -538,7 +538,7 @@ class _SwitchState extends State<AetherSwitch> with _Springs<AetherSwitch> {
     final feel = reduced || !interactive ? null : lab?.feel;
     final follow = feel?.follow ?? AetherMotionTokens.switchThumb;
     final dark = c.scheme.brightness == Brightness.dark;
-    final hairline = AetherTheme.layoutOf(context).hairline;
+    final hairline = AetherTheme.hairlineOf(context);
     if (!interactive) {
       detent.reset();
       drag = dragTarget = null;
