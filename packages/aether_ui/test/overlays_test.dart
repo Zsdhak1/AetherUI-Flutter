@@ -771,15 +771,12 @@ void main() {
         await t.tap(find.byType(AetherExpandingMenu));
         await t.pump();
 
-        final rowsOpacity0 = t.widget<FadeTransition>(
+        final rowsOpacity0 = t.widget<Opacity>(
           find
-              .ancestor(
-                of: find.text('Name'),
-                matching: find.byType(FadeTransition),
-              )
+              .ancestor(of: find.text('Name'), matching: find.byType(Opacity))
               .first,
         );
-        expect(rowsOpacity0.opacity.value, 0);
+        expect(rowsOpacity0.opacity, 0);
 
         await t.pump(const Duration(milliseconds: 40));
         final surface = t
@@ -1478,16 +1475,19 @@ void main() {
       expect(destructiveTheme?.size, 17);
       expect(destructiveTheme?.color, colors.danger);
       expect(disabledTheme?.size, 17);
+      expect(disabledTheme?.color, colors.outline);
       expect(
-        disabledTheme?.color,
-        colors.outline.withValues(alpha: colors.outline.a * 0.38),
-      );
-      expect(
-        find.ancestor(
-          of: find.byKey(const ValueKey('mi-disabled')),
-          matching: find.byType(Opacity),
-        ),
-        findsNothing,
+        t
+            .widget<Opacity>(
+              find
+                  .ancestor(
+                    of: find.byKey(const ValueKey('mi-disabled')),
+                    matching: find.byType(Opacity),
+                  )
+                  .first,
+            )
+            .opacity,
+        closeTo(0.38, 0.01),
       );
     },
   );

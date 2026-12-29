@@ -390,9 +390,8 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
                                       }
                                       return IgnorePointer(
                                         ignoring: !clear,
-                                        child: FadeTransition(
-                                          opacity: clearSpring
-                                              .opacityAnimation(),
+                                        child: Opacity(
+                                          opacity: v.clamp(0.0, 1.0),
                                           child: Transform.scale(
                                             scale: math.max(0.0, v),
                                             child: child,

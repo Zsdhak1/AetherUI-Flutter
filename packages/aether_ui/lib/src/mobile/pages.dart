@@ -158,6 +158,13 @@ class _PageStack extends State<AetherPageStack> {
                                   final diff = i - dv;
                                   final isUnder = diff < 0;
                                   final t = diff.abs().clamp(0.0, 1.0);
+                                  final underAlpha =
+                                      isUnder && widget.underOpacityDrop > 0
+                                      ? math.max(
+                                          0.0,
+                                          1.0 - t * widget.underOpacityDrop,
+                                        )
+                                      : 1.0;
                                   final scrimAlpha = isUnder && transitioning
                                       ? (0.18 * (1.0 - t)).clamp(0.0, 0.18)
                                       : 0.0;
@@ -166,27 +173,16 @@ class _PageStack extends State<AetherPageStack> {
                                       i > 0 &&
                                       transitioning &&
                                       diff.abs() < 1.0;
-                                  Widget page = RepaintBoundary(
-                                    child: FadeTransition(
-                                      opacity: ListenableOpacityAnimation(
-                                        depth,
-                                        () {
-                                          final d = i - depth.value;
-                                          if (d < 0 &&
-                                              widget.underOpacityDrop > 0) {
-                                            return 1.0 -
-                                                d.abs().clamp(0.0, 1.0) *
-                                                    widget.underOpacityDrop;
-                                          }
-                                          return 1.0;
-                                        },
-                                      ),
-                                      child: ColoredBox(
-                                        color: color,
-                                        child: children[i],
-                                      ),
-                                    ),
+                                  Widget page = ColoredBox(
+                                    color: color,
+                                    child: children[i],
                                   );
+                                  if (underAlpha < 1.0) {
+                                    page = Opacity(
+                                      opacity: underAlpha,
+                                      child: page,
+                                    );
+                                  }
                                   if (scrimAlpha > 0.001 || showEdge) {
                                     page = Stack(
                                       fit: StackFit.expand,

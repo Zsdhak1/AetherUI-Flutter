@@ -70,6 +70,15 @@ class _Carousel extends State<AetherCarousel> {
   );
   int _hoveredSlide = -1, _pressedSlide = -1;
   final pointers = <int>{};
+  final Map<int, Animation<double>> _slideOpacities = {};
+
+  Animation<double> _opacityForSlide(int index) => _slideOpacities.putIfAbsent(
+    index,
+    () => ListenableOpacityAnimation(
+      pages,
+      () => 1 - .26 * (_page(pages) - index).abs().clamp(0.0, 1.0),
+    ),
+  );
 
   void _goTo(int index, {bool reduceMotion = false}) {
     final cnt = widget.children.length;
@@ -101,6 +110,9 @@ class _Carousel extends State<AetherCarousel> {
   @override
   void didUpdateWidget(AetherCarousel old) {
     super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      _slideOpacities.clear();
+    }
     if (old.autoPlay != widget.autoPlay ||
         old.interval != widget.interval ||
         old.children.length != widget.children.length ||
@@ -199,10 +211,7 @@ class _Carousel extends State<AetherCarousel> {
                   },
                   itemCount: count,
                   itemBuilder: (_, i) => FadeTransition(
-                    opacity: ListenableOpacityAnimation(
-                      pages,
-                      () => 1 - .26 * (_page(pages) - i).abs().clamp(0.0, 1.0),
-                    ),
+                    opacity: _opacityForSlide(i),
                     child: MotionTransform(
                       motion: pages,
                       matrix: (s) => centeredMatrix(

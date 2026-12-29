@@ -373,10 +373,8 @@ class _ChoiceState extends State<_Choice> with _Springs<_Choice> {
                               if (opacity <= .005) {
                                 return const SizedBox.shrink();
                               }
-                              return FadeTransition(
-                                opacity: AlwaysStoppedAnimation<double>(
-                                  opacity,
-                                ),
+                              return Opacity(
+                                opacity: opacity,
                                 child: Transform.scale(
                                   scale: .45 + .55 * progress,
                                   child: Center(

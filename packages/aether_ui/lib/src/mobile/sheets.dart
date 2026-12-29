@@ -1152,8 +1152,6 @@ class _SheetState extends State<_Sheet> {
                             enabled: !item.disabled,
                             child: SizedBox(
                               height: _rowHeightAt(a, i),
-                              // Static group-alpha over composite icon-badge +
-                              // text row so disabled items dim uniformly.
                               child: Opacity(
                                 opacity: item.disabled ? .45 : 1,
                                 child: Stack(
@@ -1324,8 +1322,8 @@ class _SheetState extends State<_Sheet> {
               builder: (_, child) {
                 final p = widget.progressValue().clamp(0.0, 1.0);
                 final revealOpacity = math.min(1.0, p * 2.2);
-                return FadeTransition(
-                  opacity: AlwaysStoppedAnimation<double>(revealOpacity),
+                return Opacity(
+                  opacity: revealOpacity,
                   child: FractionalTranslation(
                     translation: Offset(0, 1 - p),
                     child: Transform.translate(
@@ -1339,13 +1337,107 @@ class _SheetState extends State<_Sheet> {
                   ),
                 );
               },
-              child: RepaintBoundary(
-                child: Column(
-                  key: _cardKey,
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 8,
-                  children: [
-                    Flexible(
+              child: Column(
+                key: _cardKey,
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  Flexible(
+                    child: AetherElevationShadow(
+                      elevation: 2,
+                      borderRadius: cardRadius,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: cardFill,
+                          borderRadius: cardRadius,
+                          border: cardBorder,
+                        ),
+                        child: ClipRRect(
+                          borderRadius: cardRadius,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              MouseRegion(
+                                cursor: SystemMouseCursors.resizeUpDown,
+                                child: SizedBox(
+                                  height: 18,
+                                  width: double.infinity,
+                                  child: Align(
+                                    alignment: Alignment.topCenter,
+                                    child: Container(
+                                      margin: const EdgeInsets.only(top: 8),
+                                      width: 34,
+                                      height: 4,
+                                      decoration: BoxDecoration(
+                                        color: colors.outlineVariant,
+                                        borderRadius: BorderRadius.circular(2),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (a.title != null || a.message != null) ...[
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    4,
+                                    16,
+                                    10,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: 4,
+                                    children: [
+                                      if (a.title != null)
+                                        Text(
+                                          a.title!,
+                                          textAlign: TextAlign.center,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleSmall
+                                              ?.copyWith(
+                                                color: colors.onSurface,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                      if (a.message != null)
+                                        Text(
+                                          a.message!,
+                                          textAlign: TextAlign.center,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.copyWith(
+                                                color: colors.onSurfaceVariant,
+                                              ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                const AetherDivider(),
+                              ],
+                              Flexible(
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
+                                  physics: const ClampingScrollPhysics(),
+                                  child: _buildActionRows(a, colors),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (a.showCancel)
+                    AnimatedScale(
+                      scale: _cancelPressed ? 0.985 : 1.0,
+                      duration: reduce
+                          ? Duration.zero
+                          : const Duration(milliseconds: 75),
+                      curve: Curves.easeOutCubic,
                       child: AetherElevationShadow(
                         elevation: 2,
                         borderRadius: cardRadius,
@@ -1355,144 +1447,45 @@ class _SheetState extends State<_Sheet> {
                             borderRadius: cardRadius,
                             border: cardBorder,
                           ),
-                          child: ClipRRect(
-                            borderRadius: cardRadius,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                MouseRegion(
-                                  cursor: SystemMouseCursors.resizeUpDown,
-                                  child: SizedBox(
-                                    height: 18,
-                                    width: double.infinity,
-                                    child: Align(
-                                      alignment: Alignment.topCenter,
-                                      child: Container(
-                                        margin: const EdgeInsets.only(top: 8),
-                                        width: 34,
-                                        height: 4,
-                                        decoration: BoxDecoration(
-                                          color: colors.outlineVariant,
-                                          borderRadius: BorderRadius.circular(
-                                            2,
+                          child: MouseRegion(
+                            cursor: SystemMouseCursors.click,
+                            onEnter: (_) =>
+                                setState(() => _cancelHovered = true),
+                            onExit: (_) => setState(() {
+                              _cancelHovered = false;
+                              _cancelPressed = false;
+                            }),
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTapDown: (_) =>
+                                  setState(() => _cancelPressed = true),
+                              onTapUp: (_) =>
+                                  setState(() => _cancelPressed = false),
+                              onTapCancel: () =>
+                                  setState(() => _cancelPressed = false),
+                              onTap: () {
+                                _tick(AetherHapticStyle.light);
+                                widget.onClose();
+                                a.onCancel?.call();
+                              },
+                              child: _MobileTimedStateLayer(
+                                hovered: _cancelHovered,
+                                pressed: _cancelPressed,
+                                color: colors.primary,
+                                borderRadius: cardRadius,
+                                child: SizedBox(
+                                  height: 50,
+                                  width: double.infinity,
+                                  child: Center(
+                                    child: Text(
+                                      a.cancelLabel,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            color: colors.primary,
+                                            fontWeight: FontWeight.w600,
                                           ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                if (a.title != null || a.message != null) ...[
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      16,
-                                      4,
-                                      16,
-                                      10,
-                                    ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      spacing: 4,
-                                      children: [
-                                        if (a.title != null)
-                                          Text(
-                                            a.title!,
-                                            textAlign: TextAlign.center,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleSmall
-                                                ?.copyWith(
-                                                  color: colors.onSurface,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                          ),
-                                        if (a.message != null)
-                                          Text(
-                                            a.message!,
-                                            textAlign: TextAlign.center,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall
-                                                ?.copyWith(
-                                                  color:
-                                                      colors.onSurfaceVariant,
-                                                ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                  const AetherDivider(),
-                                ],
-                                Flexible(
-                                  child: SingleChildScrollView(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 4,
-                                    ),
-                                    physics: const ClampingScrollPhysics(),
-                                    child: _buildActionRows(a, colors),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (a.showCancel)
-                      AnimatedScale(
-                        scale: _cancelPressed ? 0.985 : 1.0,
-                        duration: reduce
-                            ? Duration.zero
-                            : const Duration(milliseconds: 75),
-                        curve: Curves.easeOutCubic,
-                        child: AetherElevationShadow(
-                          elevation: 2,
-                          borderRadius: cardRadius,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: cardFill,
-                              borderRadius: cardRadius,
-                              border: cardBorder,
-                            ),
-                            child: MouseRegion(
-                              cursor: SystemMouseCursors.click,
-                              onEnter: (_) =>
-                                  setState(() => _cancelHovered = true),
-                              onExit: (_) => setState(() {
-                                _cancelHovered = false;
-                                _cancelPressed = false;
-                              }),
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTapDown: (_) =>
-                                    setState(() => _cancelPressed = true),
-                                onTapUp: (_) =>
-                                    setState(() => _cancelPressed = false),
-                                onTapCancel: () =>
-                                    setState(() => _cancelPressed = false),
-                                onTap: () {
-                                  _tick(AetherHapticStyle.light);
-                                  widget.onClose();
-                                  a.onCancel?.call();
-                                },
-                                child: _MobileTimedStateLayer(
-                                  hovered: _cancelHovered,
-                                  pressed: _cancelPressed,
-                                  color: colors.primary,
-                                  borderRadius: cardRadius,
-                                  child: SizedBox(
-                                    height: 50,
-                                    width: double.infinity,
-                                    child: Center(
-                                      child: Text(
-                                        a.cancelLabel,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleSmall
-                                            ?.copyWith(
-                                              color: colors.primary,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                      ),
                                     ),
                                   ),
                                 ),
@@ -1501,8 +1494,8 @@ class _SheetState extends State<_Sheet> {
                           ),
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ),
           ),

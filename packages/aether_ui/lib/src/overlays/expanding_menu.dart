@@ -340,10 +340,7 @@ class _ExpandingMenuState extends State<AetherExpandingMenu> {
                       top: above ? null : anchor.height,
                       bottom: above ? anchor.height : null,
                       height: extent,
-                      child: FadeTransition(
-                        opacity: AlwaysStoppedAnimation<double>(revealOpacity),
-                        child: rows,
-                      ),
+                      child: Opacity(opacity: revealOpacity, child: rows),
                     ),
                     Positioned(
                       left: 0,

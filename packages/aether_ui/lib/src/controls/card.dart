@@ -272,10 +272,8 @@ class _CardState extends State<AetherCard> with _Springs<AetherCard> {
                         ? ((w.showSelectedIndicator && w.selected) ? 1.0 : 0.0)
                         : math.max(0.0, selectBadge.value);
                     if (v <= .01) return const SizedBox.shrink();
-                    return FadeTransition(
-                      opacity: AlwaysStoppedAnimation<double>(
-                        (v * 1.4).clamp(0.0, 1.0),
-                      ),
+                    return Opacity(
+                      opacity: (v * 1.4).clamp(0.0, 1.0),
                       child: Transform.scale(scale: .4 + .6 * v, child: child),
                     );
                   },

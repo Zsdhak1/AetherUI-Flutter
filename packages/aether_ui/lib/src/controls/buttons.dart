@@ -230,16 +230,18 @@ Widget _buildCustomIcon(
   required Color color,
   required bool disabled,
 }) {
-  final resolvedColor = disabled
-      ? (color.a < 1.0 ? color : color.withValues(alpha: 0.38))
+  final resolvedColor = disabled && color.a < 1.0
+      ? color.withValues(alpha: 1.0)
       : color;
-  return IconTheme.merge(
+  final disabledAlpha = color.a < 1.0 ? color.a : 0.38;
+  final themed = IconTheme.merge(
     data: IconThemeData(size: size, color: resolvedColor, opacity: 1.0),
     child: SizedBox.square(
       dimension: size,
       child: Center(child: child),
     ),
   );
+  return disabled ? Opacity(opacity: disabledAlpha, child: themed) : themed;
 }
 
 void _scale(
@@ -601,11 +603,8 @@ class _ButtonState extends State<_ButtonSurface> with _Springs<_ButtonSurface> {
                   child: content,
                   builder: (_, child) => Transform.scale(
                     scale: _contentScale.value,
-                    child: FadeTransition(
-                      opacity: ListenableOpacityAnimation(
-                        _contentOpacity,
-                        () => _contentOpacity.value,
-                      ),
+                    child: Opacity(
+                      opacity: _contentOpacity.value.clamp(0.0, 1.0),
                       alwaysIncludeSemantics: true,
                       child: child,
                     ),
@@ -618,8 +617,8 @@ class _ButtonState extends State<_ButtonSurface> with _Springs<_ButtonSurface> {
                     if (!w.loading && op <= .01) return const SizedBox.shrink();
                     return Positioned.fill(
                       child: Center(
-                        child: FadeTransition(
-                          opacity: AlwaysStoppedAnimation<double>(op),
+                        child: Opacity(
+                          opacity: op,
                           child: Transform.scale(
                             scale: _spinnerScale.value,
                             child: _Busy(glyph, ink.fg),
@@ -931,6 +930,10 @@ class _ExpressiveState extends State<AetherExpressiveButton>
   late final _pulseTicker = createTicker(_onPulseTick);
   Duration _lastPulse = Duration.zero;
   final _iconOpacity = AetherTimedScalar(1);
+  late final Animation<double> _iconOpacityAnim = ListenableOpacityAnimation(
+    _iconOpacity,
+    () => _iconOpacity.value,
+  );
   final _spinnerOpacity = AetherTimedScalar(0);
   final _spinnerScale = AetherTimedScalar(0.72);
   final _focusOpacity = AetherTimedScalar(0);
@@ -1146,10 +1149,7 @@ class _ExpressiveState extends State<AetherExpressiveButton>
                     alignment: Alignment.center,
                     children: [
                       FadeTransition(
-                        opacity: ListenableOpacityAnimation(
-                          _iconOpacity,
-                          () => _iconOpacity.value,
-                        ),
+                        opacity: _iconOpacityAnim,
                         child: MotionTransform(
                           motion: pop,
                           matrix: (s) => centeredMatrix(s, pop.value),
@@ -1171,8 +1171,8 @@ class _ExpressiveState extends State<AetherExpressiveButton>
                           if (!w.loading && op <= .01) {
                             return const SizedBox.shrink();
                           }
-                          return FadeTransition(
-                            opacity: AlwaysStoppedAnimation<double>(op),
+                          return Opacity(
+                            opacity: op,
                             child: Transform.scale(
                               scale: _spinnerScale.value,
                               child: _Busy(glyph * .85, ink.fg),
@@ -1199,8 +1199,8 @@ class _ExpressiveState extends State<AetherExpressiveButton>
                       builder: (_, _) {
                         final op = _focusOpacity.value.clamp(0.0, 1.0);
                         if (op <= .005) return const SizedBox.shrink();
-                        return FadeTransition(
-                          opacity: AlwaysStoppedAnimation<double>(op),
+                        return Opacity(
+                          opacity: op,
                           child: AetherExpressiveShape(
                             shape: currentShape,
                             size: h + ringPad * 2,

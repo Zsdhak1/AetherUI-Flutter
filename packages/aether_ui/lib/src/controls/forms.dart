@@ -191,8 +191,8 @@ class AetherFormField<T> extends FormField<T> {
                                ),
                              ),
                            Flexible(
-                             child: FadeTransition(
-                               opacity: AlwaysStoppedAnimation<double>(clamped),
+                             child: Opacity(
+                               opacity: clamped,
                                child: Transform.translate(
                                  offset: Offset(0, (1.0 - clamped) * 4.0),
                                  child: AetherText(

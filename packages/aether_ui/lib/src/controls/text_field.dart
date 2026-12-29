@@ -525,9 +525,8 @@ class _FieldState extends State<AetherTextField>
                                       child: Align(
                                         widthFactor: v.clamp(0.0, 1.0),
                                         alignment: Alignment.center,
-                                        child: FadeTransition(
-                                          opacity: clearSpring
-                                              .opacityAnimation(),
+                                        child: Opacity(
+                                          opacity: v.clamp(0.0, 1.0),
                                           child: Transform.scale(
                                             scale: 0.55 + 0.45 * v,
                                             child: child,

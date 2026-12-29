@@ -498,8 +498,8 @@ class _FabState extends State<_FabBody> with _Springs<_FabBody> {
                     child: Align(
                       widthFactor: width.value.clamp(0, 1),
                       alignment: Alignment.centerLeft,
-                      child: FadeTransition(
-                        opacity: width.opacityAnimation((v) => (v - .25) / .55),
+                      child: Opacity(
+                        opacity: ((width.value - .25) / .55).clamp(0, 1),
                         child: child,
                       ),
                     ),
@@ -724,8 +724,8 @@ class _FabMenuPillState extends State<_FabMenuPill> {
     const r = BorderRadius.all(Radius.circular(22));
     return IgnorePointer(
       ignoring: p < .1,
-      child: FadeTransition(
-        opacity: AlwaysStoppedAnimation<double>(p.clamp(0.0, 1.0)),
+      child: Opacity(
+        opacity: p.clamp(0.0, 1.0),
         child: Transform.scale(
           scale: .78 + .22 * p,
           alignment: Alignment.bottomRight,

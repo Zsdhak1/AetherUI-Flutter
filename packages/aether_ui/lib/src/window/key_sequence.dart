@@ -11,7 +11,6 @@ import '../core/motion_effects.dart';
 import '../core/state_layer.dart';
 import '../foundation/icons.dart';
 import '../motion/controller.dart';
-import '../motion/opacity_animation.dart';
 import '../motion/spring_spec.dart';
 import '../theme/theme.dart';
 import '../tokens/typography.dart';
@@ -483,8 +482,8 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
                                   child: Align(
                                     widthFactor: v.clamp(0.0, 1.0),
                                     alignment: Alignment.center,
-                                    child: FadeTransition(
-                                      opacity: _clearSpring.opacityAnimation(),
+                                    child: Opacity(
+                                      opacity: v.clamp(0.0, 1.0),
                                       child: Transform.scale(
                                         scale: 0.55 + 0.45 * v,
                                         child: child,

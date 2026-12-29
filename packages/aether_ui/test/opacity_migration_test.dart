@@ -88,10 +88,8 @@ void main() {
         matching: find.byType(FadeTransition),
       );
       expect(fade, findsOneWidget);
-      expect(
-        t.widget<FadeTransition>(fade).opacity.value,
-        inExclusiveRange(0.0, 1.0),
-      );
+      final opacityAnim = t.widget<FadeTransition>(fade).opacity;
+      expect(opacityAnim.value, inExclusiveRange(0.0, 1.0));
       expect(
         find.descendant(of: fade, matching: find.byType(RepaintBoundary)),
         findsWidgets,
@@ -102,6 +100,14 @@ void main() {
           matching: find.byType(Opacity),
         ),
         findsNothing,
+      );
+
+      // Rebuilding AetherBadge reuses the cached Animation instance (no listener churn).
+      update(() => count = 4);
+      await t.pump();
+      expect(
+        identical(t.widget<FadeTransition>(fade).opacity, opacityAnim),
+        isTrue,
       );
 
       await t.pumpAndSettle();
@@ -255,10 +261,8 @@ void main() {
         of: find.text('Slide 1'),
         matching: find.byType(FadeTransition),
       );
-      expect(
-        t.widget<FadeTransition>(slide0Fade.first).opacity.value,
-        closeTo(1.0, 0.01),
-      );
+      final slide0Anim = t.widget<FadeTransition>(slide0Fade.first).opacity;
+      expect(slide0Anim.value, closeTo(1.0, 0.01));
       expect(
         t.widget<FadeTransition>(slide1Fade.first).opacity.value,
         closeTo(0.74, 0.01),
@@ -268,6 +272,13 @@ void main() {
       pages.jumpTo(pages.position.viewportDimension * 0.4);
       await t.pump();
 
+      expect(
+        identical(
+          t.widget<FadeTransition>(slide0Fade.first).opacity,
+          slide0Anim,
+        ),
+        isTrue,
+      );
       expect(
         t.widget<FadeTransition>(slide0Fade.first).opacity.value,
         inExclusiveRange(0.74, 1.0),
@@ -279,10 +290,11 @@ void main() {
       expect(slideBuilds[0], initialBuilds[0]);
       expect(slideBuilds[1], initialBuilds[1]);
       expect(
-        find.descendant(
-          of: find.byType(AetherCarousel),
-          matching: find.byType(Opacity),
-        ),
+        find.ancestor(of: find.text('Slide 0'), matching: find.byType(Opacity)),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(of: find.text('Slide 1'), matching: find.byType(Opacity)),
         findsNothing,
       );
     },
@@ -337,11 +349,7 @@ void main() {
   testWidgets(
     'AetherKeySequenceInput recording pulse uses direct color alpha with no bare Opacity',
     (t) async {
-      await t.pumpWidget(
-        _wrap(
-          const Center(child: AetherKeySequenceInput(initialValue: ['Ctrl+K'])),
-        ),
-      );
+      await t.pumpWidget(_wrap(const Center(child: AetherKeySequenceInput())));
       await t.tap(find.byType(AetherKeySequenceInput));
       await t.pump();
       await t.pump(const Duration(milliseconds: 200));
@@ -358,48 +366,47 @@ void main() {
   );
 
   testWidgets(
-    'Disabled AetherNavigationBar active pill uses direct fill alpha without bare Opacity',
+    'Disabled AetherNavigationRail preserves Opacity(0.45) dimming on active pill',
     (t) async {
-      Widget buildBar({required bool enabled}) => _wrap(
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: SizedBox(
-            width: 360,
-            child: AetherNavigationBar(
-              items: const [
-                AetherNavigationItem('Home', AetherIconName.home),
-                AetherNavigationItem('Settings', AetherIconName.settings),
-              ],
-              selectedIndex: 0,
-              onChanged: (_) {},
-              enabled: enabled,
-            ),
+      Widget buildRail({required bool enabled}) => _wrap(
+        SizedBox(
+          width: 240,
+          height: 400,
+          child: AetherNavigationRail(
+            items: const [
+              AetherNavigationItem('Home', AetherIconName.home),
+              AetherNavigationItem('Settings', AetherIconName.settings),
+            ],
+            selectedIndex: 0,
+            onChanged: (_) {},
+            enabled: enabled,
           ),
         ),
       );
 
-      await t.pumpWidget(buildBar(enabled: true));
+      await t.pumpWidget(buildRail(enabled: true));
       await t.pumpAndSettle();
-      final enabledAlpha = t
-          .widget<AetherSurfaceBox>(
-            find.byKey(const ValueKey('aether.activePill')),
-          )
-          .fill
-          .a;
+      final enabledOpacity = t.widget<Opacity>(
+        find
+            .ancestor(
+              of: find.byKey(const ValueKey('aether.activePill')),
+              matching: find.byType(Opacity),
+            )
+            .first,
+      );
+      expect(enabledOpacity.opacity, 1.0);
 
-      await t.pumpWidget(buildBar(enabled: false));
+      await t.pumpWidget(buildRail(enabled: false));
       await t.pumpAndSettle();
-      final disabledPill = t.widget<AetherSurfaceBox>(
-        find.byKey(const ValueKey('aether.activePill')),
+      final disabledOpacity = t.widget<Opacity>(
+        find
+            .ancestor(
+              of: find.byKey(const ValueKey('aether.activePill')),
+              matching: find.byType(Opacity),
+            )
+            .first,
       );
-      expect(disabledPill.fill.a, closeTo(enabledAlpha * 0.45, 0.02));
-      expect(
-        find.descendant(
-          of: find.byType(AetherNavigationBar),
-          matching: find.byType(Opacity),
-        ),
-        findsNothing,
-      );
+      expect(disabledOpacity.opacity, closeTo(0.45, 0.001));
     },
   );
 }

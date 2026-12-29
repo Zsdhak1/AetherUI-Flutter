@@ -582,40 +582,36 @@ class _AetherDialogState extends State<AetherDialog> {
                   }
                   return Transform.translate(
                     offset: Offset(owner.shakeOffset, riseY),
-                    child: FadeTransition(
-                      opacity: AlwaysStoppedAnimation<double>(
-                        opacity.clamp(0.0, 1.0),
-                      ),
+                    child: Opacity(
+                      opacity: opacity.clamp(0.0, 1.0),
                       child: Transform.scale(scale: scale, child: child),
                     ),
                   );
                 },
-                child: RepaintBoundary(
-                  child: Semantics(
-                    scopesRoute: true,
-                    explicitChildNodes: true,
-                    child: ListenableBuilder(
-                      listenable: owner.width,
-                      builder: (ctx, _) => _buildDialogSurface(
-                        context: ctx,
-                        width: widget.width,
-                        progress: owner.width.value,
-                        travel: owner.width.value - 1,
-                        header: resolvedHeader,
-                        body: widget.body,
-                        destructive: widget.destructive,
-                        footer:
-                            widget.footer ??
-                            _Actions(
-                              c,
-                              widget.destructive,
-                              widget.acceptLoading,
-                              widget.acceptText,
-                              widget.cancelText,
-                              widget.onAccept,
-                              widget.onCancel,
-                            ),
-                      ),
+                child: Semantics(
+                  scopesRoute: true,
+                  explicitChildNodes: true,
+                  child: ListenableBuilder(
+                    listenable: owner.width,
+                    builder: (ctx, _) => _buildDialogSurface(
+                      context: ctx,
+                      width: widget.width,
+                      progress: owner.width.value,
+                      travel: owner.width.value - 1,
+                      header: resolvedHeader,
+                      body: widget.body,
+                      destructive: widget.destructive,
+                      footer:
+                          widget.footer ??
+                          _Actions(
+                            c,
+                            widget.destructive,
+                            widget.acceptLoading,
+                            widget.acceptText,
+                            widget.cancelText,
+                            widget.onAccept,
+                            widget.onCancel,
+                          ),
                     ),
                   ),
                 ),
@@ -717,33 +713,29 @@ class _AetherDialogRoute<T> extends PopupRoute<T> {
               alignment: Alignment.bottomCenter,
               child: FractionalTranslation(
                 translation: Offset(0, 1 - slideP),
-                child: FadeTransition(
-                  opacity: AlwaysStoppedAnimation<double>(
-                    math.min(1.0, slideP * 2.2).clamp(0.0, 1.0),
-                  ),
-                  child: RepaintBoundary(
-                    child: Semantics(
-                      scopesRoute: true,
-                      explicitChildNodes: true,
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: _buildDialogSurface(
-                          context: ctx,
-                          width: screen.width,
-                          progress: slideP,
-                          travel: slideP - 1,
-                          padding: effectivePadding,
-                          destructive: destructive,
-                          borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(corner),
-                          ),
-                          showDragHandle: true,
-                          bottomSafeArea: true,
-                          maxHeight: maxH,
-                          header: header,
-                          body: child!,
-                          footer: footer,
+                child: Opacity(
+                  opacity: math.min(1.0, slideP * 2.2).clamp(0.0, 1.0),
+                  child: Semantics(
+                    scopesRoute: true,
+                    explicitChildNodes: true,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: _buildDialogSurface(
+                        context: ctx,
+                        width: screen.width,
+                        progress: slideP,
+                        travel: slideP - 1,
+                        padding: effectivePadding,
+                        destructive: destructive,
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(corner),
                         ),
+                        showDragHandle: true,
+                        bottomSafeArea: true,
+                        maxHeight: maxH,
+                        header: header,
+                        body: child!,
+                        footer: footer,
                       ),
                     ),
                   ),
@@ -789,29 +781,25 @@ class _AetherDialogRoute<T> extends PopupRoute<T> {
             child: Center(
               child: Transform.translate(
                 offset: Offset(0, riseY),
-                child: FadeTransition(
-                  opacity: AlwaysStoppedAnimation<double>(
-                    opacity.clamp(0.0, 1.0),
-                  ),
+                child: Opacity(
+                  opacity: opacity.clamp(0.0, 1.0),
                   child: Transform.scale(
                     scale: scale,
-                    child: RepaintBoundary(
-                      child: Semantics(
-                        scopesRoute: true,
-                        explicitChildNodes: true,
-                        child: Material(
-                          type: MaterialType.transparency,
-                          child: _buildDialogSurface(
-                            context: ctx,
-                            width: effectiveWidth,
-                            progress: surfaceP,
-                            travel: surfaceP - 1,
-                            padding: effectivePadding,
-                            destructive: destructive,
-                            header: header,
-                            body: child!,
-                            footer: footer,
-                          ),
+                    child: Semantics(
+                      scopesRoute: true,
+                      explicitChildNodes: true,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: _buildDialogSurface(
+                          context: ctx,
+                          width: effectiveWidth,
+                          progress: surfaceP,
+                          travel: surfaceP - 1,
+                          padding: effectivePadding,
+                          destructive: destructive,
+                          header: header,
+                          body: child!,
+                          footer: footer,
                         ),
                       ),
                     ),
@@ -1279,7 +1267,7 @@ class _TooltipState extends State<AetherTooltip> {
         );
         return ListenableBuilder(
           listenable: owner.width,
-          child: RepaintBoundary(child: tipCard),
+          child: tipCard,
           builder: (_, child) {
             final raw = owner.width.value.clamp(0.0, 1.0);
             final closing = owner.isClosing;
@@ -1310,10 +1298,8 @@ class _TooltipState extends State<AetherTooltip> {
                 travel: travel,
                 caretState: _caretState,
               ),
-              child: FadeTransition(
-                opacity: AlwaysStoppedAnimation<double>(
-                  opacity.clamp(0.0, 1.0),
-                ),
+              child: Opacity(
+                opacity: opacity.clamp(0.0, 1.0),
                 child: Transform.scale(scale: scale, child: child),
               ),
             );

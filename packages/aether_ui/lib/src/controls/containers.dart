@@ -781,23 +781,17 @@ class _ExpanderState extends State<AetherExpander>
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  FadeTransition(
-                    opacity: AlwaysStoppedAnimation<double>(
-                      (openFrac * 2.0).clamp(0.0, 1.0),
-                    ),
+                  Opacity(
+                    opacity: (openFrac * 2.0).clamp(0.0, 1.0),
                     child: const AetherDivider(),
                   ),
                   ClipRect(
                     child: Align(
                       alignment: Alignment.topCenter,
                       heightFactor: math.max(0, height.value),
-                      child: FadeTransition(
-                        opacity: AlwaysStoppedAnimation<double>(
-                          (openFrac * 1.35).clamp(0.0, 1.0),
-                        ),
-                        child: RepaintBoundary(
-                          child: ExcludeFocus(excluding: !open, child: child!),
-                        ),
+                      child: Opacity(
+                        opacity: (openFrac * 1.35).clamp(0.0, 1.0),
+                        child: ExcludeFocus(excluding: !open, child: child!),
                       ),
                     ),
                   ),

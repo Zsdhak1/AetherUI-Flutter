@@ -298,12 +298,11 @@ void main() {
     final far = find.text('3');
     expect(
       t
-          .widgetList<FadeTransition>(
-            find.ancestor(of: far, matching: find.byType(FadeTransition)),
+          .widgetList<Opacity>(
+            find.ancestor(of: far, matching: find.byType(Opacity)),
           )
           .first
-          .opacity
-          .value,
+          .opacity,
       closeTo(.32, .001),
     );
     expect(
@@ -339,15 +338,11 @@ void main() {
     );
     expect(
       t
-          .widgetList<FadeTransition>(
-            find.ancestor(
-              of: find.text('2'),
-              matching: find.byType(FadeTransition),
-            ),
+          .widgetList<Opacity>(
+            find.ancestor(of: find.text('2'), matching: find.byType(Opacity)),
           )
           .first
-          .opacity
-          .value,
+          .opacity,
       .28,
     );
     expect(

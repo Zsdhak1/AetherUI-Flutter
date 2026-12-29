@@ -786,7 +786,6 @@ class _HeaderCellState<T> extends State<_HeaderCell<T>> {
     return SizedBox(
       width: widget.width,
       height: double.infinity,
-      // Static group-alpha over composite draggable header subtree.
       child: Opacity(
         opacity: widget.isDragging ? 0.55 : 1.0,
         child: Row(

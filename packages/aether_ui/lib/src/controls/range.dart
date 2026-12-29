@@ -299,54 +299,52 @@ class _RangeState extends State<AetherRangeSlider>
             child: IgnorePointer(
               child: FractionalTranslation(
                 translation: const Offset(-.5, 0),
-                child: FadeTransition(
-                  opacity: AlwaysStoppedAnimation<double>(prog),
+                child: Opacity(
+                  opacity: prog,
                   child: Transform.scale(
                     scale: .82 + prog * .18,
                     alignment: Alignment.bottomCenter,
-                    child: RepaintBoundary(
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        alignment: Alignment.bottomCenter,
-                        children: [
-                          AetherElevationShadow(
-                            elevation: 2,
-                            borderRadius: BorderRadius.circular(radiusSm),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.bottomCenter,
+                      children: [
+                        AetherElevationShadow(
+                          elevation: 2,
+                          borderRadius: BorderRadius.circular(radiusSm),
+                          child: Container(
+                            constraints: BoxConstraints(
+                              minWidth: minWidth,
+                              minHeight: 22,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.inverseSurface,
+                              borderRadius: BorderRadius.circular(radiusSm),
+                            ),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: padH,
+                              vertical: 3,
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              text,
+                              maxLines: 1,
+                              softWrap: false,
+                              style: bubbleStyle,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: -3,
+                          child: Transform.rotate(
+                            angle: math.pi / 4,
                             child: Container(
-                              constraints: BoxConstraints(
-                                minWidth: minWidth,
-                                minHeight: 22,
-                              ),
-                              decoration: BoxDecoration(
-                                color: c.inverseSurface,
-                                borderRadius: BorderRadius.circular(radiusSm),
-                              ),
-                              padding: EdgeInsets.symmetric(
-                                horizontal: padH,
-                                vertical: 3,
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                text,
-                                maxLines: 1,
-                                softWrap: false,
-                                style: bubbleStyle,
-                              ),
+                              width: 6,
+                              height: 6,
+                              color: c.inverseSurface,
                             ),
                           ),
-                          Positioned(
-                            bottom: -3,
-                            child: Transform.rotate(
-                              angle: math.pi / 4,
-                              child: Container(
-                                width: 6,
-                                height: 6,
-                                color: c.inverseSurface,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

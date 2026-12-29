@@ -142,10 +142,8 @@ class _Rail extends State<AetherNavigationRail> {
               Positioned(
                 left: ((innerW - 28) * 0.5).roundToDouble(),
                 top: 4,
-                child: FadeTransition(
-                  opacity: AlwaysStoppedAnimation<double>(
-                    (widget.collapsible ? labelOpacity : 1.0).clamp(0.0, 1.0),
-                  ),
+                child: Opacity(
+                  opacity: widget.collapsible ? labelOpacity : 1.0,
                   child: Container(
                     width: 28,
                     height: 28,
@@ -170,10 +168,8 @@ class _Rail extends State<AetherNavigationRail> {
                 top: 0,
                 bottom: 0,
                 width: math.max(0.0, toggleLeftLimit - titleX - 6),
-                child: FadeTransition(
-                  opacity: AlwaysStoppedAnimation<double>(
-                    (widget.collapsible ? labelOpacity : 1.0).clamp(0.0, 1.0),
-                  ),
+                child: Opacity(
+                  opacity: widget.collapsible ? labelOpacity : 1.0,
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,14 +308,8 @@ class _Rail extends State<AetherNavigationRail> {
                                               ),
                                               right: 8,
                                               bottom: 4,
-                                              child: FadeTransition(
-                                                opacity:
-                                                    AlwaysStoppedAnimation<
-                                                      double
-                                                    >(
-                                                      (labelOpacity * 0.85)
-                                                          .clamp(0.0, 1.0),
-                                                    ),
+                                              child: Opacity(
+                                                opacity: labelOpacity * 0.85,
                                                 child: Text(
                                                   widget.items[i].section!,
                                                   maxLines: 1,
@@ -338,14 +328,8 @@ class _Rail extends State<AetherNavigationRail> {
                                             ),
                                           if (1.0 - labelOpacity > 0.02)
                                             Center(
-                                              child: FadeTransition(
-                                                opacity:
-                                                    AlwaysStoppedAnimation<
-                                                      double
-                                                    >(
-                                                      (1.0 - labelOpacity)
-                                                          .clamp(0.0, 1.0),
-                                                    ),
+                                              child: Opacity(
+                                                opacity: 1.0 - labelOpacity,
                                                 child: SizedBox(
                                                   width: math.min(
                                                     20,
@@ -399,16 +383,8 @@ class _Rail extends State<AetherNavigationRail> {
                                           ),
                                           if (p > .22)
                                             Expanded(
-                                              child: FadeTransition(
-                                                opacity:
-                                                    AlwaysStoppedAnimation<
-                                                      double
-                                                    >(
-                                                      labelOpacity.clamp(
-                                                        0.0,
-                                                        1.0,
-                                                      ),
-                                                    ),
+                                              child: Opacity(
+                                                opacity: labelOpacity,
                                                 child: Text(
                                                   item.label,
                                                   maxLines: 1,
@@ -695,6 +671,10 @@ class _TabButtonState extends State<AetherTabButton> {
     ),
   );
   final _opacity = AetherTimedScalar(1.0);
+  late final Animation<double> _opacityAnim = ListenableOpacityAnimation(
+    _opacity,
+    () => _opacity.value,
+  );
   final _fgColor = AetherTimedColor(const Color(0xFFFFFFFF));
   final _stateOpacity = AetherTimedScalar(0.0);
   bool _primed = false;
@@ -810,7 +790,7 @@ class _TabButtonState extends State<AetherTabButton> {
     final stateBase = isSelected ? accent : c.onSurface;
 
     final inner = FadeTransition(
-      opacity: ListenableOpacityAnimation(_opacity, () => _opacity.value),
+      opacity: _opacityAnim,
       child: MotionTransform(
         motion: _pressSpring,
         matrix: (s) => centeredMatrix(s, _pressSpring.value),

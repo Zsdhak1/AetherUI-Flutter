@@ -70,6 +70,20 @@ class _DrawerState extends State<AetherDrawer> {
   late double _extent = _isHorizontalEdge ? widget.height : widget.width;
   bool _resizeHover = false;
   bool _resizing = false;
+  bool _reduced = false;
+  AetherSpringController? _cachedProgress;
+  Animation<double>? _drawerOpacity;
+
+  Animation<double> _opacityForProgress(AetherSpringController p) {
+    if (!identical(_cachedProgress, p) || _drawerOpacity == null) {
+      _cachedProgress = p;
+      _drawerOpacity = ListenableOpacityAnimation(
+        p,
+        () => _reduced ? 1.0 : (p.value - 0.15) / 0.85,
+      );
+    }
+    return _drawerOpacity!;
+  }
 
   AetherOverlayController get handle => widget.controller ?? local;
   AetherDrawerEdge get _edge =>
@@ -86,6 +100,7 @@ class _DrawerState extends State<AetherDrawer> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final reduced = AetherTheme.motionOf(context).reduceMotion;
+    _reduced = reduced;
     _iconPop.reduceMotion = reduced;
     _pillExtent.reduceMotion = reduced;
     _pillOpacity.reduceMotion = reduced;
@@ -330,10 +345,7 @@ class _DrawerState extends State<AetherDrawer> {
               _buildHeader(context, c, control),
               Expanded(
                 child: FadeTransition(
-                  opacity: ListenableOpacityAnimation(
-                    p,
-                    () => reduced ? 1.0 : (p.value - 0.15) / 0.85,
-                  ),
+                  opacity: _opacityForProgress(p),
                   child: RepaintBoundary(child: widget.drawer),
                 ),
               ),
@@ -739,6 +751,9 @@ class _SidePanelState extends State<AetherSidePanel> {
     value: widget.open ? 1.0 : 0.0,
     spec: AetherMotionTokens.sheetSmooth,
   );
+  late final Animation<double> _panelOpacity = _spring.opacityAnimation(
+    (v) => v / 0.25,
+  );
   late double _currentWidth = widget.resizable
       ? widget.width.clamp(widget.minWidth, widget.maxWidth)
       : widget.width;
@@ -948,7 +963,7 @@ class _SidePanelState extends State<AetherSidePanel> {
       return Padding(
         padding: margin,
         child: FadeTransition(
-          opacity: _spring.opacityAnimation((v) => v / 0.25),
+          opacity: _panelOpacity,
           child: MotionTransform(
             motion: _spring,
             matrix: (_) => Matrix4.translationValues(
@@ -1699,10 +1714,8 @@ class _SplitHandleState extends State<_SplitHandle> {
         child: SizedBox(
           width: horizontal ? widget.slotExtent : null,
           height: horizontal ? null : widget.slotExtent,
-          child: FadeTransition(
-            opacity: AlwaysStoppedAnimation<double>(
-              widget.opacityFactor.clamp(0.0, 1.0),
-            ),
+          child: Opacity(
+            opacity: widget.opacityFactor,
             child: LayoutBuilder(
               builder: (_, box) {
                 final cross = horizontal ? box.maxHeight : box.maxWidth;

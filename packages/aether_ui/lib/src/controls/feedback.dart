@@ -199,7 +199,7 @@ class _InlineAlertState extends State<AetherInlineAlert>
     );
     return ListenableBuilder(
       listenable: _collapse,
-      child: RepaintBoundary(child: surface),
+      child: surface,
       builder: (_, child) {
         final v = reduced
             ? (_effectiveOpen ? 1.0 : 0.0)
@@ -213,10 +213,7 @@ class _InlineAlertState extends State<AetherInlineAlert>
             alignment: Alignment.topCenter,
             child: IgnorePointer(
               ignoring: !_effectiveOpen,
-              child: FadeTransition(
-                opacity: AlwaysStoppedAnimation<double>(v),
-                child: child,
-              ),
+              child: Opacity(opacity: v, child: child),
             ),
           ),
         );
@@ -251,6 +248,10 @@ class _EmptyStateState extends State<AetherEmptyState>
         dampingRatio: 0.72,
       ),
     );
+  late final Animation<double> _entranceOpacity = ListenableOpacityAnimation(
+    _entrance,
+    () => reduced ? (widget.visible ? 1.0 : 0.0) : _entrance.value,
+  );
   bool _initialized = false;
 
   @override
@@ -319,10 +320,7 @@ class _EmptyStateState extends State<AetherEmptyState>
     );
     return ClipRect(
       child: FadeTransition(
-        opacity: ListenableOpacityAnimation(
-          _entrance,
-          () => reduced ? (widget.visible ? 1.0 : 0.0) : _entrance.value,
-        ),
+        opacity: _entranceOpacity,
         child: MotionTransform(
           motion: _entrance,
           matrix: (s) {
@@ -913,16 +911,13 @@ class _ToastBannerState extends State<AetherToastBanner>
         final angleRad = _swipeRotationDeg * math.pi / 180.0;
         return IgnorePointer(
           ignoring: !_effectiveOpen,
-          child: FadeTransition(
-            opacity: AlwaysStoppedAnimation<double>(opacity),
+          child: Opacity(
+            opacity: opacity,
             child: Transform.translate(
               offset: Offset(_swipeX, enterY + _hoverY.value),
               child: Transform.rotate(
                 angle: angleRad,
-                child: Transform.scale(
-                  scale: scale,
-                  child: RepaintBoundary(child: child),
-                ),
+                child: Transform.scale(scale: scale, child: child),
               ),
             ),
           ),
@@ -1445,14 +1440,11 @@ class _ToastState extends State<_ToastSlot> with _Springs<_ToastSlot> {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                FadeTransition(
-                  opacity: AlwaysStoppedAnimation<double>(opacity),
+                Opacity(
+                  opacity: opacity,
                   child: Transform.translate(
                     offset: Offset(0, visualY),
-                    child: Transform.scale(
-                      scale: visualScale,
-                      child: RepaintBoundary(child: child),
-                    ),
+                    child: Transform.scale(scale: visualScale, child: child),
                   ),
                 ),
                 if (n.repeatCount > 1)
@@ -1462,8 +1454,8 @@ class _ToastState extends State<_ToastSlot> with _Springs<_ToastSlot> {
                     child: IgnorePointer(
                       child: ListenableBuilder(
                         listenable: _motionSync.notifier,
-                        builder: (_, badge) => FadeTransition(
-                          opacity: AlwaysStoppedAnimation<double>(opacity),
+                        builder: (_, badge) => Opacity(
+                          opacity: opacity,
                           child: Transform.translate(
                             offset: Offset(
                               _motionSync.swipeX,

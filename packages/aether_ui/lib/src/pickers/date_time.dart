@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../aether_ui.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
-import '../motion/opacity_animation.dart';
 
 enum AetherDateTimeMode { date, time, dateTime }
 
@@ -613,11 +612,8 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
                                             handle.close();
                                             widget.onClear?.call();
                                           },
-                                          child: FadeTransition(
-                                            opacity:
-                                                AlwaysStoppedAnimation<double>(
-                                                  cv.clamp(0.0, 1.0),
-                                                ),
+                                          child: Opacity(
+                                            opacity: cv.clamp(0.0, 1.0),
                                             child: Transform.scale(
                                               scale: math.max(0.0, cv),
                                               child: SizedBox.square(
@@ -931,31 +927,26 @@ class _BodyState extends State<_Body> {
             ),
           ClipRect(
             child: ListenableBuilder(
-              listenable: slide,
+              listenable: Listenable.merge([slide, op]),
               builder: (context, child) => Transform.translate(
                 key: const ValueKey('calendarKick'),
                 offset: Offset(slide.value, 0),
-                child: FadeTransition(
-                  opacity: op.opacityAnimation(),
-                  child: child,
-                ),
+                child: Opacity(opacity: op.value.clamp(0.0, 1.0), child: child),
               ),
-              child: RepaintBoundary(
-                child: _CalendarGrid(
-                  key: ValueKey(months),
-                  months: months,
-                  start: months ? 0 : start,
-                  count: months ? 12 : count,
-                  selected: months ? d.month : d.day,
-                  onPick: (n) {
-                    if (months) {
-                      months = false;
-                      change(w._change(d, month: n));
-                    } else {
-                      change(w._change(d, day: n));
-                    }
-                  },
-                ),
+              child: _CalendarGrid(
+                key: ValueKey(months),
+                months: months,
+                start: months ? 0 : start,
+                count: months ? 12 : count,
+                selected: months ? d.month : d.day,
+                onPick: (n) {
+                  if (months) {
+                    months = false;
+                    change(w._change(d, month: n));
+                  } else {
+                    change(w._change(d, day: n));
+                  }
+                },
               ),
             ),
           ),

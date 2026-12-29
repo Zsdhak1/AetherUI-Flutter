@@ -404,32 +404,28 @@ class _Picker extends State<AetherColorPicker> {
               left: (size - 28) * 0.5,
               top: -28 - 10 + (1.0 - previewProg) * 6.0,
               child: IgnorePointer(
-                child: FadeTransition(
-                  opacity: AlwaysStoppedAnimation<double>(
-                    previewProg.clamp(0.0, 1.0),
-                  ),
+                child: Opacity(
+                  opacity: previewProg.clamp(0.0, 1.0),
                   child: Transform.scale(
                     alignment: Alignment.bottomCenter,
                     scale: 0.78 + previewProg * 0.22,
-                    child: RepaintBoundary(
-                      child: AetherElevationShadow(
-                        elevation: 3,
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: color.withValues(alpha: 1),
-                            border: Border.all(color: Colors.white, width: 2.5),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x44000000),
-                                spreadRadius: 1,
-                                blurRadius: 0,
-                              ),
-                            ],
-                          ),
+                    child: AetherElevationShadow(
+                      elevation: 3,
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: color.withValues(alpha: 1),
+                          border: Border.all(color: Colors.white, width: 2.5),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x44000000),
+                              spreadRadius: 1,
+                              blurRadius: 0,
+                            ),
+                          ],
                         ),
                       ),
                     ),

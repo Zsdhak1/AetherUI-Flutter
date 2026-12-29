@@ -496,30 +496,31 @@ class _StripState extends State<_Strip> {
             ),
           Positioned.fromRect(
             rect: rect,
-            child: AetherSurfaceBox(
-              key: const ValueKey('aether.activePill'),
-              lab: lab,
-              origin: rect.topLeft,
-              borderRadius: pillRadius,
-              fill: widget.enabled
-                  ? color
-                  : color.withValues(alpha: color.a * 0.45),
-              height: .65,
-              travel: grab.clamp(0.0, 1.0),
-              motion: magnet.offset,
-              child: showRailAccent
-                  ? Align(
-                      alignment: Alignment.centerLeft,
-                      child: Container(
-                        width: 3,
-                        height: math.max(10, (h * 0.56).roundToDouble()),
-                        decoration: BoxDecoration(
-                          color: accent,
-                          borderRadius: BorderRadius.circular(1.5),
+            child: Opacity(
+              opacity: widget.enabled ? 1.0 : 0.45,
+              child: AetherSurfaceBox(
+                key: const ValueKey('aether.activePill'),
+                lab: lab,
+                origin: rect.topLeft,
+                borderRadius: pillRadius,
+                fill: color,
+                height: .65,
+                travel: grab.clamp(0.0, 1.0),
+                motion: magnet.offset,
+                child: showRailAccent
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          width: 3,
+                          height: math.max(10, (h * 0.56).roundToDouble()),
+                          decoration: BoxDecoration(
+                            color: accent,
+                            borderRadius: BorderRadius.circular(1.5),
+                          ),
                         ),
-                      ),
-                    )
-                  : null,
+                      )
+                    : null,
+              ),
             ),
           ),
         ],

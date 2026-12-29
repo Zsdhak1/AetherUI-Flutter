@@ -48,6 +48,9 @@ class AetherBadge extends StatefulWidget {
 class _BadgeState extends State<AetherBadge>
     with SingleTickerProviderStateMixin, _Springs<AetherBadge> {
   late final appear = spring(widget.visible ? 1 : 0), bump = spring(1);
+  late final Animation<double> _appearOpacity = appear.opacityAnimation(
+    (v) => v * 1.4,
+  );
   late final pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1500),
@@ -142,7 +145,7 @@ class _BadgeState extends State<AetherBadge>
         w.followOffset,
       ),
       child: FadeTransition(
-        opacity: appear.opacityAnimation((v) => v * 1.4),
+        opacity: _appearOpacity,
         child: RepaintBoundary(
           child: AetherSurfaceBox(
             lab: lab,

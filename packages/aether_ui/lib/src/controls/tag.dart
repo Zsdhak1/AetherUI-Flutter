@@ -176,8 +176,8 @@ class _TagState extends State<AetherTag> with _Springs<AetherTag> {
                             child: OverflowBox(
                               maxWidth: glyph,
                               maxHeight: glyph,
-                              child: FadeTransition(
-                                opacity: check.opacityAnimation(),
+                              child: Opacity(
+                                opacity: prog,
                                 child: Transform.scale(
                                   scale: .45 + .55 * prog,
                                   child: AetherIcon(

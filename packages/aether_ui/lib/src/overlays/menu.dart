@@ -756,16 +756,14 @@ Widget _buildMenuIconWidget(
   required Color color,
   required bool disabled,
 }) {
-  final resolvedColor = disabled
-      ? color.withValues(alpha: color.a * 0.38)
-      : color;
-  return IconTheme.merge(
-    data: IconThemeData(size: size, color: resolvedColor, opacity: 1.0),
+  final themed = IconTheme.merge(
+    data: IconThemeData(size: size, color: color, opacity: 1.0),
     child: SizedBox.square(
       dimension: size,
       child: Center(child: child),
     ),
   );
+  return disabled ? Opacity(opacity: 0.38, child: themed) : themed;
 }
 
 class _Check extends StatefulWidget {
@@ -781,6 +779,7 @@ class _CheckState extends State<_Check> {
     value: widget.checked ? 1.0 : 0.0,
     spec: _spec(1000, .66),
   );
+  late final Animation<double> _checkOpacity = scale.opacityAnimation();
 
   @override
   void didUpdateWidget(_Check old) {
@@ -805,7 +804,7 @@ class _CheckState extends State<_Check> {
   @override
   Widget build(BuildContext context) {
     return FadeTransition(
-      opacity: scale.opacityAnimation(),
+      opacity: _checkOpacity,
       child: MotionTransform(
         motion: scale,
         matrix: (s) => centeredMatrix(s, 0.45 + 0.55 * scale.value),
