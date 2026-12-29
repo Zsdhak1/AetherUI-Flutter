@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../aether_ui.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
+import '../interaction/interactive_surface.dart';
 
 class AetherTreeNode<T> {
   AetherTreeNode({
@@ -235,14 +236,14 @@ class _AetherTreeViewDelegateState extends State<AetherTreeViewDelegate> {
     return Semantics(
       selected: widget.selected,
       expanded: widget.onToggle == null ? null : widget.expanded,
-      child: MouseRegion(
+      child: AetherInteractiveSurface.hover(
+        enabled: widget.enabled,
         cursor: widget.enabled
             ? SystemMouseCursors.click
             : SystemMouseCursors.basic,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() {
-          _hovered = false;
-          _pressed = false;
+        onHoverChanged: (hovered) => setState(() {
+          _hovered = hovered;
+          if (!hovered) _pressed = false;
         }),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -574,9 +575,10 @@ class _Tree<T> extends State<AetherTreeView<T>> {
       duration: const Duration(milliseconds: 120),
       curve: Curves.easeOutCubic,
     );
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
+    return AetherInteractiveSurface.hover(
+      onHoverChanged: (hovered) {
+        if (_hovered != hovered) setState(() => _hovered = hovered);
+      },
       child: Focus(
         focusNode: focus,
         onFocusChange: (v) {

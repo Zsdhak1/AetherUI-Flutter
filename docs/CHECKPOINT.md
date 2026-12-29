@@ -1,5 +1,14 @@
 # AetherUI-Flutter 进度检查点
 
+## Aether Studio 0.2.1+5 · 排版与协作整合
+
+- 基于 9174665 及 AetherStudio-overnight-10.patch。原补丁共 20 个文件，已在临时索引校验并合入工作区。初次合并后 Studio 61 项测试通过。
+- 保留 24 个组件、6 个组合块、拖动测距、基准对齐、指定间距与网格。在此基础上整合持续流式布局、图层和页面拖排、跨文档剪贴板、按页视口、批量 PNG 导出、外部文件变更保护及中文命令面板。
+- 修正固定间距组合缩放和等宽时的尺寸漂移，长按方向键合并为一次撤销。MCP 的 apply_edits 可提交 flow 指令，仍受完整选区、版本、图层保护和人工审阅约束。变更清单展示前后数值。
+- Flutter 离屏实测截图使用模拟数据：[流式布局](studio-flow-editor.png)、[间距](studio-measurement.png)、[审阅](studio-changes.png)、[命令搜索](studio-commands.png)。示例文件见 apps/studio/examples。
+- 验证通过：工作区静态分析，Studio 66 项，导出 Dart 独立测试 2 项，aether_ui 1463 项、aether_window 16 项、Gallery 42 项。Studio Windows x64 Release、Gallery Windows Debug 构建通过。未接管真实桌面，系统剪贴板和文件选择器采用测试替身。未在实机验证触控板或多显示器。单层自动布局不支持嵌套或换行。
+
+
 ## Aether Studio 0.1.2+3 · 删除与剪切修复
 
 - 已复现单选删除时的 Concurrent modification during iteration。无显式 ids 时，操作目标与选区原先共用同一集合。现先复制目标 ID，再更新图层和选区。

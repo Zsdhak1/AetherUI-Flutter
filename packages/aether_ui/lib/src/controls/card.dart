@@ -34,7 +34,8 @@ class AetherCard extends StatefulWidget {
   State<AetherCard> createState() => _CardState();
 }
 
-class _CardState extends State<AetherCard> with _Springs<AetherCard> {
+class _CardState extends State<AetherCard>
+    with AetherMotionChannelsMixin<AetherCard> {
   static final AetherSpringPair _selectBadgePair = (
     enter: AetherSpringSpec.withStiffnessAndDampingRatio(
       stiffness: 750,
@@ -299,9 +300,9 @@ class _CardState extends State<AetherCard> with _Springs<AetherCard> {
       );
 
       if (w.onPressed == null) return cardBody;
-      return MouseRegion(
-        onEnter: (e) => _cursorPos.value = e.localPosition,
-        onHover: (e) => _cursorPos.value = e.localPosition,
+      return AetherInteractiveSurface.hover(
+        onPointerEnter: (e) => _cursorPos.value = e.localPosition,
+        onPointerHover: (e) => _cursorPos.value = e.localPosition,
         child: cardBody,
       );
     }
@@ -310,7 +311,7 @@ class _CardState extends State<AetherCard> with _Springs<AetherCard> {
     return Semantics(
       button: true,
       selected: w.selected,
-      child: _Action(
+      child: AetherInteractiveSurface(
         activate: w.onPressed,
         focusNode: w.focusNode,
         builder: (hover, down, focused) {

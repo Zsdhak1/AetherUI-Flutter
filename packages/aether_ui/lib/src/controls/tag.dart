@@ -33,7 +33,8 @@ class AetherTag extends StatefulWidget {
   State<AetherTag> createState() => _TagState();
 }
 
-class _TagState extends State<AetherTag> with _Springs<AetherTag> {
+class _TagState extends State<AetherTag>
+    with AetherMotionChannelsMixin<AetherTag> {
   late final press = spring(), check = spring(widget.checked ? 1 : 0);
   final _bgColor = AetherTimedColor(Colors.transparent);
   final _borderColor = AetherTimedColor(Colors.transparent);
@@ -115,7 +116,7 @@ class _TagState extends State<AetherTag> with _Springs<AetherTag> {
     check.drive(AetherMotionTokens.tagCheck, showAutoCheck && w.checked);
     final hairline = AetherTheme.hairlineOf(context);
     final rowGap = i == 0 ? 4.0 : 5.0;
-    final tagBody = _Action(
+    final tagBody = AetherInteractiveSurface(
       focusNode: w.focusNode,
       excludeFromSemantics: true,
       activate: activate,
@@ -225,12 +226,11 @@ class _TagState extends State<AetherTag> with _Springs<AetherTag> {
                       button: true,
                       label: 'Remove ${w.label}',
                       enabled: w.enabled,
-                      child: MouseRegion(
-                        onEnter: (_) {
-                          if (!_closeHover) setState(() => _closeHover = true);
-                        },
-                        onExit: (_) {
-                          if (_closeHover) setState(() => _closeHover = false);
+                      child: AetherInteractiveSurface.hover(
+                        onHoverChanged: (hovered) {
+                          if (_closeHover != hovered) {
+                            setState(() => _closeHover = hovered);
+                          }
                         },
                         child: Listener(
                           onPointerDown: close == null
@@ -251,7 +251,7 @@ class _TagState extends State<AetherTag> with _Springs<AetherTag> {
                               setState(() => _closePressed = false);
                             }
                           },
-                          child: _Action(
+                          child: AetherInteractiveSurface(
                             activate: close,
                             onDelete: close,
                             haptic: AetherHapticStyle.selection,

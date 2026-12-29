@@ -356,10 +356,13 @@ class _ListDetailPaneState extends State<AetherListDetailPane> {
             children: [
               SizedBox(width: effectiveW, child: widget.list),
               if (widget.resizable)
-                MouseRegion(
+                AetherInteractiveSurface.hover(
                   cursor: SystemMouseCursors.resizeColumn,
-                  onEnter: (_) => setState(() => _handleHovered = true),
-                  onExit: (_) => setState(() => _handleHovered = false),
+                  onHoverChanged: (hovered) {
+                    if (_handleHovered != hovered) {
+                      setState(() => _handleHovered = hovered);
+                    }
+                  },
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onHorizontalDragStart: (_) {

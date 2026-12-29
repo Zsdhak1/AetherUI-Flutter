@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../aether_ui.dart';
 import '../../surface_lab.dart';
+import '../interaction/interactive_surface.dart';
 
 part 'sheets.dart';
 part 'pages.dart';

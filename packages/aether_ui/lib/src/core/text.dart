@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../color/palette.dart';
 import '../foundation/icons.dart';
+import '../interaction/interactive_surface.dart';
 import '../theme/theme.dart';
 import '../tokens/typography.dart';
+import 'focus_ring.dart';
 import 'icon.dart';
 import 'state_layer.dart';
 import 'touch_hit_area.dart';
@@ -42,8 +44,6 @@ class AetherText extends StatefulWidget {
 
 class _AetherTextState extends State<AetherText> {
   bool _copiedRecently = false;
-  bool _hovered = false;
-  bool _pressed = false;
   Timer? _resetTimer;
 
   void _copy() {
@@ -103,28 +103,33 @@ class _AetherTextState extends State<AetherText> {
           ),
           AetherTouchHitArea(
             minHitSize: 24,
-            onTap: _copy,
-            onHover: (hovered) => setState(() => _hovered = hovered),
-            onPressedChanged: (pressed) => setState(() => _pressed = pressed),
             child: Semantics(
               button: true,
               label: _copiedRecently ? 'Copied' : 'Copy',
               child: SizedBox.square(
                 dimension: 20,
-                child: AetherStateLayer(
-                  hovered: _hovered,
-                  pressed: _pressed,
-                  color: colors.onSurface,
-                  borderRadius: const BorderRadius.all(Radius.circular(4)),
-                  child: Center(
-                    child: AetherIcon(
-                      _copiedRecently
-                          ? AetherIcons.check
-                          : AetherIcons.contentCopy,
-                      size: 13,
-                      color: _copiedRecently
-                          ? colors.primary
-                          : colors.onSurfaceVariant,
+                child: AetherInteractiveSurface(
+                  activate: _copy,
+                  excludeFromSemantics: true,
+                  builder: (hovered, pressed, focused) => AetherFocusRing(
+                    focused: focused,
+                    borderRadius: const BorderRadius.all(Radius.circular(4)),
+                    child: AetherStateLayer(
+                      hovered: hovered,
+                      pressed: pressed,
+                      color: colors.onSurface,
+                      borderRadius: const BorderRadius.all(Radius.circular(4)),
+                      child: Center(
+                        child: AetherIcon(
+                          _copiedRecently
+                              ? AetherIcons.check
+                              : AetherIcons.contentCopy,
+                          size: 13,
+                          color: _copiedRecently
+                              ? colors.primary
+                              : colors.onSurfaceVariant,
+                        ),
+                      ),
                     ),
                   ),
                 ),
