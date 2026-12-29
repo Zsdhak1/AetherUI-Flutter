@@ -299,7 +299,8 @@ class AetherBacklightStyle {
 /// Zero-layout underlight / backlight spill decorator.
 ///
 /// Renders indirect illumination behind [child], or as a sibling layer
-/// when [child] is null. The hidden emitter follows the live surface shape.
+/// when [child] is null. The hidden emitter follows the live surface shape,
+/// or an arbitrary closed contour supplied via [pathBuilder].
 class AetherBacklight extends StatefulWidget {
   const AetherBacklight({
     super.key,
@@ -311,6 +312,8 @@ class AetherBacklight extends StatefulWidget {
     this.inflateResolver,
     this.maxInflate = 0.0,
     this.superellipse = false,
+    this.pathBuilder,
+    this.pathKey,
     this.forceFallback = false,
     this.opaqueSurface = true,
     this.includeSemantics = true,
@@ -329,6 +332,18 @@ class AetherBacklight extends StatefulWidget {
   /// Extra room for [inflateResolver] at its peak, including overshoot.
   final double maxInflate;
   final bool superellipse;
+
+  /// Optional custom closed contour builder in local `Offset.zero & size`
+  /// coordinates (supports concave paths such as edge-docked G3 fillets).
+  ///
+  /// When non-null, overrides [borderRadius] / [superellipse] and routes
+  /// rendering through the contour mesh (GPU shader with `uContour = 1.0`
+  /// or Canvas fallback) instead of the analytic `RRect` fast path.
+  final Path Function(Size size)? pathBuilder;
+
+  /// Optional value cache key used with [pathBuilder] to invalidate the
+  /// cached contour when shape parameters change with the same callback.
+  final Object? pathKey;
 
   /// Use the Canvas path even when the runtime program is available.
   final bool forceFallback;
@@ -357,6 +372,9 @@ class AetherBacklightState extends State<AetherBacklight>
 
   @visibleForTesting
   int debugHctComputations = 0;
+
+  @visibleForTesting
+  int debugContourComputations = 0;
 
   AetherBacklightStyle? _lastVisibleStyle;
   Duration _lastElapsed = Duration.zero;
@@ -491,10 +509,37 @@ class AetherBacklightState extends State<AetherBacklight>
 
   _Contour _geometry(RRect box, bool superellipse) {
     final old = _contour;
-    if (old != null && old.box == box && old.superellipse == superellipse) {
+    if (old != null &&
+        !old.isPath &&
+        old.box == box &&
+        old.superellipse == superellipse) {
       return old;
     }
+    debugContourComputations++;
     return _contour = _Contour(box, superellipse);
+  }
+
+  _Contour? _pathGeometry(
+    Size size,
+    Path Function(Size) pathBuilder,
+    Object? pathKey,
+  ) {
+    final old = _contour;
+    if (old != null && old.matchesPath(size, pathBuilder, pathKey)) {
+      return old;
+    }
+    final next = _Contour.tryFromPath(
+      size,
+      pathBuilder(size),
+      pathBuilder,
+      pathKey,
+    );
+    if (next == null) {
+      _contour = null;
+      return null;
+    }
+    debugContourComputations++;
+    return _contour = next;
   }
 
   Color _resolveEmitterColor(Color color, bool dark) {
@@ -572,6 +617,7 @@ class AetherBacklightState extends State<AetherBacklight>
               reduced: reduced,
               shader: shader,
               geometry: _geometry,
+              pathGeometry: _pathGeometry,
               surface: widget,
               pad: pad,
             ),
@@ -656,21 +702,213 @@ class _Ring {
 // interpolates source color along the contour and distance across it.
 // Canvas uses the same columns with more radial samples of the same flux.
 class _Contour {
-  _Contour(this.box, this.superellipse);
+  _Contour(this.box, this.superellipse)
+    : isPath = false,
+      _pathSize = null,
+      _pathBuilder = null,
+      _pathKey = null,
+      _metricLength = 0,
+      _basePoints = null,
+      _normals = null,
+      _maxOut = null,
+      _maxIn = null {
+    inset = math.min(
+      box.shortestSide * .2,
+      (box.shortestSide * .075).clamp(2.5, 4.0),
+    );
+    final emitter = _emitter = ring(-inset);
+    count = (emitter.metric.length / 2).ceil().clamp(64, 1024);
+    points = List.generate(count, (i) => emitter.point(i / count));
+  }
+
+  _Contour._path({
+    required this.box,
+    required Size this._pathSize,
+    required Path Function(Size) this._pathBuilder,
+    required this._pathKey,
+    required this._metricLength,
+    required this.inset,
+    required List<Offset> basePoints,
+    required List<Offset> this._normals,
+    required Float64List this._maxOut,
+    required Float64List this._maxIn,
+  }) : isPath = true,
+       superellipse = false,
+       _emitter = null,
+       _basePoints = basePoints,
+       count = basePoints.length {
+    points = List.generate(count, (i) => sampleAt(-inset, i));
+  }
+
+  static _Contour? tryFromPath(
+    Size size,
+    Path path,
+    Path Function(Size) pathBuilder,
+    Object? pathKey,
+  ) {
+    ui.PathMetric? longest;
+    for (final metric in path.computeMetrics()) {
+      if (metric.length > 0.01 &&
+          (longest == null || metric.length > longest.length)) {
+        longest = metric;
+      }
+    }
+    if (longest == null) return null;
+    var bounds = path.getBounds();
+    if (bounds.isEmpty || bounds.shortestSide <= 0.0) {
+      bounds = Offset.zero & size;
+    }
+    if (bounds.isEmpty || bounds.shortestSide <= 0.0) return null;
+
+    final inset = math.min(
+      bounds.shortestSide * .2,
+      (bounds.shortestSide * .075).clamp(2.5, 4.0),
+    );
+    final metric = longest;
+    final n = (metric.length / 2).ceil().clamp(64, 1024);
+    final raw = List<Offset>.generate(
+      n,
+      (i) =>
+          metric.getTangentForOffset(metric.length * i / n)?.position ??
+          Offset.zero,
+    );
+
+    // Normalize winding to clockwise in +y-down screen coordinates.
+    var area2 = 0.0;
+    for (var i = 0; i < n; i++) {
+      final a = raw[i];
+      final b = raw[(i + 1) % n];
+      area2 += a.dx * b.dy - b.dx * a.dy;
+    }
+    final ordered = area2 < 0 ? raw.reversed.toList() : raw;
+
+    // Rotate so index 0 sits at 12 o'clock on the top side.
+    final cx = bounds.center.dx;
+    final cy = bounds.center.dy;
+    var hasTop = false;
+    var startIndex = 0;
+    var bestDx = double.infinity;
+    var bestDy = double.infinity;
+    for (var i = 0; i < n; i++) {
+      final p = ordered[i];
+      final inTop = p.dy <= cy;
+      if (hasTop && !inTop) continue;
+      final dx = (p.dx - cx).abs();
+      if ((inTop && !hasTop) ||
+          dx < bestDx - 1e-4 ||
+          ((dx - bestDx).abs() <= 1e-4 && p.dy < bestDy)) {
+        hasTop = inTop || hasTop;
+        startIndex = i;
+        bestDx = dx;
+        bestDy = p.dy;
+      }
+    }
+    final basePoints = startIndex == 0
+        ? ordered
+        : List<Offset>.generate(n, (i) => ordered[(startIndex + i) % n]);
+
+    final normals = List<Offset>.filled(n, const Offset(0, -1));
+    final rawMaxOut = Float64List(n);
+    final rawMaxIn = Float64List(n);
+    for (var i = 0; i < n; i++) {
+      final prev = basePoints[(i - 1 + n) % n];
+      final curr = basePoints[i];
+      final next = basePoints[(i + 1) % n];
+      final d0 = curr - prev;
+      final d1 = next - curr;
+      final l0 = d0.distance;
+      final l1 = d1.distance;
+      final t0 = l0 > 1e-6 ? d0 / l0 : const Offset(1, 0);
+      final t1 = l1 > 1e-6 ? d1 / l1 : t0;
+      // Outward normal for clockwise edge (tx, ty) in +y-down coords is (ty, -tx).
+      final n0 = Offset(t0.dy, -t0.dx);
+      final n1 = Offset(t1.dy, -t1.dx);
+      final avg = n0 + n1;
+      final avgLen = avg.distance;
+      normals[i] = avgLen > 1e-6 ? avg / avgLen : (l1 > 1e-6 ? n1 : n0);
+
+      final theta = math.atan2(
+        t0.dx * t1.dy - t0.dy * t1.dx,
+        t0.dx * t1.dx + t0.dy * t1.dy,
+      );
+      final ds = 0.5 * (l0 + l1);
+      final kappa = ds > 1e-4 ? theta / ds : 0.0;
+      rawMaxOut[i] = kappa < -1e-5 ? 0.90 / (-kappa) : double.infinity;
+      rawMaxIn[i] = kappa > 1e-5 ? 0.90 / kappa : double.infinity;
+    }
+
+    // 1-pass 3-point neighbor min prevents adjacent normals from crossing
+    // on tight concave fillets (e.g. G3 dock skirts).
+    final maxOut = Float64List(n);
+    final maxIn = Float64List(n);
+    for (var i = 0; i < n; i++) {
+      final p = (i - 1 + n) % n;
+      final q = (i + 1) % n;
+      maxOut[i] = math.min(rawMaxOut[i], math.min(rawMaxOut[p], rawMaxOut[q]));
+      maxIn[i] = math.min(rawMaxIn[i], math.min(rawMaxIn[p], rawMaxIn[q]));
+    }
+
+    return _Contour._path(
+      box: RRect.fromRectXY(bounds, 0, 0),
+      pathSize: size,
+      pathBuilder: pathBuilder,
+      pathKey: pathKey,
+      metricLength: longest.length,
+      inset: inset,
+      basePoints: basePoints,
+      normals: normals,
+      maxOut: maxOut,
+      maxIn: maxIn,
+    );
+  }
 
   final RRect box;
   final bool superellipse;
-  late final double inset = math.min(
-    box.shortestSide * .2,
-    (box.shortestSide * .075).clamp(2.5, 4.0),
-  );
-  late final _Ring emitter = ring(-inset);
-  late final int count = (emitter.metric.length / 2).ceil().clamp(64, 1024);
-  late final points = List.generate(count, (i) => emitter.point(i / count));
+  final bool isPath;
+  final Size? _pathSize;
+  final Path Function(Size)? _pathBuilder;
+  final Object? _pathKey;
+  final double _metricLength;
+  final List<Offset>? _basePoints;
+  final List<Offset>? _normals;
+  final Float64List? _maxOut;
+  final Float64List? _maxIn;
+
+  late final double inset;
+  late final _Ring? _emitter;
+  late final int count;
+  late final List<Offset> points;
   late final orbitField = Float64List(count);
   late final orbitBeam = Float64List(count);
   late final sourceAlpha = Float64List(count);
   _Mesh? _cached;
+
+  bool matchesPath(
+    Size size,
+    Path Function(Size) pathBuilder,
+    Object? pathKey,
+  ) =>
+      isPath &&
+      _pathSize == size &&
+      _pathBuilder == pathBuilder &&
+      _pathKey == pathKey;
+
+  double get perimeter => isPath ? _metricLength : _emitter!.metric.length;
+
+  Offset emitterPoint(double t) {
+    if (!isPath) return _emitter!.point(t);
+    final wrapped = (((t % 1.0) + 1.0) % 1.0) * count;
+    final i0 = wrapped.floor() % count;
+    final i1 = (i0 + 1) % count;
+    return Offset.lerp(points[i0], points[i1], wrapped - wrapped.floor())!;
+  }
+
+  Offset sampleAt(double d, int i) {
+    final clamped = d >= 0
+        ? math.min(d, _maxOut![i])
+        : math.max(d, -_maxIn![i]);
+    return _basePoints![i] + _normals![i] * clamped;
+  }
 
   _Ring ring(double d) {
     final rect = box.outerRect.inflate(d);
@@ -718,10 +956,10 @@ class _Mesh {
     var k = 0;
     for (var j = 0; j < rows; j++) {
       final d = distances[j];
-      final ring = shape.ring(d);
+      final ring = shape.isPath ? null : shape.ring(d);
       for (var i = 0; i < n; i++) {
         final a = j * n + i;
-        final p = ring.point(i / n);
+        final p = ring != null ? ring.point(i / n) : shape.sampleAt(d, i);
         positions[2 * a] = p.dx;
         positions[2 * a + 1] = p.dy;
         if (gpu) {
@@ -830,6 +1068,7 @@ class _BacklightPainter extends CustomPainter {
     required this.reduced,
     required this.shader,
     required this.geometry,
+    required this.pathGeometry,
     required this.surface,
     required this.pad,
   }) : super(
@@ -846,6 +1085,7 @@ class _BacklightPainter extends CustomPainter {
   final bool dark, reduced;
   final ui.FragmentShader? shader;
   final _Contour Function(RRect, bool) geometry;
+  final _Contour? Function(Size, Path Function(Size), Object?) pathGeometry;
   final AetherBacklight surface;
   final double pad;
 
@@ -873,16 +1113,13 @@ class _BacklightPainter extends CustomPainter {
     final field = shape.orbitField..fillRange(0, shape.count, 0);
     final beam = shape.orbitBeam;
     final step = style.sweepFraction / (_samples - 1);
-    final sigma = math.max(
-      spread * .70,
-      shape.emitter.metric.length * step * .83,
-    );
+    final sigma = math.max(spread * .70, shape.perimeter * step * .83);
     final inv = .5 / (sigma * sigma);
     for (var b = 0; b < style.beamCount; b++) {
       final head = phase.value + b / style.beamCount;
       beam.fillRange(0, beam.length, 0);
       for (var j = 0; j < _samples; j++) {
-        final source = shape.emitter.point(head - step * j);
+        final source = shape.emitterPoint(head - step * j);
         for (var i = 0; i < beam.length; i++) {
           final p = shape.points[i];
           final dx = p.dx - source.dx;
@@ -952,12 +1189,15 @@ class _BacklightPainter extends CustomPainter {
       case AetherBacklightMode.pendulum:
         // Travel on the bottom arc, including a portion of the curved ends
         // on pill and circular buttons. Align the ellipse with its tangent.
-        final length = shape.emitter.metric.length;
-        final travel = math.min(.19, (box.width * .42 - shape.inset) / length);
+        final length = shape.perimeter;
+        final travel = math.min(
+          .19,
+          math.max(0.0, (box.width * .42 - shape.inset) / length),
+        );
         final u = .5 + travel * math.cos(2 * math.pi * t);
-        final center = shape.emitter.point(u);
+        final center = shape.emitterPoint(u);
         final axis =
-            shape.emitter.point(u + .002) - shape.emitter.point(u - .002);
+            shape.emitterPoint(u + .002) - shape.emitterPoint(u - .002);
         final tangent = axis / math.max(axis.distance, .0001);
         final rx = math.max(box.width * .19, spread);
         final ry = math.max(shape.inset, spread * .72);
@@ -983,10 +1223,7 @@ class _BacklightPainter extends CustomPainter {
           write(i, rgb, 1);
         }
       case AetherBacklightMode.progress:
-        final feather = (spread * .5 / shape.emitter.metric.length).clamp(
-          .01,
-          .10,
-        );
+        final feather = (spread * .5 / shape.perimeter).clamp(.01, .10);
         for (var i = 0; i < count; i++) {
           write(i, tint, _progress(i / count, feather));
         }
@@ -1023,11 +1260,22 @@ class _BacklightPainter extends CustomPainter {
         fade.value <= 0) {
       return;
     }
-    final radius = surface.radiusResolver?.call() ?? surface.borderRadius;
-    final box = radius.toRRect(Offset.zero & rect.size).scaleRadii();
-    final shape = geometry(box, surface.superellipse);
+    final customPath = surface.pathBuilder;
+    final RRect box;
+    final _Contour shape;
+    if (customPath != null) {
+      final resolved = pathGeometry(rect.size, customPath, surface.pathKey);
+      if (resolved == null) return;
+      shape = resolved;
+      box = shape.box;
+    } else {
+      final radius = surface.radiusResolver?.call() ?? surface.borderRadius;
+      box = radius.toRRect(Offset.zero & rect.size).scaleRadii();
+      shape = geometry(box, surface.superellipse);
+    }
     final short = rect.shortestSide;
     final circularIcon =
+        customPath == null &&
         short <= 56 &&
         box.longestSide <= short * 1.1 &&
         box.tlRadiusX >= short * .40 &&
@@ -1085,6 +1333,7 @@ class _BacklightPainter extends CustomPainter {
         mode == AetherBacklightMode.breathe ||
         mode == AetherBacklightMode.pulse;
     final analytic =
+        customPath == null &&
         program != null &&
         uniform &&
         !surface.superellipse &&
@@ -1142,6 +1391,8 @@ class _BacklightPainter extends CustomPainter {
       old.surface.radiusResolver != surface.radiusResolver ||
       old.surface.inflateResolver != surface.inflateResolver ||
       old.surface.superellipse != surface.superellipse ||
+      old.surface.pathBuilder != surface.pathBuilder ||
+      old.surface.pathKey != surface.pathKey ||
       old.pad != pad;
 
   @override

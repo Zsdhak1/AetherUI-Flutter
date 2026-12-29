@@ -77,6 +77,82 @@ class AetherDisplayInfo {
   int get hashCode => Object.hash(bounds, workArea, scaleFactor, primary);
 }
 
+/// Snapshot of the current OS foreground window.
+@immutable
+class AetherForegroundWindowInfo {
+  const AetherForegroundWindowInfo({
+    required this.windowId,
+    this.processId,
+    this.isCurrentProcess = false,
+    this.isManagedWindow = false,
+    this.managedViewId,
+    this.title,
+  });
+
+  /// Native window handle/identifier (`HWND` cast to `int` on Windows,
+  /// `GtkWindow*` on Linux when active, or `0` when unknown/inactive).
+  final int windowId;
+
+  /// Owning OS process ID when available.
+  final int? processId;
+
+  /// Whether the foreground window belongs to the current process.
+  final bool isCurrentProcess;
+
+  /// Whether the foreground window matches an attached [AetherWindowController].
+  final bool isManagedWindow;
+
+  /// Managed view ID when [isManagedWindow] is true and the controller uses one.
+  final int? managedViewId;
+
+  /// Window title text when available and non-empty.
+  final String? title;
+
+  static AetherForegroundWindowInfo? fromMap(Object? raw) {
+    if (raw is! Map<Object?, Object?>) return null;
+    final rawWindowId = raw['windowId'];
+    if (rawWindowId is! num) return null;
+    final rawPid = raw['processId'];
+    final rawViewId = raw['managedViewId'];
+    final rawTitle = raw['title'];
+    return AetherForegroundWindowInfo(
+      windowId: rawWindowId.toInt(),
+      processId: rawPid is num ? rawPid.toInt() : null,
+      isCurrentProcess: raw['isCurrentProcess'] == true,
+      isManagedWindow: raw['isManagedWindow'] == true,
+      managedViewId: rawViewId is num ? rawViewId.toInt() : null,
+      title: rawTitle is String && rawTitle.isNotEmpty ? rawTitle : null,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AetherForegroundWindowInfo &&
+          other.windowId == windowId &&
+          other.processId == processId &&
+          other.isCurrentProcess == isCurrentProcess &&
+          other.isManagedWindow == isManagedWindow &&
+          other.managedViewId == managedViewId &&
+          other.title == title;
+
+  @override
+  int get hashCode => Object.hash(
+    windowId,
+    processId,
+    isCurrentProcess,
+    isManagedWindow,
+    managedViewId,
+    title,
+  );
+
+  @override
+  String toString() =>
+      'AetherForegroundWindowInfo(windowId: $windowId, processId: $processId, '
+      'isCurrentProcess: $isCurrentProcess, isManagedWindow: $isManagedWindow, '
+      'managedViewId: $managedViewId, title: $title)';
+}
+
 /// Regions are logical client coordinates. Hit probes and window size are physical pixels.
 @immutable
 class AetherWindowHitGeometry {
@@ -162,6 +238,7 @@ class _ChannelRouter {
 
   final MethodChannel channel;
   final List<AetherWindowController> _controllers = [];
+  final List<AetherWindowController> _foregroundWatchers = [];
 
   static void register(MethodChannel channel, AetherWindowController c) {
     final router = _routers.putIfAbsent(
@@ -178,13 +255,52 @@ class _ChannelRouter {
     final router = _routers[channel.name];
     if (router == null) return;
     router._controllers.remove(c);
-    if (router._controllers.isEmpty) {
+    if (router._controllers.isEmpty && router._foregroundWatchers.isEmpty) {
       channel.setMethodCallHandler(null);
       _routers.remove(channel.name);
     }
   }
 
+  static bool registerForeground(
+    MethodChannel channel,
+    AetherWindowController c,
+  ) {
+    final router = _routers.putIfAbsent(
+      channel.name,
+      () => _ChannelRouter(channel),
+    );
+    final wasEmpty = router._foregroundWatchers.isEmpty;
+    if (!router._foregroundWatchers.contains(c)) {
+      router._foregroundWatchers.add(c);
+    }
+    channel.setMethodCallHandler(router._dispatch);
+    return wasEmpty && router._foregroundWatchers.isNotEmpty;
+  }
+
+  static bool unregisterForeground(
+    MethodChannel channel,
+    AetherWindowController c,
+  ) {
+    final router = _routers[channel.name];
+    if (router == null) return false;
+    final removed = router._foregroundWatchers.remove(c);
+    final becameEmpty = removed && router._foregroundWatchers.isEmpty;
+    if (router._controllers.isEmpty && router._foregroundWatchers.isEmpty) {
+      channel.setMethodCallHandler(null);
+      _routers.remove(channel.name);
+    }
+    return becameEmpty;
+  }
+
   Future<void> _dispatch(MethodCall call) async {
+    if (call.method == 'foregroundWindowChanged') {
+      final info = AetherForegroundWindowInfo.fromMap(call.arguments);
+      if (info == null) return;
+      for (final c in List<AetherWindowController>.of(_foregroundWatchers)) {
+        c._handleForegroundWindowChanged(info);
+      }
+      return;
+    }
     if (call.method != 'stateChanged') return;
     final args = call.arguments;
     if (args is! Map<Object?, Object?>) return;
@@ -230,6 +346,7 @@ class AetherWindowController extends ChangeNotifier {
     MethodChannel? channel,
     this.onActiveChanged,
     this.onFocusLost,
+    this.onForegroundWindowChanged,
   }) : _channel =
            channel ??
            (!kIsWeb &&
@@ -243,10 +360,14 @@ class AetherWindowController extends ChangeNotifier {
   final MethodChannel? _channel;
   ValueChanged<bool>? onActiveChanged;
   VoidCallback? onFocusLost;
+  ValueChanged<AetherForegroundWindowInfo>? onForegroundWindowChanged;
   AetherWindowState _state = const AetherWindowState();
   AetherWindowState get state => _state;
-  bool _attached = false, _disposed = false;
+  AetherForegroundWindowInfo? _foregroundWindow;
+  AetherForegroundWindowInfo? get foregroundWindow => _foregroundWindow;
+  bool _attached = false, _disposed = false, _watchingForeground = false;
   bool get attached => _attached;
+  bool get isWatchingForegroundWindow => _watchingForeground;
 
   Object? _windowArg() =>
       viewId == null ? null : <String, Object>{'viewId': viewId!};
@@ -281,6 +402,13 @@ class AetherWindowController extends ChangeNotifier {
     }
   }
 
+  void _handleForegroundWindowChanged(AetherForegroundWindowInfo info) {
+    if (_disposed) return;
+    _foregroundWindow = info;
+    notifyListeners();
+    onForegroundWindowChanged?.call(info);
+  }
+
   Future<bool> attach() async {
     final channel = _channel;
     if (channel == null || _disposed) return false;
@@ -304,6 +432,8 @@ class AetherWindowController extends ChangeNotifier {
           // Ignore missing plugin during teardown.
         }
       }
+    } else if (onForegroundWindowChanged != null && !_watchingForeground) {
+      await startForegroundWindowWatch();
     }
     return _attached;
   }
@@ -318,6 +448,9 @@ class AetherWindowController extends ChangeNotifier {
   }
 
   Future<void> detach() async {
+    if (_watchingForeground) {
+      await stopForegroundWindowWatch();
+    }
     if (!_attached) return;
     final channel = _channel!;
     _ChannelRouter.unregister(channel, this);
@@ -412,11 +545,83 @@ class AetherWindowController extends ChangeNotifier {
     }
   }
 
+  Future<AetherForegroundWindowInfo?> getForegroundWindow() async {
+    final channel = _channel;
+    if (channel == null || _disposed) return null;
+    try {
+      final raw = await channel.invokeMethod<Object?>('getForegroundWindow');
+      return AetherForegroundWindowInfo.fromMap(raw);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  Future<bool> startForegroundWindowWatch() async {
+    final channel = _channel;
+    if (channel == null || _disposed) return false;
+    if (_watchingForeground) return true;
+    _watchingForeground = true;
+    final shouldEnableNative = _ChannelRouter.registerForeground(channel, this);
+    if (!shouldEnableNative) return true;
+    var ok = false;
+    try {
+      ok =
+          await channel.invokeMethod<bool>(
+            'setForegroundWindowListener',
+            true,
+          ) ??
+          false;
+    } on MissingPluginException {
+      ok = false;
+    } on PlatformException {
+      ok = false;
+    }
+    if (!ok || _disposed) {
+      _watchingForeground = false;
+      final shouldDisable = _ChannelRouter.unregisterForeground(channel, this);
+      if (ok && shouldDisable) {
+        try {
+          await channel.invokeMethod<void>(
+            'setForegroundWindowListener',
+            false,
+          );
+        } on MissingPluginException {
+          // Ignore missing plugin during teardown.
+        } on PlatformException {
+          // Ignore platform errors during teardown.
+        }
+      }
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> stopForegroundWindowWatch() async {
+    final channel = _channel;
+    if (channel == null || !_watchingForeground) return;
+    _watchingForeground = false;
+    final shouldDisableNative = _ChannelRouter.unregisterForeground(
+      channel,
+      this,
+    );
+    if (!shouldDisableNative) return;
+    try {
+      await channel.invokeMethod<void>('setForegroundWindowListener', false);
+    } on MissingPluginException {
+      // Ignore missing plugin during teardown.
+    } on PlatformException {
+      // Ignore platform errors during teardown.
+    }
+  }
+
   Future<void> close() => _send('close', _windowArg());
   Future<void> startDrag() => _send('startDrag', _windowArg());
   @override
   void dispose() {
     _disposed = true;
+    unawaited(stopForegroundWindowWatch());
     unawaited(detach());
     super.dispose();
   }

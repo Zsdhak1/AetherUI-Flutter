@@ -5,7 +5,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
+#include <unistd.h>
 
 #define AETHER_WINDOW_PLUGIN(obj)                                     \
   (G_TYPE_CHECK_INSTANCE_CAST((obj), aether_window_plugin_get_type(), \
@@ -35,6 +37,7 @@ struct _AetherWindowPlugin {
   gboolean tool_window;
   gdouble opacity;
   gboolean active;
+  gboolean foreground_listener_enabled;
 };
 
 G_DEFINE_TYPE(AetherWindowPlugin, aether_window_plugin, g_object_get_type())
@@ -108,6 +111,35 @@ static FlValue* build_display_map(GdkMonitor* monitor) {
   fl_value_set_string_take(
       map, "primary",
       fl_value_new_bool(gdk_monitor_is_primary(monitor) != FALSE));
+  return map;
+}
+
+static FlValue* build_foreground_map(AetherWindowPlugin* self) {
+  const gboolean active =
+      self->window && gtk_window_is_active(self->window) != FALSE;
+  FlValue* map = fl_value_new_map();
+  fl_value_set_string_take(
+      map, "windowId",
+      fl_value_new_int(active
+                           ? static_cast<gint64>(
+                                 reinterpret_cast<uintptr_t>(self->window))
+                           : 0));
+  if (active) {
+    fl_value_set_string_take(map, "processId",
+                             fl_value_new_int(static_cast<gint64>(getpid())));
+  }
+  fl_value_set_string_take(map, "isCurrentProcess", fl_value_new_bool(active));
+  fl_value_set_string_take(map, "isManagedWindow", fl_value_new_bool(active));
+  if (active && self->has_view_id) {
+    fl_value_set_string_take(map, "managedViewId",
+                             fl_value_new_int(self->view_id));
+  }
+  if (active) {
+    const gchar* title = gtk_window_get_title(self->window);
+    if (title && title[0] != '\0') {
+      fl_value_set_string_take(map, "title", fl_value_new_string(title));
+    }
+  }
   return map;
 }
 
@@ -191,6 +223,7 @@ static void detach_window(AetherWindowPlugin* self) {
   self->tool_window = FALSE;
   self->opacity = 1.0;
   self->active = FALSE;
+  self->foreground_listener_enabled = FALSE;
 }
 
 static gboolean on_window_state_event(GtkWidget* widget,
@@ -226,6 +259,11 @@ static void on_is_active_notify(GObject* object, GParamSpec* pspec,
   if (next_active != self->active) {
     self->active = next_active;
     publish_state(self);
+    if (self->foreground_listener_enabled && self->channel) {
+      g_autoptr(FlValue) fg = build_foreground_map(self);
+      fl_method_channel_invoke_method(self->channel, "foregroundWindowChanged",
+                                      fg, nullptr, nullptr, nullptr);
+    }
   }
 }
 
@@ -407,6 +445,19 @@ static void handle_method_call(FlMethodChannel* channel,
     } else {
       response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
     }
+  } else if (std::strcmp(method, "getForegroundWindow") == 0) {
+    g_autoptr(FlValue) fg = build_foreground_map(self);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(fg));
+  } else if (std::strcmp(method, "setForegroundWindowListener") == 0) {
+    gboolean enabled = FALSE;
+    if (extract_bool(args, &enabled)) {
+      self->foreground_listener_enabled = enabled;
+      g_autoptr(FlValue) ok = fl_value_new_bool(TRUE);
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(ok));
+    } else {
+      response = FL_METHOD_RESPONSE(fl_method_error_response_new(
+          "foreground", "Expected bool argument", nullptr));
+    }
   } else if (std::strcmp(method, "attach") == 0) {
     g_autoptr(FlValue) ok = fl_value_new_bool(attach_window(self, args));
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(ok));
@@ -571,6 +622,7 @@ static void aether_window_plugin_init(AetherWindowPlugin* self) {
   self->tool_window = FALSE;
   self->opacity = 1.0;
   self->active = FALSE;
+  self->foreground_listener_enabled = FALSE;
 }
 
 void aether_window_plugin_register_with_registrar(

@@ -299,4 +299,157 @@ void main() {
       c2.dispose();
     },
   );
+
+  test('AetherForegroundWindowInfo parsing, equality, and hashCode', () {
+    const map = <String, Object>{
+      'windowId': 0x1234,
+      'processId': 4242,
+      'isCurrentProcess': true,
+      'isManagedWindow': true,
+      'managedViewId': 7,
+      'title': 'Aether Dock',
+    };
+    final a = AetherForegroundWindowInfo.fromMap(map);
+    const b = AetherForegroundWindowInfo(
+      windowId: 0x1234,
+      processId: 4242,
+      isCurrentProcess: true,
+      isManagedWindow: true,
+      managedViewId: 7,
+      title: 'Aether Dock',
+    );
+    expect(a, b);
+    expect(a.hashCode, b.hashCode);
+    expect(
+      AetherForegroundWindowInfo.fromMap(const {'title': 'missing'}),
+      isNull,
+    );
+    final minimal = AetherForegroundWindowInfo.fromMap(const {
+      'windowId': 99,
+      'title': '',
+    });
+    expect(minimal, const AetherForegroundWindowInfo(windowId: 99));
+  });
+
+  testWidgets(
+    'foreground window query and ref-counted watch lifecycle across controllers',
+    (tester) async {
+      const channel = MethodChannel('test.foreground');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final calls = <MethodCall>[];
+      const fgMap = <String, Object>{
+        'windowId': 1001,
+        'processId': 500,
+        'isCurrentProcess': false,
+        'isManagedWindow': false,
+        'title': 'External App',
+      };
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return switch (call.method) {
+          'attach' => true,
+          'setForegroundWindowListener' => true,
+          'getForegroundWindow' => fgMap,
+          _ => null,
+        };
+      });
+
+      final events1 = <AetherForegroundWindowInfo>[];
+      final events2 = <AetherForegroundWindowInfo>[];
+      var notifyCount1 = 0;
+
+      final c1 = AetherWindowController(
+        viewId: 1,
+        channel: channel,
+        onForegroundWindowChanged: events1.add,
+      )..addListener(() => notifyCount1++);
+      final c2 = AetherWindowController(
+        viewId: 2,
+        channel: channel,
+        onForegroundWindowChanged: events2.add,
+      );
+
+      // Query works before attach().
+      expect(
+        await c1.getForegroundWindow(),
+        const AetherForegroundWindowInfo(
+          windowId: 1001,
+          processId: 500,
+          isCurrentProcess: false,
+          isManagedWindow: false,
+          title: 'External App',
+        ),
+      );
+
+      // attach() auto-starts watch when onForegroundWindowChanged is set.
+      expect(await c1.attach(), isTrue);
+      expect(c1.isWatchingForegroundWindow, isTrue);
+      expect(
+        calls.where((e) => e.method == 'setForegroundWindowListener').length,
+        1,
+      );
+
+      // Second watcher on the same channel shares the native listener (0->1 only).
+      expect(await c2.startForegroundWindowWatch(), isTrue);
+      expect(c2.isWatchingForegroundWindow, isTrue);
+      expect(
+        calls.where((e) => e.method == 'setForegroundWindowListener').length,
+        1,
+      );
+
+      Future<void> pushFg(Map<String, Object?> payload) =>
+          messenger.handlePlatformMessage(
+            channel.name,
+            channel.codec.encodeMethodCall(
+              MethodCall('foregroundWindowChanged', payload),
+            ),
+            (_) {},
+          );
+      await pushFg(const {
+        'windowId': 2002,
+        'processId': 777,
+        'isCurrentProcess': true,
+        'isManagedWindow': true,
+        'managedViewId': 1,
+        'title': 'Editor',
+      });
+      expect(events1, hasLength(1));
+      expect(notifyCount1, 1);
+      expect(c1.foregroundWindow?.windowId, 2002);
+      expect(c2.foregroundWindow?.windowId, 2002);
+      expect(c2.foregroundWindow?.managedViewId, 1);
+
+      // Detaching c1 leaves native listener active until c2 stops.
+      await c1.detach();
+      expect(c1.isWatchingForegroundWindow, isFalse);
+      expect(
+        calls.where((e) => e.method == 'setForegroundWindowListener').length,
+        1,
+      );
+
+      await c2.stopForegroundWindowWatch();
+      expect(c2.isWatchingForegroundWindow, isFalse);
+      final listenerCalls = calls
+          .where((e) => e.method == 'setForegroundWindowListener')
+          .toList();
+      expect(listenerCalls, hasLength(2));
+      expect(listenerCalls[0].arguments, isTrue);
+      expect(listenerCalls[1].arguments, isFalse);
+
+      // Missing plugin returns null/false safely.
+      const missingChannel = MethodChannel('test.foreground.missing');
+      messenger.setMockMethodCallHandler(
+        missingChannel,
+        (_) => throw MissingPluginException(),
+      );
+      final missing = AetherWindowController(channel: missingChannel);
+      expect(await missing.getForegroundWindow(), isNull);
+      expect(await missing.startForegroundWindowWatch(), isFalse);
+      expect(missing.isWatchingForegroundWindow, isFalse);
+
+      c1.dispose();
+      c2.dispose();
+      missing.dispose();
+    },
+  );
 }

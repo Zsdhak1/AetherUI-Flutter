@@ -91,6 +91,7 @@ Prefer these AetherUI APIs over raw Material widgets:
 `AetherBacklight` renders a physical underlight spill cast onto the bottom surface underneath a control (`packages/aether_ui/lib/src/core/backlight.dart` + `shaders/aether_backlight.frag`).
 
 - **9 modes**: `off`, `solid`, `orbit`, `shimmer`, `pendulum`, `aurora`, `breathe`, `pulse`, `progress`.
+- **Custom contours**: pass `pathBuilder: (size) => Path` (and optional `pathKey` for cache invalidation) to follow arbitrary closed paths including concave G3 fillets / edge-docked skirts. Custom paths route through the contour mesh (GPU shader with `uContour = 1.0` or Canvas fallback) with neighbor-clamped normals so adjacent vertices never fold.
 - **Natively supported controls**: `AetherButton`, `AetherIconButton`, `AetherSplitButton`, `AetherFab`, `AetherExtendedFab`, `AetherCard`, `AetherTag`, `AetherTextField`, `AetherFloatingBar`, and `AetherSurfaceBox`.
 - **Z-order guarantee**: `AetherSurfaceBox` renders shadows first → experimental `lab.cast` → `AetherBacklight` → surface fill/rim/border → content. Never place an elevation shadow on top of the backlight.
 - **Semantics & disabled state**:
@@ -117,6 +118,8 @@ Prefer these AetherUI APIs over raw Material widgets:
   - `setToolWindow(bool)` (Windows `WS_EX_TOOLWINDOW` / taskbar-hide refresh; Linux `gtk_window_set_skip_taskbar_hint` + `skip_pager_hint`).
   - `setOpacity(double)` clamped to `[0, 1]` (Windows `WS_EX_LAYERED` + `SetLayeredWindowAttributes`; Linux `gtk_widget_set_opacity`).
   - `getScreenWorkArea()` / `getDisplays()` returning `AetherDisplayInfo` (`bounds`, `workArea`, `scaleFactor`, `primary`), callable even before `attach()`.
+  - `getForegroundWindow()` returning `AetherForegroundWindowInfo` (`windowId`, `processId`, `isCurrentProcess`, `isManagedWindow`, `managedViewId`, `title`), callable even before `attach()`.
+  - Foreground window monitoring via `onForegroundWindowChanged`, `startForegroundWindowWatch()` / `stopForegroundWindowWatch()`, and `controller.foregroundWindow` (ref-counted across controllers on the shared `MethodChannel`; Windows uses `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)`, Linux GTK3 reports `notify::is-active`).
   - `AetherWindowState` exposes `toolWindow` and `opacity` alongside existing fields.
 - On **Linux (GTK3)**: fullscreen, always-on-top, focus-lost, tool-window hints, opacity, bounds/position, and monitor queries are wired via `MethodChannel('aether_window')`; Windows-only DWM/hit-region calls safely no-op. Note: native Linux GTK3 compilation must be verified on Linux (`flutter build linux`).
 

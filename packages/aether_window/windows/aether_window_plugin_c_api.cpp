@@ -14,6 +14,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace {
@@ -116,6 +117,19 @@ BOOL CALLBACK CollectMonitorProc(HMONITOR hmon, HDC, LPRECT, LPARAM data) {
   return TRUE;
 }
 
+std::string ReadWindowTitleUtf8(HWND hwnd) {
+  if (!hwnd) return {};
+  wchar_t buf[256]{};
+  const int len = GetWindowTextW(hwnd, buf, static_cast<int>(sizeof(buf) / sizeof(buf[0])));
+  if (len <= 0) return {};
+  const int bytes =
+      WideCharToMultiByte(CP_UTF8, 0, buf, len, nullptr, 0, nullptr, nullptr);
+  if (bytes <= 0) return {};
+  std::string out(static_cast<size_t>(bytes), '\0');
+  WideCharToMultiByte(CP_UTF8, 0, buf, len, out.data(), bytes, nullptr, nullptr);
+  return out;
+}
+
 struct Regions {
   HitGeometry geometry;
 
@@ -162,6 +176,8 @@ class WindowHost final {
 
   bool attached() const { return attached_; }
   HWND root() const { return root_; }
+  HWND view() const { return view_; }
+  std::optional<int64_t> view_id() const { return view_id_; }
 
   bool Attach() {
     if (attached_) return true;
@@ -567,11 +583,113 @@ class WindowManagerPlugin final : public flutter::Plugin {
   }
 
   ~WindowManagerPlugin() override {
+    SetForegroundWindowListener(false);
     channel_.SetMethodCallHandler(nullptr);
     windows_.clear();
   }
 
+  void NotifyForegroundChanged(HWND fg) {
+    if (fg == last_foreground_hwnd_) return;
+    last_foreground_hwnd_ = fg;
+    channel_.InvokeMethod("foregroundWindowChanged",
+                          std::make_unique<Value>(BuildForegroundMap(fg)));
+  }
+
  private:
+  static std::vector<WindowManagerPlugin*>& ActiveForegroundPlugins() {
+    static std::vector<WindowManagerPlugin*> plugins;
+    return plugins;
+  }
+
+  static HWINEVENTHOOK& SharedForegroundHook() {
+    static HWINEVENTHOOK hook = nullptr;
+    return hook;
+  }
+
+  static void CALLBACK ForegroundEventProc(HWINEVENTHOOK, DWORD event,
+                                           HWND hwnd, LONG id_object,
+                                           LONG id_child, DWORD, DWORD) {
+    if (event != EVENT_SYSTEM_FOREGROUND) return;
+    if (hwnd != nullptr && (id_object != OBJID_WINDOW || id_child != CHILDID_SELF)) {
+      return;
+    }
+    HWND fg = hwnd ? hwnd : GetForegroundWindow();
+    const auto plugins = ActiveForegroundPlugins();
+    for (auto* plugin : plugins) {
+      auto& active = ActiveForegroundPlugins();
+      if (std::find(active.begin(), active.end(), plugin) != active.end()) {
+        plugin->NotifyForegroundChanged(fg);
+      }
+    }
+  }
+
+  bool SetForegroundWindowListener(bool enabled) {
+    auto& plugins = ActiveForegroundPlugins();
+    auto& hook = SharedForegroundHook();
+    if (enabled) {
+      if (std::find(plugins.begin(), plugins.end(), this) == plugins.end()) {
+        plugins.push_back(this);
+      }
+      if (!hook) {
+        hook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
+                               nullptr, ForegroundEventProc, 0, 0,
+                               WINEVENT_OUTOFCONTEXT);
+        if (!hook) {
+          plugins.erase(std::remove(plugins.begin(), plugins.end(), this),
+                        plugins.end());
+          return false;
+        }
+      }
+      last_foreground_hwnd_ = GetForegroundWindow();
+      return true;
+    }
+    plugins.erase(std::remove(plugins.begin(), plugins.end(), this),
+                  plugins.end());
+    if (plugins.empty() && hook) {
+      UnhookWinEvent(hook);
+      hook = nullptr;
+    }
+    last_foreground_hwnd_ = nullptr;
+    return true;
+  }
+
+  Map BuildForegroundMap(HWND fg) const {
+    DWORD pid = 0;
+    if (fg) GetWindowThreadProcessId(fg, &pid);
+    const bool is_current = pid != 0 && pid == GetCurrentProcessId();
+    HWND fg_root = fg ? GetAncestor(fg, GA_ROOT) : nullptr;
+    bool is_managed = false;
+    std::optional<int64_t> managed_view_id;
+    if (fg) {
+      for (const auto& entry : windows_) {
+        const auto* host = entry.second.get();
+        if (!host->attached()) continue;
+        if (host->root() == fg_root || host->root() == fg ||
+            host->view() == fg) {
+          is_managed = true;
+          managed_view_id = host->view_id();
+          break;
+        }
+      }
+    }
+    Map out{
+        {Value("windowId"),
+         Value(static_cast<int64_t>(reinterpret_cast<uintptr_t>(fg)))},
+        {Value("isCurrentProcess"), Value(is_current)},
+        {Value("isManagedWindow"), Value(is_managed)},
+    };
+    if (pid != 0) {
+      out.emplace(Value("processId"), Value(static_cast<int64_t>(pid)));
+    }
+    if (managed_view_id.has_value()) {
+      out.emplace(Value("managedViewId"), Value(*managed_view_id));
+    }
+    const std::string title = ReadWindowTitleUtf8(fg);
+    if (!title.empty()) {
+      out.emplace(Value("title"), Value(title));
+    }
+    return out;
+  }
   HWND ResolveViewHwnd(std::optional<int64_t> view_id) const {
     if (view_id.has_value()) {
       auto view = registrar_->GetViewById(*view_id);
@@ -642,6 +760,19 @@ class WindowManagerPlugin final : public flutter::Plugin {
       } else {
         result->Success();
       }
+      return;
+    }
+    if (name == "getForegroundWindow") {
+      result->Success(Value(BuildForegroundMap(GetForegroundWindow())));
+      return;
+    }
+    if (name == "setForegroundWindowListener") {
+      auto enabled = arg ? std::get_if<bool>(arg) : nullptr;
+      if (!enabled) {
+        result->Error("foreground", "Expected bool argument");
+        return;
+      }
+      result->Success(Value(SetForegroundWindowListener(*enabled)));
       return;
     }
     if (name == "attach") {
@@ -738,6 +869,7 @@ class WindowManagerPlugin final : public flutter::Plugin {
   flutter::PluginRegistrarWindows* registrar_;
   flutter::MethodChannel<Value> channel_;
   std::map<int64_t, std::unique_ptr<WindowHost>> windows_;
+  HWND last_foreground_hwnd_ = nullptr;
 };
 }  // namespace
 
