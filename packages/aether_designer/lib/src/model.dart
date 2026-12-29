@@ -492,6 +492,48 @@ Rect anchored(Layer l, Size delta) {
   );
 }
 
+/// Persistent, single-level automatic layout for one existing layer group.
+/// Member order is explicit and independent from paint/z order.
+class FlowLayout {
+  FlowLayout({
+    required this.axis,
+    required this.gap,
+    required this.cross,
+    required Iterable<String> members,
+  }) : members = List.unmodifiable(members) {
+    if (!{'row', 'column'}.contains(axis) ||
+        !{'start', 'center', 'end'}.contains(cross) ||
+        !gap.isFinite ||
+        gap < 0 ||
+        gap > 4096 ||
+        this.members.length < 2 ||
+        this.members.toSet().length != this.members.length) {
+      invalid('自动布局配置无效');
+    }
+  }
+  final String axis, cross;
+  final double gap;
+  final List<String> members;
+  Json toJson() => {
+    'axis': axis,
+    'gap': gap,
+    'cross': cross,
+    'members': members,
+  };
+  factory FlowLayout.parse(Json data) => FlowLayout(
+    axis: str(data['axis']),
+    gap: number(data['gap']),
+    cross: str(data['cross']),
+    members: asList(data['members']).map(_id),
+  );
+  FlowLayout remap(Map<String, String> ids) => FlowLayout(
+    axis: axis,
+    gap: gap,
+    cross: cross,
+    members: members.map((id) => ids[id] ?? invalid('自动布局成员丢失')),
+  );
+}
+
 class Sheet {
   Sheet(
     this.name, {
@@ -500,13 +542,16 @@ class Sheet {
     this.height = 720,
     this.background = '',
     List<Layer>? layers,
+    Map<String, FlowLayout>? flows,
   }) : id = id ?? uid(),
-       layers = layers ?? [];
+       layers = layers ?? [],
+       flows = flows ?? {};
   final String id;
   String name, background;
   double width, height;
   Size get size => Size(width, height);
   final List<Layer> layers;
+  final Map<String, FlowLayout> flows;
   Json toJson() => {
     'id': id,
     'name': name,
@@ -514,6 +559,10 @@ class Sheet {
     'height': height,
     'background': background,
     'layers': [for (final l in layers) l.toJson()],
+    if (flows.isNotEmpty)
+      'flows': {
+        for (final entry in flows.entries) entry.key: entry.value.toJson(),
+      },
   };
   factory Sheet.parse(Json j) => Sheet(
     caption(j['name']),
@@ -522,6 +571,11 @@ class Sheet {
     height: number(j['height']),
     background: str(j['background']),
     layers: [for (final l in asList(j['layers'])) Layer.parse(asMap(l))],
+    flows: {
+      if (j['flows'] != null)
+        for (final entry in asMap(j['flows']).entries)
+          _id(entry.key): FlowLayout.parse(asMap(entry.value)),
+    },
   );
   Sheet clone({bool fresh = false}) {
     final copy = Sheet(
@@ -531,12 +585,18 @@ class Sheet {
       height: height,
       background: background,
       layers: [for (final l in layers) l.clone(fresh: fresh)],
+      flows: fresh ? {} : {...flows},
     );
     if (fresh) {
       final groups = <String, String>{};
-      for (final l in copy.layers) {
+      final ids = <String, String>{};
+      for (final (i, l) in copy.layers.indexed) {
+        ids[layers[i].id] = l.id;
         if (l.group != '') l.group = groups.putIfAbsent(l.group, uid);
         if (l.p['target'] == id) l.p['target'] = copy.id;
+      }
+      for (final entry in flows.entries) {
+        copy.flows[groups[entry.key]!] = entry.value.remap(ids);
       }
     }
     return copy;
@@ -584,6 +644,18 @@ class Design {
         invalid('页面或尺寸无效 (160×120 至 4096×4096)');
       }
       caption(p.name);
+      for (final entry in p.flows.entries) {
+        final group = entry.key;
+        final actual = p.layers
+            .where((l) => l.group == group)
+            .map((l) => l.id)
+            .toSet();
+        if (group.isEmpty ||
+            actual.length != entry.value.members.length ||
+            !actual.containsAll(entry.value.members)) {
+          invalid('自动布局成员与组合不一致');
+        }
+      }
       for (final l in p.layers) {
         if (!ids.add(l.id)) invalid('图层 ID 重复');
         if (dirty == null || dirty.contains(l)) l.check();

@@ -56,6 +56,29 @@ Future<void> settle(WidgetTester t) async {
   await t.pump(const Duration(milliseconds: 500));
 }
 
+/// Flutter's default test channel acknowledges Clipboard.setData but does
+/// not retain its content. Install an OS-like clipboard for copy/paste tests.
+void mockStudioClipboard() {
+  String? value;
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    switch (call.method) {
+      case 'Clipboard.setData':
+        value = (call.arguments as Map)['text'] as String?;
+        return null;
+      case 'Clipboard.getData':
+        return value == null ? null : {'text': value};
+      case 'Clipboard.hasStrings':
+        return {'value': value?.isNotEmpty ?? false};
+    }
+    return null;
+  });
+  addTearDown(
+    () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+  );
+}
+
 Future<void> start(
   WidgetTester t,
   Editor editor, {

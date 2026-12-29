@@ -107,7 +107,7 @@ class _PageStack extends State<AetherPageStack> {
     final top = pages.length - 1;
     final colors = AetherTheme.colorsOf(context);
     final color = widget.backgroundColor ?? colors.surface;
-    final hairline = AetherTheme.layoutOf(context).hairline;
+    final hairline = AetherTheme.hairlineOf(context);
     final children = cache;
     return PopScope<Object?>(
       canPop: top == 0,
@@ -337,9 +337,8 @@ class _ListDetailPaneState extends State<AetherListDetailPane> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = AetherTheme.of(context);
-    final colors = theme.colors;
-    final reduce = theme.motion.reduceMotion;
+    final colors = AetherTheme.colorsOf(context);
+    final reduce = AetherTheme.motionOf(context).reduceMotion;
     final active = _handleHovered || _handlePressed;
     return LayoutBuilder(
       builder: (context, limits) {

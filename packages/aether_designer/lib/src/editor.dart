@@ -81,11 +81,20 @@ class Editor extends ChangeNotifier {
     signal();
   }
 
-  void switchPage(String id) {
+  void switchPage(String id, {Iterable<String> selection = const []}) {
     _idle();
-    if (!current.doc.pages.any((p) => p.id == id)) invalid('页面不存在');
+    final target = current.doc.pages.where((p) => p.id == id).firstOrNull;
+    if (target == null) invalid('页面不存在');
+    final ids = selection.toSet();
+    if (!target.layers.map((l) => l.id).toSet().containsAll(ids)) {
+      invalid('选区已失效');
+    }
+    if (id == current.pageId &&
+        listEquals(ids.toList(), current.selection.toList())) {
+      return;
+    }
     current.pageId = id;
-    current.selection = {};
+    current.selection = ids;
     signal();
   }
 
@@ -139,8 +148,8 @@ class Editor extends ChangeNotifier {
     );
   }
 
-  void _commit(Frame next) {
-    past.add(current);
+  void _commit(Frame next, {bool merge = false}) {
+    if (!merge) past.add(current);
     future.clear();
     while (past.length > 60) {
       past.removeAt(0);
@@ -165,8 +174,31 @@ class Editor extends ChangeNotifier {
     }
   }
 
+  String? _nudgeRevision;
+  void nudge(Offset delta, {required bool repeat}) {
+    final merge = repeat && _nudgeRevision == token && canUndo && !current.ai;
+    _apply(
+      [
+        {'op': 'move', 'dx': delta.dx, 'dy': delta.dy},
+      ],
+      label: '微调位置',
+      merge: merge,
+    );
+    _nudgeRevision = token;
+  }
+
   void apply(
     List<Json> commands, {
+    String label = '编辑',
+    bool ai = false,
+    String? expected,
+  }) {
+    _apply(commands, label: label, ai: ai, expected: expected);
+  }
+
+  void _apply(
+    List<Json> commands, {
+    bool merge = false,
     String label = '编辑',
     bool ai = false,
     String? expected,
@@ -187,13 +219,69 @@ class Editor extends ChangeNotifier {
     for (final cmd in commands) {
       _execute(f, cmd, ai, dirty);
     }
+    _reflow(f, ai, dirty);
     f.doc.check(dirty: dirty);
-    if (ai && reviewAI) {
+    // Persistent layouts outlive this edit. Always preview their creation,
+    // reorder or removal, even when one-off AI edits are allowed directly.
+    if (ai && (reviewAI || commands.any((op) => op['op'] == 'flow'))) {
       pending = f;
       before = false;
       signal();
     } else {
-      _commit(f);
+      _commit(f, merge: merge);
+    }
+  }
+
+  void _reflow(Frame f, bool ai, Set<Layer> dirty) {
+    for (final page in f.doc.pages) {
+      if (page.flows.isEmpty) continue;
+      final previous = current.doc.pages
+          .where((p) => p.id == page.id)
+          .firstOrNull;
+      final old = {
+        if (previous != null)
+          for (final l in previous.layers) l.id: l.rect,
+      };
+      final byId = {for (final l in page.layers) l.id: l};
+      for (final entry in page.flows.entries) {
+        final flow = entry.value;
+        if (identical(previous?.flows[entry.key], flow) &&
+            flow.members.every((id) => old[id] == byId[id]?.rect)) {
+          continue;
+        }
+        final oldFlow = previous?.flows[entry.key];
+        final changed = flow.members
+            .where((id) => old[id] != byId[id]?.rect)
+            .length;
+        // Resizing a child must not shift the group's origin. A whole-group
+        // transform, on the other hand, may move the group's origin.
+        final origin =
+            oldFlow != null &&
+                changed < flow.members.length &&
+                flow.members.every(old.containsKey)
+            ? flow.members
+                  .map((id) => old[id]!)
+                  .reduce((a, b) => a.expandToInclude(b))
+                  .topLeft
+            : null;
+        final next = flowRects(page, flow, origin: origin);
+        for (final item in next.entries) {
+          final l = byId[item.key]!;
+          if (item.value == l.rect) continue;
+          // Reflow is part of the same transaction and must respect every
+          // indirectly affected layer's normal edit/AI scope protections.
+          if (l.locked ||
+              l.flag('lockBounds') ||
+              ai &&
+                  (l.flag('aiLocked') ||
+                      restrictAI && !current.selection.contains(l.id))) {
+            invalid('${l.name} 的自动布局位置受保护');
+          }
+          l.p.addAll(geometry(item.value));
+          l.check();
+          dirty.add(l);
+        }
+      }
     }
   }
 
@@ -278,8 +366,13 @@ class Editor extends ChangeNotifier {
           p.name = caption(cmd['name']);
         case 'move':
           final index = number(cmd['index']).toInt().clamp(0, pages.length - 1);
-          pages.remove(p);
-          pages.insert(index, p);
+          final targetId = cmd['pageId'] == null ? p.id : str(cmd['pageId']);
+          final target = pages
+              .where((sheet) => sheet.id == targetId)
+              .firstOrNull;
+          if (target == null) invalid('页面不存在');
+          pages.remove(target);
+          pages.insert(index, target);
         case 'delete':
           if (pages.length == 1) invalid('至少保留一页');
           if (layers.any((l) => l.locked)) invalid('请先解锁本页图层');
@@ -347,7 +440,7 @@ class Editor extends ChangeNotifier {
       }
       if (l.locked && op != 'patch') invalid('${l.name} 已锁定');
     }
-    if (op == 'group' || op == 'ungroup' || op == 'delete' || op == 'order') {
+    if ({'group', 'ungroup', 'delete', 'order', 'flow'}.contains(op)) {
       if (!setEquals(ids, f.expanded(ids))) invalid('请选中整组再操作');
     }
     switch (op) {
@@ -369,10 +462,19 @@ class Editor extends ChangeNotifier {
             : nodes;
         if (src.isEmpty) invalid('没有可粘贴的组件');
         final remap = <String, String>{};
+        final copiedIds = <String, String>{};
+        final sourceFlows = op == 'paste'
+            ? {
+                if (cmd['flows'] != null)
+                  for (final entry in asMap(cmd['flows']).entries)
+                    entry.key: FlowLayout.parse(asMap(entry.value)),
+              }
+            : {...p.flows};
         final dx = number(cmd['dx'] ?? 16), dy = number(cmd['dy'] ?? 16);
         f.selection = {};
         for (final l in src) {
           final n = l.clone(fresh: true);
+          copiedIds[l.id] = n.id;
           if (n.group != '') n.group = remap.putIfAbsent(n.group, uid);
           n.p['x'] = n.n('x') + dx;
           n.p['y'] = n.n('y') + dy;
@@ -385,23 +487,100 @@ class Editor extends ChangeNotifier {
           dirty.add(n);
           f.selection.add(n.id);
         }
+        for (final entry in sourceFlows.entries) {
+          if (remap.containsKey(entry.key) &&
+              entry.value.members.every(copiedIds.containsKey)) {
+            p.flows[remap[entry.key]!] = entry.value.remap(copiedIds);
+          }
+        }
       case 'delete':
+        for (final l in nodes) {
+          p.flows.remove(l.group);
+        }
         layers.removeWhere((l) => ids.contains(l.id));
         f.selection.removeAll(ids);
       case 'group':
       case 'ungroup':
         if (op == 'group' && nodes.length < 2) invalid('至少选择两项');
+        if (ai && nodes.any((l) => p.flows.containsKey(l.group))) {
+          invalid('请先提交解除自动布局的提案');
+        }
         final group = op == 'group' ? uid() : '';
         for (final l in nodes) {
+          p.flows.remove(l.group);
           l.group = group;
+        }
+      case 'flow':
+        final groupIds = nodes.map((l) => l.group).toSet();
+        if (nodes.length < 2 || groupIds.length != 1) {
+          invalid('请选择一个完整组合或多个独立图层');
+        }
+        final action = str(cmd['action']);
+        var group = groupIds.single;
+        if (action == 'detach') {
+          if (group.isEmpty || !p.flows.containsKey(group)) {
+            invalid('选区未启用自动布局');
+          }
+          p.flows.remove(group);
+        } else if (action == 'set') {
+          if (nodes.any((l) => l.flag('lockBounds'))) invalid('请先解除位置锁定');
+          final previous = p.flows[group];
+          final axis = str(cmd['axis'] ?? previous?.axis ?? 'row');
+          final gap = number(cmd['gap'] ?? previous?.gap ?? 16);
+          final cross = str(cmd['cross'] ?? previous?.cross ?? 'start');
+          final order = cmd['members'] != null
+              ? asList(cmd['members']).map(str).toList()
+              : previous?.members ??
+                    ([...nodes]..sort((a, b) {
+                          final comp = axis == 'row'
+                              ? a.rect.left.compareTo(b.rect.left)
+                              : a.rect.top.compareTo(b.rect.top);
+                          return comp == 0
+                              ? layers.indexOf(a).compareTo(layers.indexOf(b))
+                              : comp;
+                        }))
+                        .map((l) => l.id)
+                        .toList();
+          if (order.length != ids.length ||
+              order.toSet().length != ids.length ||
+              !ids.containsAll(order)) {
+            invalid('自动布局顺序必须包含全部成员');
+          }
+          if (group.isEmpty) {
+            group = uid();
+            for (final l in nodes) {
+              l.group = group;
+            }
+          }
+          p.flows[group] = FlowLayout(
+            axis: axis,
+            gap: gap,
+            cross: cross,
+            members: order,
+          );
+        } else {
+          invalid('未知自动布局操作');
         }
       case 'order':
         final dir = str(cmd['direction']);
-        if (!['front', 'back', 'up', 'down'].contains(dir)) invalid('层级方向无效');
-        if (dir == 'front' || dir == 'back') {
+        if (dir == 'above' || dir == 'below') {
+          if (ai) invalid('拖动排序仅供本机编辑');
+          final targetId = str(cmd['targetId']);
+          if (ids.contains(targetId) || !layers.any((l) => l.id == targetId)) {
+            invalid('目标图层无效');
+          }
+          final targetIds = f.expanded([targetId]);
+          if (targetIds.any(ids.contains)) invalid('不能在同一组内排序');
+          layers.removeWhere((l) => ids.contains(l.id));
+          final index = dir == 'above'
+              ? layers.lastIndexWhere((l) => targetIds.contains(l.id)) + 1
+              : layers.indexWhere((l) => targetIds.contains(l.id));
+          layers.insertAll(index, nodes);
+        } else if (dir == 'front' || dir == 'back') {
           layers.removeWhere((l) => ids.contains(l.id));
           layers.insertAll(dir == 'front' ? layers.length : 0, nodes);
         } else {
+          if (dir != 'up' && dir != 'down') invalid('层级方向无效');
           // Move each selected run by exactly one unselected layer.
           final up = dir == 'up';
           for (var k = 1; k < layers.length; k++) {
@@ -420,6 +599,7 @@ class Editor extends ChangeNotifier {
           [for (final id in ids) byId[id]!],
           p.size,
           cmd,
+          flows: p.flows,
         );
         for (final entry in destinations.entries) {
           final l = byId[entry.key]!;
