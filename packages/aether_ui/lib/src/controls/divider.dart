@@ -25,7 +25,6 @@ class AetherDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AetherTheme.colorsOf(context),
-        layout = AetherTheme.layoutOf(context),
         reduceMotion = AetherTheme.motionOf(context).reduceMotion;
     final h = axis == Axis.horizontal;
     final color = tone == AetherTone.neutral
@@ -33,7 +32,9 @@ class AetherDivider extends StatelessWidget {
         : tone.resolve(c).base;
     final width =
         thickness ??
-        (physicalHairline ? layout.physicalHairline : layout.hairline);
+        (physicalHairline
+            ? AetherTheme.physicalHairlineOf(context)
+            : AetherTheme.hairlineOf(context));
     return AetherAnimatedColor(
       color: color,
       duration: const Duration(milliseconds: 150),
