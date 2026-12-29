@@ -487,14 +487,14 @@ class AetherFloatingBar extends StatelessWidget {
     final dark = c.scheme.brightness == Brightness.dark;
     final h = height ?? defaultHeight(m.density);
     final radius = pill
-        ? BorderRadius.circular(h / 2)
+        ? BorderRadius.circular(999)
         : BorderRadius.circular(shapes.md);
     final fill =
         surfaceColor ??
         (dark ? c.surfaceContainerHigh : c.surfaceContainerLowest);
     final lab = AetherSurfaceLab.maybeOf(context);
-    final content = SizedBox(
-      height: h,
+    final content = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: h),
       child: Padding(
         padding: padding ?? EdgeInsets.symmetric(horizontal: pill ? 6 : 5),
         child: AetherToolbarButtonScope(

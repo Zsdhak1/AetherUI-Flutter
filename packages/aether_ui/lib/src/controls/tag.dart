@@ -101,7 +101,7 @@ class _TagState extends State<AetherTag>
       AetherTheme.metricsOf(context).smallControlHeight + [-8, -4, 2][i],
     );
     final pad = [7.0, 9.0, 12.0][i], glyph = 11.0 + i * 2;
-    final r = BorderRadius.circular(w.pill ? h / 2 : 6);
+    final r = BorderRadius.circular(w.pill ? 999 : 6);
     final close = w.enabled ? w.onClose : null;
     final showAutoCheck =
         filter && w.showCheckmark && w.leadingIcon == null && !w.dot;
@@ -136,10 +136,16 @@ class _TagState extends State<AetherTag>
           color: fg,
           borderRadius: r,
           child: Container(
-            height: h,
+            constraints: BoxConstraints(minHeight: h),
             padding: EdgeInsets.only(
               left: pad,
               right: w.onClose == null ? pad : 3,
+              top: MediaQuery.textScalerOf(context).scale(1.0) > 1.0
+                  ? 2.0
+                  : 0.0,
+              bottom: MediaQuery.textScalerOf(context).scale(1.0) > 1.0
+                  ? 2.0
+                  : 0.0,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

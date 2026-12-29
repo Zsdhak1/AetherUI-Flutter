@@ -425,9 +425,18 @@ class _FieldState extends State<AetherTextField>
                         excludeFromSemantics: true,
                         onTap: w.enabled ? node.requestFocus : null,
                         child: Container(
-                          height: w.maxLines > 1 ? grow.value : height,
+                          height: w.maxLines > 1 ? grow.value : null,
+                          constraints: w.maxLines > 1
+                              ? null
+                              : BoxConstraints(minHeight: height),
                           padding: EdgeInsets.symmetric(
                             horizontal: m.formPaddingH,
+                            vertical: w.maxLines > 1
+                                ? 0
+                                : (MediaQuery.textScalerOf(context).scale(1.0) >
+                                          1.0
+                                      ? 4.0
+                                      : 0.0),
                           ),
                           child: Row(
                             spacing: 6,

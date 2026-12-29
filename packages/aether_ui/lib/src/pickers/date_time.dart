@@ -548,10 +548,18 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
                               },
                             ),
                           ),
-                          SizedBox(
-                            height: h,
+                          ConstrainedBox(
+                            constraints: BoxConstraints(minHeight: h),
                             child: Padding(
-                              padding: EdgeInsets.symmetric(horizontal: padH),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: padH,
+                                vertical:
+                                    MediaQuery.textScalerOf(context)
+                                            .scale(1.0) >
+                                        1.0
+                                    ? 4.0
+                                    : 0.0,
+                              ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 spacing: 6,

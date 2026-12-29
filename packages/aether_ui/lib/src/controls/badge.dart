@@ -112,27 +112,35 @@ class _BadgeState extends State<AetherBadge>
         ? '${w.maxCount}+'
         : '${w.count}';
     final lab = !w.dot ? AetherSurfaceLab.maybeOf(context) : null;
-    final badgeRadius = BorderRadius.circular(8);
+    final badgeRadius = BorderRadius.circular(999);
     final inner = AnimatedSize(
-      duration: reduced ? Duration.zero : const Duration(milliseconds: 180),
+      duration: reduced
+          ? const Duration(microseconds: 1)
+          : const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
       child: Container(
-        height: w.dot ? 6 : 16,
-        constraints: BoxConstraints(minWidth: w.dot ? 6 : 16),
+        height: w.dot ? 6 : null,
+        constraints: BoxConstraints(
+          minWidth: w.dot ? 6 : 16,
+          minHeight: w.dot ? 6 : 16,
+        ),
         padding: EdgeInsets.symmetric(horizontal: w.dot ? 0 : 4),
-        alignment: w.dot ? null : Alignment.center,
         child: w.dot
             ? const SizedBox.square(dimension: 6)
-            : Text(
-                text,
-                textAlign: TextAlign.center,
-                style: AetherTheme.typographyOf(context)
-                    .style(
-                      AetherTypeRole.labelSmall,
-                      emphasized: true,
-                      tabularNumbers: true,
-                    )
-                    .copyWith(color: ink.onBase),
+            : Center(
+                widthFactor: 1.0,
+                heightFactor: 1.0,
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: AetherTheme.typographyOf(context)
+                      .style(
+                        AetherTypeRole.labelSmall,
+                        emphasized: true,
+                        tabularNumbers: true,
+                      )
+                      .copyWith(color: ink.onBase),
+                ),
               ),
       ),
     );

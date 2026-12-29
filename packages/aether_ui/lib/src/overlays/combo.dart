@@ -327,11 +327,16 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
                         final lab = w.enabled
                             ? AetherSurfaceLab.maybeOf(ctx)
                             : null;
-                        final rowContent = SizedBox(
-                          height: h,
+                        final rowContent = ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: h),
                           child: Padding(
                             padding: EdgeInsets.symmetric(
                               horizontal: m.formPaddingH,
+                              vertical:
+                                  MediaQuery.textScalerOf(context).scale(1.0) >
+                                      1.0
+                                  ? 4.0
+                                  : 0.0,
                             ),
                             child: Row(
                               spacing: 6,

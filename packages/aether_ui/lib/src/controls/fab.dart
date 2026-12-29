@@ -115,6 +115,7 @@ class _SplitState extends State<AetherSplitButton>
 
     double outerR() {
       final p = press.value.clamp(0.0, 1.2);
+      if (w.pill && p <= 0.001) return 999.0;
       return math.max(2.0, restOuter + (pressedOuter - restOuter) * p);
     }
 
@@ -192,8 +193,13 @@ class _SplitState extends State<AetherSplitButton>
             }
           }),
           child: Container(
-            height: h,
-            padding: EdgeInsets.symmetric(horizontal: i == 0 ? pad : 9),
+            constraints: BoxConstraints(minHeight: h),
+            padding: EdgeInsets.symmetric(
+              horizontal: i == 0 ? pad : 9,
+              vertical: MediaQuery.textScalerOf(context).scale(1.0) > 1.0
+                  ? 4.0
+                  : 0.0,
+            ),
             alignment: Alignment.center,
             child: child,
           ),
@@ -236,48 +242,57 @@ class _SplitState extends State<AetherSplitButton>
             if (w.loading) _Busy(glyph, ink.fg),
           ],
         );
-        final rowContent = Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Semantics(
-              button: true,
-              enabled: interactive,
-              label: resolveAetherSemanticLabel(w.semanticLabel),
-              child: segment(
-                0,
-                w.onPressed,
-                primaryContent,
-                focusNode: w.focusNode,
-                autofocus: w.autofocus,
-              ),
-            ),
-            Container(
-              width: line,
-              height: outlined ? h : (h * .54).roundToDouble(),
-              color: dividerColor,
-            ),
-            segment(
-              1,
-              open,
+        final rowContent = IntrinsicHeight(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Semantics(
-                label: 'More options',
-                child: ListenableBuilder(
-                  listenable: angle,
-                  builder: (_, _) => Opacity(
-                    opacity: w.loading ? .45 : (pressed.contains(1) ? .80 : 1),
-                    child: Transform.rotate(
-                      angle: math.pi * angle.value,
-                      child: AetherIcon(
-                        AetherIcons.expandMore,
-                        color: ink.fg,
-                        size: glyph,
+                button: true,
+                enabled: interactive,
+                label: resolveAetherSemanticLabel(w.semanticLabel),
+                child: segment(
+                  0,
+                  w.onPressed,
+                  primaryContent,
+                  focusNode: w.focusNode,
+                  autofocus: w.autofocus,
+                ),
+              ),
+              outlined
+                  ? Container(width: line, color: dividerColor)
+                  : Center(
+                      child: Container(
+                        width: line,
+                        height: (h * .54).roundToDouble(),
+                        color: dividerColor,
+                      ),
+                    ),
+              segment(
+                1,
+                open,
+                Semantics(
+                  label: 'More options',
+                  child: ListenableBuilder(
+                    listenable: angle,
+                    builder: (_, _) => Opacity(
+                      opacity: w.loading
+                          ? .45
+                          : (pressed.contains(1) ? .80 : 1),
+                      child: Transform.rotate(
+                        angle: math.pi * angle.value,
+                        child: AetherIcon(
+                          AetherIcons.expandMore,
+                          color: ink.fg,
+                          size: glyph,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
         final body = MotionTransform(
           motion: scale,
