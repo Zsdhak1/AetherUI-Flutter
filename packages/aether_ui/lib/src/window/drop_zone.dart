@@ -214,7 +214,7 @@ class AetherDropZoneState extends State<AetherDropZone>
   Widget build(BuildContext context) {
     final c = AetherTheme.colorsOf(context);
     final dark = c.scheme.brightness == Brightness.dark;
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final lab = AetherSurfaceLab.maybeOf(context);
     final shader = shaderFor(
       'aether_dashed_border',

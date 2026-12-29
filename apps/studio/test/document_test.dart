@@ -22,6 +22,164 @@ void main() {
     return e;
   }
 
+  test('Persistent automatic flow reflows, serializes, duplicates and protects edits', () {
+    final first = Layer('panel', props: {'x': 40, 'y': 50, 'w': 100, 'h': 40});
+    final second = Layer('panel', props: {'x': 250, 'y': 90, 'w': 60, 'h': 20});
+    final e = Editor(
+      Design(
+        pages: [
+          Sheet('流式布局', layers: [first, second]),
+        ],
+      ),
+    );
+    e.select([first.id, second.id]);
+    e.apply([
+      {
+        'op': 'flow',
+        'action': 'set',
+        'axis': 'row',
+        'gap': 10,
+        'cross': 'center',
+      },
+    ]);
+    final group = e.selected.first.group;
+    expect(e.page.flows[group]!.members, [first.id, second.id]);
+    expect(e.page.layers[0].rect, const Rect.fromLTWH(40, 50, 100, 40));
+    expect(e.page.layers[1].rect, const Rect.fromLTWH(150, 60, 60, 20));
+    e.select([first.id], individual: true);
+    e.apply([
+      {
+        'op': 'patch',
+        'props': {'w': 120},
+      },
+    ]);
+    expect(e.page.layers[1].rect.left, 170);
+    e.undo();
+    expect(e.page.layers[1].rect.left, 150);
+    e.redo();
+    expect(e.page.layers[1].rect.left, 170);
+    final parsed = Design.parse(jsonDecode(e.current.doc.encode()));
+    expect(parsed.pages.first.flows[group]!.members, [first.id, second.id]);
+    e.restrictAI = true;
+    expect(
+      () => e.apply(
+        [
+          {
+            'op': 'patch',
+            'props': {'w': 140},
+          },
+        ],
+        ai: true,
+        expected: e.token,
+      ),
+      throwsFormatException,
+    );
+    expect(e.page.layers.first.rect.width, 120);
+    e.apply([
+      {
+        'op': 'patch',
+        'ids': [second.id],
+        'props': {'lockBounds': true},
+      },
+    ]);
+    expect(
+      () => e.apply([
+        {
+          'op': 'patch',
+          'props': {'w': 140},
+        },
+      ]),
+      throwsFormatException,
+    );
+    expect(e.page.layers.first.rect.width, 120);
+    e.apply([
+      {
+        'op': 'patch',
+        'ids': [second.id],
+        'props': {'lockBounds': false},
+      },
+    ]);
+    e.select([first.id]);
+    e.apply([
+      {'op': 'duplicate'},
+    ]);
+    final duplicateGroup = e.selected.first.group;
+    expect(e.page.flows[duplicateGroup]!.members, e.selected.map((l) => l.id));
+    expect(e.page.flows[duplicateGroup]!.gap, 10);
+    e.apply([
+      {'op': 'flow', 'action': 'detach'},
+    ]);
+    expect(e.page.flows.containsKey(duplicateGroup), isFalse);
+    expect(e.page.flows.containsKey(group), isTrue);
+    e.apply([
+      {'op': 'page', 'action': 'duplicate'},
+    ]);
+    expect(e.page.flows, hasLength(1));
+    final copiedFlow = e.page.flows.values.single;
+    expect(
+      copiedFlow.members.every((id) => e.page.layers.any((l) => l.id == id)),
+      isTrue,
+    );
+    expect(copiedFlow.members, isNot(contains(first.id)));
+    e.current.doc.check();
+  });
+
+  test('Relative layer ordering moves complete groups and is undoable', () {
+    final e = elements();
+    final ids = e.page.layers.map((l) => l.id).toList();
+    e.select(ids.take(2));
+    e.apply([
+      {'op': 'group'},
+    ]);
+    final group = e.selected.first.group;
+    final cmd = {
+      'op': 'order',
+      'ids': ids.take(2).toList(),
+      'direction': 'above',
+      'targetId': ids.last,
+    };
+    e.apply([cmd]);
+    expect(e.page.layers.map((l) => l.id), [ids.last, ids.first, ids[1]]);
+    expect(e.selected.map((l) => l.group), everyElement(group));
+    e.undo();
+    expect(e.page.layers.map((l) => l.id), ids);
+    e.redo();
+    expect(e.page.layers.map((l) => l.id), [ids.last, ids.first, ids[1]]);
+    e.apply([
+      {
+        'op': 'order',
+        'ids': [ids.last],
+        'direction': 'above',
+        'targetId': ids.first,
+      },
+    ]);
+    expect(e.page.layers.map((l) => l.id), ids);
+    expect(
+      () => e.apply([cmd], ai: true, expected: e.token),
+      throwsFormatException,
+    );
+    expect(
+      () => e.apply([
+        {
+          'op': 'order',
+          'ids': [ids.first],
+          'direction': 'above',
+          'targetId': ids.last,
+        },
+      ]),
+      throwsFormatException,
+    );
+    e.apply([
+      {
+        'op': 'patch',
+        'ids': [ids.first],
+        'props': {'locked': true},
+      },
+    ]);
+    expect(() => e.apply([cmd]), throwsFormatException);
+    expect(e.page.layers.map((l) => l.id), ids);
+  });
+
   test('Delete selected layer, restore selection on undo, redo', () {
     final e = elements();
     final id = e.page.layers[1].id;
@@ -272,6 +430,41 @@ void main() {
     e.undo();
     expect(e.current.doc.pages.first.layers.last.p['target'], target);
   });
+  test('Guarded writes reject external edits and deleted files without temp residue', () {
+    final dir = Directory.systemTemp.createTempSync('aether-external');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/design.aether');
+    final doc = Design(pages: [Sheet('原稿')]);
+    atomicWrite(file, utf8.encode(doc.encode()));
+    final baseline = DesignFileRevision.read(file);
+    expect(baseline.decode().pages.first.name, '原稿');
+    expect(baseline.matches(file), isTrue);
+    expect(sameDesignPath(file.path, '${dir.path}/./design.aether'), isTrue);
+    final originalTime = file.lastModifiedSync();
+    doc.pages.first.name = '他稿'; // Same byte length.
+    final external = utf8.encode(doc.encode());
+    atomicWrite(file, external);
+    file.setLastModifiedSync(originalTime);
+    expect(baseline.matches(file), isFalse);
+    expect(
+      () => atomicWrite(file, utf8.encode('local'), expected: baseline),
+      throwsA(anything),
+    );
+    expect(file.readAsBytesSync(), external);
+    expect(dir.listSync(), hasLength(1));
+    file.deleteSync();
+    expect(
+      () => atomicWrite(file, utf8.encode('local'), expected: baseline),
+      throwsA(anything),
+    );
+    expect(file.existsSync(), isFalse);
+    expect(dir.listSync(), isEmpty);
+    atomicWrite(file, external);
+    final latest = DesignFileRevision.read(file);
+    atomicWrite(file, utf8.encode('local'), expected: latest);
+    expect(file.readAsStringSync(), 'local');
+  });
+
   test('Atomic write and reload, no temp files', () {
     final dir = Directory.systemTemp.createTempSync('aether-roundtrip');
     final f = File('${dir.path}/roundtrip.aether');

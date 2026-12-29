@@ -1041,7 +1041,10 @@ class _TabBarState extends State<AetherTabBar> {
       x += width;
     }
     final hasDoubleTap = widget.tabs.any((t) => t.onDoubleTap != null);
-    final fadeEdgeColor = widget.pillStyle ? c.surfaceContainer : c.surface;
+    final pillBackground = dark
+        ? c.surfaceContainerLow
+        : c.surfaceContainerHigh;
+    final fadeEdgeColor = widget.pillStyle ? pillBackground : c.surface;
     final scrollStack = Stack(
       fit: StackFit.passthrough,
       children: [
@@ -1153,12 +1156,12 @@ class _TabBarState extends State<AetherTabBar> {
             Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: dark ? c.surfaceContainerLow : c.surfaceContainerHigh,
+                  color: pillBackground,
                   borderRadius: BorderRadius.circular(shapes.md),
-                  border: AetherTheme.of(context).contrastLevel >= 0.8
+                  border: AetherTheme.contrastOf(context) >= 0.8
                       ? Border.all(
                           color: c.outlineVariant,
-                          width: AetherTheme.layoutOf(context).hairline,
+                          width: AetherTheme.hairlineOf(context),
                         )
                       : null,
                 ),

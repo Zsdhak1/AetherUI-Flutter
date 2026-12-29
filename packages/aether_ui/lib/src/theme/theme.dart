@@ -21,6 +21,8 @@ enum AetherThemeAspect {
   accessibility,
   modality,
   layout,
+  display,
+  contrast,
   performance,
 }
 
@@ -264,8 +266,45 @@ final class AetherThemeData {
     AetherThemeAspect.accessibility => accessibility,
     AetherThemeAspect.modality => modality,
     AetherThemeAspect.layout => layout,
+    AetherThemeAspect.display => layout.dpr,
+    AetherThemeAspect.contrast => contrastLevel,
     AetherThemeAspect.performance => performance,
   };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AetherThemeData &&
+          seedColor == other.seedColor &&
+          brightness == other.brightness &&
+          variant == other.variant &&
+          contrastLevel == other.contrastLevel &&
+          metrics == other.metrics &&
+          typography == other.typography &&
+          shapes == other.shapes &&
+          elevation == other.elevation &&
+          motion == other.motion &&
+          accessibility == other.accessibility &&
+          performance == other.performance &&
+          modality == other.modality &&
+          layout == other.layout;
+
+  @override
+  int get hashCode => Object.hash(
+    seedColor,
+    brightness,
+    variant,
+    contrastLevel,
+    metrics,
+    typography,
+    shapes,
+    elevation,
+    motion,
+    accessibility,
+    performance,
+    modality,
+    layout,
+  );
 }
 
 class AetherTheme extends StatefulWidget {
@@ -295,8 +334,19 @@ class AetherTheme extends StatefulWidget {
   static AetherThemeData of(BuildContext context) => _read(context);
   static AetherInputModalityController? maybeInputOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_InputScope>()?.input;
-  static AetherInputModalityController inputOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_InputScope>()!.input;
+  static AetherInputModalityController inputOf(BuildContext context) {
+    final input = maybeInputOf(context);
+    if (input == null) {
+      throw FlutterError(
+        'AetherTheme.inputOf() called with a context that does not contain '
+        'an AetherTheme.\n'
+        'Wrap the widget tree in an AetherTheme ancestor, or use '
+        'AetherTheme.maybeInputOf(context) for an optional lookup.',
+      );
+    }
+    return input;
+  }
+
   static AetherColorPalette colorsOf(BuildContext context) =>
       _read(context, AetherThemeAspect.colors).colors;
   static AetherMetrics metricsOf(BuildContext context) =>
@@ -315,6 +365,12 @@ class AetherTheme extends StatefulWidget {
       _read(context, AetherThemeAspect.modality).modality;
   static AetherLayoutMetrics layoutOf(BuildContext context) =>
       _read(context, AetherThemeAspect.layout).layout;
+  static double hairlineOf(BuildContext context) =>
+      _read(context, AetherThemeAspect.display).layout.hairline;
+  static double physicalHairlineOf(BuildContext context) =>
+      _read(context, AetherThemeAspect.display).layout.physicalHairline;
+  static double contrastOf(BuildContext context) =>
+      _read(context, AetherThemeAspect.contrast).contrastLevel;
   static AetherPerformanceProfile performanceOf(BuildContext context) =>
       _read(context, AetherThemeAspect.performance).performance;
 

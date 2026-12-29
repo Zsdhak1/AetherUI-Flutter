@@ -311,15 +311,13 @@ class AetherKbd extends StatelessWidget {
     final lab = AetherSurfaceLab.maybeOf(context);
     final dark = c.scheme.brightness == Brightness.dark;
     final reduced = AetherTheme.motionOf(context).reduceMotion;
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final capH = small ? 18.0 : 22.0;
     final capMinW = small ? 18.0 : 22.0;
     final padH = small ? 5.0 : 6.0;
     final radius = BorderRadius.circular(4);
-    final inactiveBevelColor = dark ? const Color(0xFF000000) : c.outline;
-    final inactiveLipColor = dark
-        ? const Color(0x40000000)
-        : const Color(0x1C000000);
+    final inactiveBevelColor = dark ? c.shadow : c.outline;
+    final inactiveLipColor = c.shadow.withValues(alpha: dark ? 0.25 : 0.11);
     final faceColor = active ? c.primaryContainer : c.surfaceContainerHighest;
     final borderColor = active ? c.primary : c.outlineVariant;
     final textColor = active ? c.onPrimaryContainer : c.onSurface;
@@ -385,8 +383,10 @@ class AetherKbd extends StatelessWidget {
                                     right: 2,
                                     top: line,
                                     height: line,
-                                    child: const ColoredBox(
-                                      color: Color(0x20FFFFFF),
+                                    child: ColoredBox(
+                                      color: c.onSurface.withValues(
+                                        alpha: 0.125,
+                                      ),
                                     ),
                                   ),
                                 Positioned(

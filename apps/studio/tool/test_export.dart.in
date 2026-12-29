@@ -1,12 +1,34 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
 import 'studio_export.dart';
-void main(){
- testWidgets('generated Dart artifact loads and navigates',(t)async{
-   await t.pumpWidget(const MaterialApp(home:StudioPage()));
-   await t.pumpAndSettle();
-   expect(find.text('机械臂工作站'),findsOneWidget);
-   await t.tap(find.text('连接设置'));await t.pumpAndSettle();
-   expect(find.text('返回设备概览'),findsOneWidget);
- });
+import 'flow_export.dart' as flow;
+
+import 'package:aether_designer/aether_designer.dart';
+
+void main() {
+  testWidgets(
+    'generated auto-layout survives preview and responsive resizing',
+    (t) async {
+      final page = flow.studioDesign.pages.first;
+      final group = page.flows.values.single;
+      expect(group.members.length, 3);
+      final layout = responsiveRects(page, const Size(1440, 900));
+      final ids = group.members;
+      expect(layout[ids[1]]!.left - layout[ids[0]]!.right, 16);
+      await t.pumpWidget(
+        const MaterialApp(home: flow.StudioPage(responsive: true)),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('链路诊断'), findsOneWidget);
+    },
+  );
+  testWidgets('generated Dart artifact loads and navigates', (t) async {
+    await t.pumpWidget(const MaterialApp(home: StudioPage()));
+    await t.pumpAndSettle();
+    expect(find.text('机械臂工作站'), findsOneWidget);
+    await t.tap(find.text('连接设置'));
+    await t.pumpAndSettle();
+    expect(find.text('返回设备概览'), findsOneWidget);
+  });
 }

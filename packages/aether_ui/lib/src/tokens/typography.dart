@@ -103,4 +103,12 @@ final class AetherTypography {
     labelMedium: style(AetherTypeRole.labelMedium),
     labelSmall: style(AetherTypeRole.labelSmall),
   );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AetherTypography && platform == other.platform;
+
+  @override
+  int get hashCode => platform.hashCode;
 }

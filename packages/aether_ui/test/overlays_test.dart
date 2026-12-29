@@ -1994,4 +1994,38 @@ void main() {
       expect(triggerFocus.hasFocus, isTrue);
     },
   );
+
+  testWidgets(
+    'AetherOverlayController.maybeProgress and progress handle detached and attached states',
+    (t) async {
+      final controller = AetherOverlayController();
+      expect(controller.maybeProgress, isNull);
+      expect(
+        () => controller.progress,
+        throwsA(
+          isA<FlutterError>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('AetherOverlayController.progress'),
+              contains('AetherOverlayAnchor'),
+              contains('maybeProgress'),
+            ),
+          ),
+        ),
+      );
+
+      await t.pumpWidget(
+        app(
+          AetherPopover(
+            controller: controller,
+            trigger: trigger,
+            content: const Text('Attached'),
+          ),
+        ),
+      );
+      expect(controller.maybeProgress, isNotNull);
+      expect(controller.progress, same(controller.maybeProgress));
+    },
+  );
 }

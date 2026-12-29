@@ -236,8 +236,9 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
         !hover.hoverSuppressed &&
         pointer != null &&
         _hoveredSeg == selected;
-    final dark =
-        AetherTheme.colorsOf(context).scheme.brightness == Brightness.dark;
+    final c = AetherTheme.colorsOf(context);
+    final contrast = AetherTheme.contrastOf(context);
+    final dark = c.scheme.brightness == Brightness.dark;
     final tintTarget = !enabled
         ? 0.0
         : dark
@@ -245,19 +246,22 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
         : 0.0;
     final glowTarget = hoveredSelected && !grabbed ? (dark ? .16 : .18) : 0.0;
     final specularTarget = grabbed ? 1.0 : .85;
-    final borderTarget = !enabled
-        ? AetherTheme.colorsOf(context).outlineVariant
-        : dark
-        ? (grabbed
-              ? const Color(0x60FFFFFF)
-              : (hoveredSelected
-                    ? const Color(0x52FFFFFF)
-                    : const Color(0x3AFFFFFF)))
-        : (grabbed
-              ? const Color(0x2C000000)
-              : (hoveredSelected
-                    ? const Color(0x24000000)
-                    : const Color(0x18000000)));
+    final contrastBoost = 1.0 + contrast * 0.45;
+    final borderBase = !enabled
+        ? c.outlineVariant
+        : c.onSurface.withValues(
+            alpha:
+                ((dark
+                            ? (grabbed ? 0.38 : (hoveredSelected ? 0.32 : 0.23))
+                            : (grabbed
+                                  ? 0.17
+                                  : (hoveredSelected ? 0.14 : 0.095))) *
+                        contrastBoost)
+                    .clamp(0.0, 1.0),
+          );
+    final borderTarget = !enabled || contrast <= 0
+        ? borderBase
+        : Color.lerp(borderBase, c.outline, (contrast * 0.5).clamp(0.0, 1.0))!;
     if (!_colorsPrimed) {
       _colorsPrimed = true;
       _tintOpacity.snapTo(tintTarget);
@@ -499,6 +503,7 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
   @override
   Widget build(BuildContext context) {
     final c = AetherTheme.colorsOf(context), m = AetherTheme.metricsOf(context);
+    final contrast = AetherTheme.contrastOf(context);
     final dark = c.scheme.brightness == Brightness.dark;
     final elevation = AetherTheme.elevationOf(context);
     final shadow = elevation.shadows(enabled ? 1 : 0, color: c.shadow);
@@ -515,8 +520,8 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
         depth && !AetherTheme.accessibilityOf(context).reduceTransparency;
     final r = BorderRadius.circular(12);
     final active = preview >= 0 ? preview : selected;
-    final line = AetherTheme.layoutOf(context).hairline;
-    final high = AetherTheme.of(context).contrastLevel >= .8;
+    final line = AetherTheme.hairlineOf(context);
+    final high = contrast >= .8;
     final trackHeight = widget.size.height(m);
     _syncVisualStates();
 
@@ -586,7 +591,12 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
                         ? Border.all(
                             width: line,
                             color: dark
-                                ? const Color(0x1CFFFFFF)
+                                ? c.outlineVariant.withValues(
+                                    alpha: (0.5 + contrast * 0.5).clamp(
+                                      0.0,
+                                      1.0,
+                                    ),
+                                  )
                                 : c.outlineVariant,
                             strokeAlign: BorderSide.strokeAlignOutside,
                           )
@@ -627,7 +637,7 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
                         scalePressDuration: const Duration(milliseconds: 40),
                         opacityEnterDuration: const Duration(milliseconds: 140),
                         opacityPressDuration: const Duration(milliseconds: 40),
-                        colorOverride: dark ? Colors.white : c.onSurface,
+                        colorOverride: c.onSurface,
                       ),
                       CustomPaint(
                         painter: _Paint(
@@ -651,7 +661,12 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
                                 (size.width - 6) / widget.segments.length;
                             final ch = size.height - 6;
                             final divColor = dark
-                                ? const Color(0x28FFFFFF)
+                                ? c.outlineVariant.withValues(
+                                    alpha: (0.55 + contrast * 0.45).clamp(
+                                      0.0,
+                                      1.0,
+                                    ),
+                                  )
                                 : c.outlineVariant;
                             for (var i = 1; i < widget.segments.length; i++) {
                               final op = i - 1 < _dividerOpacities.length
@@ -745,7 +760,7 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
                                 canvas.drawRRect(
                                   box,
                                   Paint()
-                                    ..color = Colors.white.withValues(
+                                    ..color = c.onSurface.withValues(
                                       alpha: tintAlpha,
                                     ),
                                 );
@@ -783,9 +798,9 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
                               );
                             }
                             if (enabled) {
-                              final specColor = dark
-                                  ? const Color(0x48FFFFFF)
-                                  : const Color(0x66FFFFFF);
+                              final specColor = c.onSurface.withValues(
+                                alpha: dark ? 0.28 : 0.06,
+                              );
                               canvas.drawRect(
                                 Rect.fromLTWH(
                                   rect.left + 4.5,
