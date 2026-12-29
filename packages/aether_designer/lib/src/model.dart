@@ -223,6 +223,154 @@ const catalog = <String, Spec>{
     h: 40,
     props: {'text': '在线', 'tone': 'success', 'dot': true},
   ),
+  'topBar': (
+    title: '顶栏',
+    icon: AetherIcons.desktopWindows,
+    w: 720,
+    h: 64,
+    props: {
+      'text': '工作台',
+      'subtitle': '实时监控',
+      'variant': 'small',
+      'scrolledUnder': false,
+      'icon': '',
+      'actions': 'search|settings',
+    },
+  ),
+  'navRail': (
+    title: '导航栏',
+    icon: AetherIcons.viewSidebar,
+    w: 220,
+    h: 480,
+    props: {
+      'text': '概览|分析|设置',
+      'icons': 'dashboard|monitoring|settings',
+      'index': 0,
+      'expanded': true,
+      'title': 'Aether',
+      'tone': 'primary',
+      'enabled': true,
+      'target': '',
+    },
+  ),
+  'tabBar': (
+    title: '标签页',
+    icon: AetherIcons.layers,
+    w: 420,
+    h: 48,
+    props: {
+      'text': '总览|指标|日志',
+      'index': 0,
+      'pill': true,
+      'border': true,
+      'tone': 'primary',
+      'enabled': true,
+      'target': '',
+    },
+  ),
+  'breadcrumb': (
+    title: '面包屑',
+    icon: AetherIcons.chevronRight,
+    w: 360,
+    h: 44,
+    props: {'text': '工作台|项目|设置', 'enabled': true, 'target': ''},
+  ),
+  'dataTable': (
+    title: '数据表',
+    icon: AetherIcons.gridView,
+    w: 560,
+    h: 260,
+    props: {
+      'columns': '名称|状态|数值',
+      'rows': '节点 A|正常|98%\n节点 B|警告|76%\n节点 C|正常|99%',
+      'selectionMode': 'single',
+      'rowHeight': 40,
+      'loading': false,
+    },
+  ),
+  'treeView': (
+    title: '树形视图',
+    icon: AetherIcons.accountTree,
+    w: 280,
+    h: 260,
+    props: {
+      'items': '工作区\n  组件库\n  主题配置\n数据源\n  实时流',
+      'multiSelect': false,
+      'rowHeight': 36,
+      'enabled': true,
+    },
+  ),
+  'listItem': (
+    title: '列表项',
+    icon: AetherIcons.viewList,
+    w: 320,
+    h: 64,
+    props: {
+      'text': '系统通知',
+      'subtitle': '查看最近更新',
+      'icon': 'notifications',
+      'trailingText': '',
+      'selected': false,
+      'border': false,
+      'tone': 'neutral',
+      'enabled': true,
+      'target': '',
+    },
+  ),
+  'settingRow': (
+    title: '设置项',
+    icon: AetherIcons.tune,
+    w: 360,
+    h: 64,
+    props: {
+      'text': '自动保存',
+      'subtitle': '每 5 分钟同步本地草稿',
+      'icon': 'save',
+      'tone': 'neutral',
+      'enabled': true,
+      'target': '',
+    },
+  ),
+  'floatingBar': (
+    title: '浮动工具栏',
+    icon: AetherIcons.moreHoriz,
+    w: 240,
+    h: 48,
+    props: {
+      'icons': 'undo|redo|zoomIn|zoomOut',
+      'pill': true,
+      'border': true,
+      'enabled': true,
+      'target': '',
+    },
+  ),
+  'emptyState': (
+    title: '空状态',
+    icon: AetherIcons.info,
+    w: 360,
+    h: 240,
+    props: {
+      'text': '暂无数据',
+      'subtitle': '点击下方按钮创建第一条记录',
+      'icon': 'folderOpen',
+      'actionText': '立即创建',
+      'target': '',
+    },
+  ),
+  'radio': (
+    title: '单选框',
+    icon: AetherIcons.radioButtonChecked,
+    w: 152,
+    h: 44,
+    props: {'text': '选项一', 'checked': true, 'tone': 'primary', 'enabled': true},
+  ),
+  'rangeSlider': (
+    title: '范围滑块',
+    icon: AetherIcons.swapHoriz,
+    w: 240,
+    h: 48,
+    props: {'start': .2, 'end': .8, 'tone': 'primary', 'enabled': true},
+  ),
 };
 
 const boundsKeys = {'x', 'y', 'w', 'h', 'anchorX', 'anchorY'};
@@ -246,6 +394,12 @@ final _cardVariantChoices = List<String>.unmodifiable(
 final _buttonVariantChoices = List<String>.unmodifiable(
   AetherButtonVariant.values.map((i) => i.name),
 );
+final _topBarVariantChoices = List<String>.unmodifiable(
+  AetherTopAppBarVariant.values.map((i) => i.name),
+);
+final _selectionModeChoices = List<String>.unmodifiable(
+  AetherSelectionMode.values.map((i) => i.name),
+);
 final _toneChoices = List<String>.unmodifiable(
   AetherTone.values.map((i) => i.name),
 );
@@ -253,6 +407,13 @@ const _alignChoices = <String>['left', 'center', 'right'];
 const _axisChoices = <String>['horizontal', 'vertical'];
 const _fitChoices = <String>['contain', 'cover', 'fill'];
 const _emptyChoices = <String>[];
+const _optionalIconTypes = <String>{
+  'button',
+  'topBar',
+  'listItem',
+  'settingRow',
+  'emptyState',
+};
 
 final _iconChoiceSet = Set<String>.unmodifiable(_iconChoices);
 final _buttonIconChoiceSet = Set<String>.unmodifiable(_buttonIconChoices);
@@ -262,6 +423,8 @@ final _iconButtonVariantChoiceSet = Set<String>.unmodifiable(
 );
 final _cardVariantChoiceSet = Set<String>.unmodifiable(_cardVariantChoices);
 final _buttonVariantChoiceSet = Set<String>.unmodifiable(_buttonVariantChoices);
+final _topBarVariantChoiceSet = Set<String>.unmodifiable(_topBarVariantChoices);
+final _selectionModeChoiceSet = Set<String>.unmodifiable(_selectionModeChoices);
 final _toneChoiceSet = Set<String>.unmodifiable(_toneChoices);
 const _alignChoiceSet = <String>{..._alignChoices};
 const _axisChoiceSet = <String>{..._axisChoices};
@@ -270,10 +433,13 @@ const _fitChoiceSet = <String>{..._fitChoices};
 const _emptyChoiceSet = <String>{};
 
 List<String> choices(String key, String type) => switch (key) {
-  'icon' => type == 'button' ? _buttonIconChoices : _iconChoices,
+  'icon' =>
+    _optionalIconTypes.contains(type) ? _buttonIconChoices : _iconChoices,
   'status' => _statusChoices,
   'variant' when type == 'iconButton' => _iconButtonVariantChoices,
+  'variant' when type == 'topBar' => _topBarVariantChoices,
   'variant' => type == 'card' ? _cardVariantChoices : _buttonVariantChoices,
+  'selectionMode' => _selectionModeChoices,
   'tone' => _toneChoices,
   'align' => _alignChoices,
   'axis' => _axisChoices,
@@ -283,10 +449,13 @@ List<String> choices(String key, String type) => switch (key) {
 };
 
 Set<String> _choiceSet(String key, String type) => switch (key) {
-  'icon' => type == 'button' ? _buttonIconChoiceSet : _iconChoiceSet,
+  'icon' =>
+    _optionalIconTypes.contains(type) ? _buttonIconChoiceSet : _iconChoiceSet,
   'status' => _statusChoiceSet,
   'variant' when type == 'iconButton' => _iconButtonVariantChoiceSet,
+  'variant' when type == 'topBar' => _topBarVariantChoiceSet,
   'variant' => type == 'card' ? _cardVariantChoiceSet : _buttonVariantChoiceSet,
+  'selectionMode' => _selectionModeChoiceSet,
   'tone' => _toneChoiceSet,
   'align' => _alignChoiceSet,
   'axis' => _axisChoiceSet,
@@ -421,13 +590,14 @@ class Layer {
         final (lo, hi) = switch (k) {
           'w' || 'h' => (4, 8192),
           'font' => (8, 256),
-          'value' || 'opacity' => (0, 1),
+          'value' || 'opacity' || 'start' || 'end' => (0, 1),
           'tracking' => (-2, 24),
           'lineHeight' => (0.8, 3),
           'strokeWidth' => (.5, 32),
           'amount' => (-99999, 99999),
           'radius' => (0, 500),
           'thickness' => (1, 128),
+          'rowHeight' => (24, 96),
           'index' => (0, 7),
           _ => (-16384, 16384),
         };
@@ -460,7 +630,10 @@ class Layer {
         }
       }
     }
-    if (type == 'segments' || type == 'combo') {
+    if (type == 'segments' ||
+        type == 'combo' ||
+        type == 'navRail' ||
+        type == 'tabBar') {
       final items = s('text').split('|');
       if (items.length < 2 ||
           items.length > 8 ||
@@ -468,6 +641,61 @@ class Layer {
           n('index') >= items.length) {
         invalid('分段需用 | 分隔 2–8 项，并检查选中项');
       }
+    }
+    if (type == 'breadcrumb') {
+      final items = s('text').split('|');
+      if (items.isEmpty ||
+          items.length > 8 ||
+          items.any((v) => v.trim().isEmpty)) {
+        invalid('面包屑需用 | 分隔 1–8 项');
+      }
+    }
+    if (type == 'dataTable') {
+      final cols = s('columns').split('|');
+      if (cols.isEmpty ||
+          cols.length > 8 ||
+          cols.any((v) => v.trim().isEmpty)) {
+        invalid('数据表列标题需用 | 分隔 1–8 项');
+      }
+    }
+    if (type == 'treeView') {
+      final lines = s('items')
+          .split('\n')
+          .where((line) => line.trim().isNotEmpty);
+      if (lines.isEmpty) invalid('树形视图至少需要 1 个节点');
+    }
+    if (type == 'topBar') {
+      final raw = s('actions').trim();
+      if (raw.isNotEmpty) {
+        final actions = raw.split('|');
+        if (actions.length > 6 ||
+            actions.any((v) => !_iconChoiceSet.contains(v.trim()))) {
+          invalid('顶栏操作图标需用 | 分隔 1–6 个有效图标名');
+        }
+      }
+    }
+    if (type == 'navRail') {
+      final raw = s('icons').trim();
+      if (raw.isNotEmpty) {
+        final icons = raw.split('|');
+        if (icons.length > 8 ||
+            icons.any(
+              (v) => v.trim().isNotEmpty && !_iconChoiceSet.contains(v.trim()),
+            )) {
+          invalid('导航栏图标名不支持');
+        }
+      }
+    }
+    if (type == 'floatingBar') {
+      final icons = s('icons').split('|');
+      if (icons.isEmpty ||
+          icons.length > 8 ||
+          icons.any((v) => !_iconChoiceSet.contains(v.trim()))) {
+        invalid('浮动工具栏需用 | 分隔 1–8 个有效图标名');
+      }
+    }
+    if (type == 'rangeSlider' && n('start') > n('end')) {
+      invalid('范围滑块起点不能大于终点');
     }
   }
 }

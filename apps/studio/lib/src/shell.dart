@@ -1269,7 +1269,8 @@ extension _Shell on _StudioState {
                 const SizedBox(height: 10),
                 if (!reviewing) ...[
                   toggle('应用前由我审阅', e.reviewAI, (b) => e.reviewAI = b),
-                  if (!e.reviewAI) const Text('直接编辑已启用，自动布局提案仍需审阅。每批修改可一次撤销。'),
+                  if (!e.reviewAI)
+                    const Text('直接编辑已启用，自动布局、主题与页面尺寸提案仍需审阅。每批修改可一次撤销。'),
                   toggle('只允许修改当前选区', e.restrictAI, (b) => e.restrictAI = b),
                   if (bridge.active)
                     button('复制 Codex 提示', () async {

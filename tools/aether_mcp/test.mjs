@@ -153,7 +153,7 @@ async function call(name,args={},error=false){
 try{
  assert.equal(c.getServerVersion().version,'0.2.1');
  const list=await c.listTools();
- assert.equal(list.tools.length,13);
+ assert.equal(list.tools.length,14);
  const state=await call('get_document');
  if(process.env.STUDIO_FLOW_TEST==='1'){
    assert.equal(state.flowRequiresReview,true);
@@ -167,6 +167,63 @@ try{
    assert.equal(flow.gap,24);assert.deepEqual(flow.members,state.selectedIds);
    assert.equal(proposal.layers[1].props.x,proposal.layers[0].props.x+proposal.layers[0].props.w+24);
    console.log('flow review OK');
+ }else if(process.env.STUDIO_MULTIPAGE_TEST==='1'){
+   assert.equal(state.review,false);
+   assert.equal(state.pages.length,2);
+   const firstPage=state.pages[0].id;
+   const secondPage=state.pages[1].id;
+   assert.equal(state.pageId,firstPage);
+   // Validate and preview non-active page via pageId without switching active page.
+   const page2Issues=await call('validate_layout',{pageId:secondPage});
+   assert.equal(page2Issues.pageId,firstPage);
+   assert.equal(page2Issues.targetPageId,secondPage);
+   assert.ok(Array.isArray(page2Issues.issues));
+   const page2Preview=await call('get_canvas_preview',{pageId:secondPage});
+   assert.equal(page2Preview.pageId,firstPage);
+   assert.equal(page2Preview.targetPageId,secondPage);
+   // Edit non-active page via pageId shortcut (committed directly when reviewAI is false).
+   const added=await call('create_component',{
+     revision:state.revision,
+     label:'跨页添加标签页',
+     pageId:secondPage,
+     type:'tabBar',
+     props:{x:40,y:40,text:'概览|详情|日志'},
+   });
+   assert.equal(added.status,'committed');
+   assert.equal(added.pageId,firstPage);
+   const afterAdd=await call('get_document');
+   assert.ok(afterAdd.pages[1].layers.some(l=>l.type==='tabBar'));
+   // Switch active page via switch_page.
+   const switched=await call('switch_page',{pageId:secondPage});
+   assert.equal(switched.pageId,secondPage);
+   const switchedBack=await call('switch_page',{pageId:firstPage});
+   assert.equal(switchedBack.pageId,firstPage);
+   // Review-gated theme edit must require review even when reviewAI is false.
+   const themeReply=await call('apply_edits',{
+     revision:switchedBack.revision,
+     label:'提案 · 深色主题',
+     edits:[{op:'theme',seed:'#099573',dark:true}],
+   });
+   assert.equal(themeReply.status,'waiting_for_user_review');
+   const pendingDoc=await call('get_document');
+   assert.equal(pendingDoc.seed,'#099573');
+   assert.equal(pendingDoc.dark,true);
+   console.log('multipage & theme review OK');
+ }else if(process.env.STUDIO_RESIZE_TEST==='1'){
+   assert.equal(state.review,false);
+   const secondPage=state.pages[1].id;
+   const resizeReply=await call('apply_edits',{
+     revision:state.revision,
+     label:'提案 · 调整页面尺寸',
+     pageId:secondPage,
+     edits:[{op:'resizePage',width:1440,height:900,background:'#17243C'}],
+   });
+   assert.equal(resizeReply.status,'waiting_for_user_review');
+   const pendingDoc=await call('get_document');
+   assert.equal(pendingDoc.pages[1].width,1440);
+   assert.equal(pendingDoc.pages[1].height,900);
+   assert.equal(pendingDoc.pages[1].background,'#17243C');
+   console.log('resizePage review OK');
  }else{
  assert.equal(state.review,true);
  assert.equal(state.scope,'selection');
@@ -176,8 +233,11 @@ try{
  const cli=JSON.parse(execFileSync(process.execPath,[studio,'cli','get_selection','{}'],{encoding:'utf8'}));
  assert.equal(cli.revision,revision);
  const components=(await call('list_components')).components;
- assert.equal(Object.keys(components).length,24);
+ assert.equal(Object.keys(components).length,36);
  assert.ok(components.ring && components.combo && components.number);
+ for(const k of ['topBar','navRail','tabBar','breadcrumb','dataTable','treeView','listItem','settingRow','floatingBar','emptyState','radio','rangeSlider']){
+   assert.ok(components[k],'Missing component '+k);
+ }
  assert.ok((await call('export_flutter')).dart.includes('DesignPlayer'));
  await call('get_canvas_preview');
  await call('validate_layout');
@@ -200,7 +260,7 @@ try{
  assert.equal(pending.layers[0].props.text,'设备参数');
  assert.equal(pending.layers[0].props.x,selection.layers[0].props.x+6);
  await call('undo_transaction',{revision:pending.revision},true);
- console.log('13 tools, CLI, preview, authorization, scope, stale writes, review OK');
+ console.log('14 tools, CLI, preview, authorization, scope, stale writes, review OK');
  }
 } finally {await c.close();}
 

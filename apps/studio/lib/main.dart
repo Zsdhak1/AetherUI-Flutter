@@ -364,6 +364,7 @@ class _StudioState extends State<Studio> {
     bridge = StudioBridge(
       e,
       () => capture(previewSize: true),
+      capturePage: (pageId) => capture(previewSize: true, pageId: pageId),
       home: widget.home,
       fallback: widget.roots,
       editing: () =>
@@ -668,11 +669,17 @@ class _StudioState extends State<Studio> {
   Future<Uint8List> capture({
     bool previewSize = false,
     double scale = 1,
+    String? pageId,
   }) async {
     if (preview) invalid('请退出播放后再获取画布');
     if (capturing) invalid('正在渲染其他页面，请稍后重试');
     final design = e.visible.doc;
-    final page = e.page;
+    final page = pageId == null
+        ? e.page
+        : design.pages.firstWhere(
+            (p) => p.id == pageId,
+            orElse: () => invalid('页面不存在'),
+          );
     final ratio = previewSize
         ? math.min(1.0, 1440 / page.size.longestSide)
         : scale;
