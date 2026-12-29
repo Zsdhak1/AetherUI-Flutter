@@ -350,4 +350,343 @@ void main() {
       expect(maybeInput, same(input));
     },
   );
+
+  test('AetherThemeData implements value equality and hashCode', () {
+    final a = AetherThemeData();
+    final b = AetherThemeData();
+    expect(a, equals(b));
+    expect(a.hashCode, equals(b.hashCode));
+
+    final hudA = AetherThemeData.hud();
+    final hudB = AetherThemeData.hud();
+    expect(hudA, equals(hudB));
+    expect(hudA.hashCode, equals(hudB.hashCode));
+
+    final customA = AetherThemeData(
+      seedColor: const Color(0xff10b981),
+      brightness: Brightness.light,
+      variant: DynamicSchemeVariant.fidelity,
+      contrastLevel: 0.85,
+      density: AetherDensity.compact,
+      reduceMotion: true,
+      reduceTransparency: true,
+      pauseAnimationsWhenHidden: false,
+      performance: AetherPerformanceProfile.lowOverhead,
+      modality: AetherInputModality.touch,
+      layout: const AetherLayoutMetrics(
+        width: 1280,
+        dpr: 2,
+        safeAreaBottom: 16,
+        keyboardHeight: 240,
+      ),
+      typography: AetherTypography(TargetPlatform.linux),
+    );
+    final customB = AetherThemeData(
+      seedColor: const Color(0xff10b981),
+      brightness: Brightness.light,
+      variant: DynamicSchemeVariant.fidelity,
+      contrastLevel: 0.85,
+      density: AetherDensity.compact,
+      reduceMotion: true,
+      reduceTransparency: true,
+      pauseAnimationsWhenHidden: false,
+      performance: AetherPerformanceProfile.lowOverhead,
+      modality: AetherInputModality.touch,
+      layout: const AetherLayoutMetrics(
+        width: 1280,
+        dpr: 2,
+        safeAreaBottom: 16,
+        keyboardHeight: 240,
+      ),
+      typography: AetherTypography(TargetPlatform.linux),
+    );
+    expect(customA, equals(customB));
+    expect(customA.hashCode, equals(customB.hashCode));
+
+    expect(a == a.copyWith(seedColor: Colors.red), isFalse);
+    expect(a == a.copyWith(brightness: Brightness.light), isFalse);
+    expect(a == a.copyWith(variant: DynamicSchemeVariant.neutral), isFalse);
+    expect(a == a.copyWith(contrastLevel: 0.5), isFalse);
+    expect(a == a.copyWith(density: AetherDensity.compact), isFalse);
+    expect(a == a.copyWith(reduceMotion: true), isFalse);
+    expect(a == a.copyWith(reduceTransparency: true), isFalse);
+    expect(a == a.copyWith(pauseAnimationsWhenHidden: false), isFalse);
+    expect(
+      a == a.copyWith(performance: AetherPerformanceProfile.lowOverhead),
+      isFalse,
+    );
+    expect(a == a.copyWith(modality: AetherInputModality.touch), isFalse);
+    expect(
+      a == a.copyWith(layout: const AetherLayoutMetrics(width: 800)),
+      isFalse,
+    );
+    expect(
+      a ==
+          a.copyWith(
+            typography: AetherTypography(
+              a.typography.platform == TargetPlatform.macOS
+                  ? TargetPlatform.linux
+                  : TargetPlatform.macOS,
+            ),
+          ),
+      isFalse,
+    );
+  });
+
+  testWidgets('identical AetherThemeData rebuild does not notify dependents', (
+    tester,
+  ) async {
+    var fullBuilds = 0;
+    var colorsBuilds = 0;
+    final child = Row(
+      textDirection: TextDirection.ltr,
+      children: [
+        Builder(
+          builder: (context) {
+            AetherTheme.of(context);
+            fullBuilds++;
+            return const SizedBox.shrink();
+          },
+        ),
+        Builder(
+          builder: (context) {
+            AetherTheme.colorsOf(context);
+            colorsBuilds++;
+            return const SizedBox.shrink();
+          },
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(AetherTheme(data: AetherThemeData(), child: child));
+    expect((fullBuilds, colorsBuilds), (1, 1));
+
+    await tester.pumpWidget(AetherTheme(data: AetherThemeData(), child: child));
+    expect((fullBuilds, colorsBuilds), (1, 1));
+  });
+
+  testWidgets(
+    'hairlineOf and physicalHairlineOf only rebuild when dpr changes',
+    (tester) async {
+      var hairlineBuilds = 0;
+      var physicalBuilds = 0;
+      var layoutBuilds = 0;
+      late double lastHairline;
+      late double lastPhysical;
+
+      final child = Row(
+        textDirection: TextDirection.ltr,
+        children: [
+          Builder(
+            builder: (context) {
+              lastHairline = AetherTheme.hairlineOf(context);
+              hairlineBuilds++;
+              return const SizedBox.shrink();
+            },
+          ),
+          Builder(
+            builder: (context) {
+              lastPhysical = AetherTheme.physicalHairlineOf(context);
+              physicalBuilds++;
+              return const SizedBox.shrink();
+            },
+          ),
+          Builder(
+            builder: (context) {
+              AetherTheme.layoutOf(context);
+              layoutBuilds++;
+              return const SizedBox.shrink();
+            },
+          ),
+        ],
+      );
+
+      Widget tree(AetherLayoutMetrics layout) => RawView(
+        view: tester.view,
+        child: AetherTheme(
+          data: AetherThemeData(layout: layout),
+          child: child,
+        ),
+      );
+
+      await tester.pumpWidget(
+        tree(const AetherLayoutMetrics(width: 800, dpr: 1.5)),
+        wrapWithView: false,
+      );
+      expect((hairlineBuilds, physicalBuilds, layoutBuilds), (1, 1, 1));
+      expect(lastHairline, closeTo(4 / 3, 1e-6));
+      expect(lastPhysical, closeTo(2 / 3, 1e-6));
+
+      // Changing width, safeAreaBottom, and keyboardHeight with unchanged dpr
+      // must not rebuild hairlineOf or physicalHairlineOf dependents.
+      await tester.pumpWidget(
+        tree(
+          const AetherLayoutMetrics(
+            width: 1200,
+            dpr: 1.5,
+            safeAreaBottom: 34,
+            keyboardHeight: 320,
+          ),
+        ),
+        wrapWithView: false,
+      );
+      expect((hairlineBuilds, physicalBuilds, layoutBuilds), (1, 1, 2));
+
+      // Changing dpr must rebuild both hairlineOf and physicalHairlineOf.
+      await tester.pumpWidget(
+        tree(
+          const AetherLayoutMetrics(
+            width: 1200,
+            dpr: 2.0,
+            safeAreaBottom: 34,
+            keyboardHeight: 320,
+          ),
+        ),
+        wrapWithView: false,
+      );
+      expect((hairlineBuilds, physicalBuilds, layoutBuilds), (2, 2, 3));
+      expect(lastHairline, closeTo(1.0, 1e-6));
+      expect(lastPhysical, closeTo(0.5, 1e-6));
+    },
+  );
+
+  testWidgets('contrastOf ignores layout, modality, and density updates', (
+    tester,
+  ) async {
+    var contrastBuilds = 0;
+    late double lastContrast;
+
+    final child = Builder(
+      builder: (context) {
+        lastContrast = AetherTheme.contrastOf(context);
+        contrastBuilds++;
+        return const SizedBox.shrink();
+      },
+    );
+
+    Widget tree(AetherThemeData data) => AetherTheme(data: data, child: child);
+
+    final base = AetherThemeData();
+    await tester.pumpWidget(tree(base));
+    expect(contrastBuilds, 1);
+    expect(lastContrast, 0.0);
+
+    await tester.pumpWidget(
+      tree(
+        base.copyWith(
+          layout: const AetherLayoutMetrics(
+            width: 1440,
+            dpr: 2.0,
+            keyboardHeight: 280,
+          ),
+          modality: AetherInputModality.touch,
+          density: AetherDensity.compact,
+        ),
+      ),
+    );
+    expect(contrastBuilds, 1);
+    expect(lastContrast, 0.0);
+
+    await tester.pumpWidget(tree(base.copyWith(contrastLevel: 0.9)));
+    expect(contrastBuilds, 2);
+    expect(lastContrast, 0.9);
+  });
+
+  testWidgets(
+    'MediaQuery resize and keyboard frames do not rebuild hairline or contrast subscribers',
+    (tester) async {
+      var hairlineBuilds = 0;
+      var physicalBuilds = 0;
+      var contrastBuilds = 0;
+      var layoutBuilds = 0;
+      late double lastHairline;
+
+      final child = AetherTheme(
+        data: AetherThemeData(),
+        child: Row(
+          textDirection: TextDirection.ltr,
+          children: [
+            Builder(
+              builder: (context) {
+                lastHairline = AetherTheme.hairlineOf(context);
+                hairlineBuilds++;
+                return const SizedBox.shrink();
+              },
+            ),
+            Builder(
+              builder: (context) {
+                AetherTheme.physicalHairlineOf(context);
+                physicalBuilds++;
+                return const SizedBox.shrink();
+              },
+            ),
+            Builder(
+              builder: (context) {
+                AetherTheme.contrastOf(context);
+                contrastBuilds++;
+                return const SizedBox.shrink();
+              },
+            ),
+            Builder(
+              builder: (context) {
+                AetherTheme.layoutOf(context);
+                layoutBuilds++;
+                return const SizedBox.shrink();
+              },
+            ),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(900, 700),
+            devicePixelRatio: 2.0,
+          ),
+          child: child,
+        ),
+      );
+      expect(
+        (hairlineBuilds, physicalBuilds, contrastBuilds, layoutBuilds),
+        (1, 1, 1, 1),
+      );
+      expect(lastHairline, closeTo(1.0, 1e-6));
+
+      // Simulate desktop window resize + mobile keyboard animation frames.
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(1024, 700),
+            devicePixelRatio: 2.0,
+            viewPadding: EdgeInsets.only(bottom: 24),
+            viewInsets: EdgeInsets.only(bottom: 260),
+          ),
+          child: child,
+        ),
+      );
+      expect(
+        (hairlineBuilds, physicalBuilds, contrastBuilds, layoutBuilds),
+        (1, 1, 1, 2),
+      );
+
+      // Moving to a different DPI display rebuilds hairline subscribers.
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(1024, 700),
+            devicePixelRatio: 1.5,
+            viewPadding: EdgeInsets.only(bottom: 24),
+            viewInsets: EdgeInsets.only(bottom: 260),
+          ),
+          child: child,
+        ),
+      );
+      expect(
+        (hairlineBuilds, physicalBuilds, contrastBuilds, layoutBuilds),
+        (2, 2, 1, 3),
+      );
+      expect(lastHairline, closeTo(4 / 3, 1e-6));
+    },
+  );
 }

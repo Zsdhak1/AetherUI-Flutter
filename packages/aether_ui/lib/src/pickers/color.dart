@@ -593,7 +593,7 @@ class _Picker extends State<AetherColorPicker> {
   Widget build(BuildContext context) {
     final c = AetherTheme.colorsOf(context);
     final shapes = AetherTheme.shapesOf(context);
-    final dark = AetherTheme.of(context).brightness == Brightness.dark;
+    final dark = c.scheme.brightness == Brightness.dark;
     final ratio = AetherColorMath.contrastRatio(
       color,
       widget.referenceBackground ?? c.surface,
@@ -978,9 +978,9 @@ class _Picker extends State<AetherColorPicker> {
                                                                 )),
                                                     width: isActive
                                                         ? 2
-                                                        : AetherTheme.layoutOf(
+                                                        : AetherTheme.hairlineOf(
                                                             context,
-                                                          ).hairline,
+                                                          ),
                                                   ),
                                                 ),
                                                 child: isActive
@@ -1329,11 +1329,10 @@ class _Well extends State<AetherColorWell> {
   @override
   Widget build(BuildContext context) {
     final active = focused || opened;
-    final theme = AetherTheme.of(context);
-    final c = theme.colors;
-    final m = theme.metrics;
-    final dark = theme.brightness == Brightness.dark;
-    final line = AetherTheme.layoutOf(context).hairline;
+    final c = AetherTheme.colorsOf(context);
+    final m = AetherTheme.metricsOf(context);
+    final dark = c.scheme.brightness == Brightness.dark;
+    final line = AetherTheme.hairlineOf(context);
     final h = widget.size.height(m);
     final baseRadius = widget.size == AetherControlSize.small ? 8.0 : 10.0;
     final swatchSize = widget.showHex

@@ -48,14 +48,16 @@ class SnapEngine {
       compare(horizontal ? r.center.dx : r.center.dy);
       compare(horizontal ? r.right : r.bottom);
     }
-    if (guide != null)
+    if (guide != null) {
       return (shift: best, line: guide, gaps: const <GapMark>[]);
-    if (grid)
+    }
+    if (grid) {
       return (
         shift: (start / 8).round() * 8.0 - start,
         line: null,
         gaps: const <GapMark>[],
       );
+    }
     return noHit;
   }
 
@@ -84,8 +86,9 @@ class SnapEngine {
     }
 
     void consider(double delta, List<GapMark> marks) {
-      if (delta.abs() > distance + 1e-7 || marks.any((m) => m.value < .5))
+      if (delta.abs() > distance + 1e-7 || marks.any((m) => m.value < .5)) {
         return;
+      }
       if (best.gaps.isNotEmpty && delta.abs() >= distance - 1e-7) return;
       distance = delta.abs();
       best = (shift: delta, line: null, gaps: marks);
@@ -99,22 +102,28 @@ class SnapEngine {
     Rect? prev, next;
     for (final r in others) {
       if (overlap(r) <= 0) continue;
-      if (left != null && b(r) <= a(left) && (prev == null || b(r) > b(prev)))
+      if (left != null && b(r) <= a(left) && (prev == null || b(r) > b(prev))) {
         prev = r;
-      if (right != null && a(r) >= b(right) && (next == null || a(r) < a(next)))
+      }
+      if (right != null &&
+          a(r) >= b(right) &&
+          (next == null || a(r) < a(next))) {
         next = r;
+      }
     }
     if (left != null && prev != null) {
       final delta = a(left) - b(prev) - (a(rect) - b(left));
       final moved = rect.shift(pt(delta, 0));
-      if (right == null || b(moved) <= a(right))
+      if (right == null || b(moved) <= a(right)) {
         consider(delta, [mark(prev, left), mark(left, moved)]);
+      }
     }
     if (right != null && next != null) {
       final delta = a(right) - b(rect) - (a(next) - b(right));
       final moved = rect.shift(pt(delta, 0));
-      if (left == null || a(moved) >= b(left))
+      if (left == null || a(moved) >= b(left)) {
         consider(delta, [mark(moved, right), mark(right, next)]);
+      }
     }
     return best;
   }
