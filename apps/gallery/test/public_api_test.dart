@@ -8,6 +8,7 @@ final componentChecks = <Type, bool Function(Object)>{
   AetherIcon: (o) => o is AetherIcon,
   AetherStateLayer: (o) => o is AetherStateLayer,
   AetherFocusRing: (o) => o is AetherFocusRing,
+  AetherInteractive: (o) => o is AetherInteractive,
   AetherElevationShadow: (o) => o is AetherElevationShadow,
   AetherExpressiveShape: (o) => o is AetherExpressiveShape,
   AetherTouchHitArea: (o) => o is AetherTouchHitArea,
@@ -125,7 +126,7 @@ void main() {
         [AetherToastQueue],
         [AetherShadowFallbackPainter],
       ];
-      expect(componentChecks, hasLength(86));
+      expect(componentChecks, hasLength(87));
       expect(infrastructure, hasLength(27));
       expect(infrastructure.expand((group) => group).toSet(), hasLength(31));
     },
