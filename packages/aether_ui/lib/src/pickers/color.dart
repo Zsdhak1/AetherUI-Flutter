@@ -372,6 +372,9 @@ class _Picker extends State<AetherColorPicker> {
     bool showPreview = false,
     double previewProg = 0.0,
   }) {
+    final c = AetherTheme.colorsOf(context);
+    final dark = c.scheme.brightness == Brightness.dark;
+    final ringBorder = dark ? c.onSurface : c.surfaceContainerLowest;
     final r = size / 2;
     return SizedBox(
       width: size,
@@ -391,10 +394,10 @@ class _Picker extends State<AetherColorPicker> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: fill,
-                  border: Border.all(color: Colors.white, width: 2.5),
-                  boxShadow: const [
+                  border: Border.all(color: ringBorder, width: 2.5),
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0x55000000),
+                      color: c.shadow.withValues(alpha: 0.33),
                       spreadRadius: 1,
                       blurRadius: 0,
                     ),
@@ -422,10 +425,10 @@ class _Picker extends State<AetherColorPicker> {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: color.withValues(alpha: 1),
-                          border: Border.all(color: Colors.white, width: 2.5),
-                          boxShadow: const [
+                          border: Border.all(color: ringBorder, width: 2.5),
+                          boxShadow: [
                             BoxShadow(
-                              color: Color(0x44000000),
+                              color: c.shadow.withValues(alpha: 0.27),
                               spreadRadius: 1,
                               blurRadius: 0,
                             ),
@@ -767,7 +770,7 @@ class _Picker extends State<AetherColorPicker> {
               _alphaDragging,
               _setAlphaDrag,
               CustomPaint(
-                painter: const _Checker(),
+                painter: _Checker.of(c),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -1105,14 +1108,23 @@ class _Picker extends State<AetherColorPicker> {
                                       );
                                       final isActive = normalized == color;
                                       final isPressed = i == _pressedSwatchIdx;
-                                      final checkColor =
+                                      final preferredCheck =
                                           AetherColorMath.contrastRatio(
+                                                c.onSurface,
                                                 normalized,
-                                                Colors.white,
                                               ) >=
-                                              4.5
-                                          ? Colors.white
-                                          : const Color(0xFF111827);
+                                              AetherColorMath.contrastRatio(
+                                                c.inverseOnSurface,
+                                                normalized,
+                                              )
+                                          ? c.onSurface
+                                          : c.inverseOnSurface;
+                                      final checkColor =
+                                          AetherColorMath.ensureContrast(
+                                            preferredCheck,
+                                            normalized,
+                                            4.5,
+                                          );
                                       return SizedBox(
                                         width: cellW,
                                         height: 38,
@@ -1185,13 +1197,12 @@ class _Picker extends State<AetherColorPicker> {
                                                       border: Border.all(
                                                         color: isActive
                                                             ? c.primary
-                                                            : (dark
-                                                                  ? const Color(
-                                                                      0x28FFFFFF,
-                                                                    )
-                                                                  : const Color(
-                                                                      0x22000000,
-                                                                    )),
+                                                            : c.outlineVariant
+                                                                  .withValues(
+                                                                    alpha: dark
+                                                                        ? 0.5
+                                                                        : 0.6,
+                                                                  ),
                                                         width: isActive
                                                             ? 2
                                                             : AetherTheme.hairlineOf(
@@ -1336,11 +1347,23 @@ class _InputState extends State<_Input> {
 }
 
 class _Checker extends CustomPainter {
-  const _Checker();
+  const _Checker({required this.base, required this.alt});
+
+  factory _Checker.of(AetherColorPalette c) {
+    final dark = c.scheme.brightness == Brightness.dark;
+    return _Checker(
+      base: dark ? c.surfaceContainerLow : c.surfaceContainerLowest,
+      alt: dark ? c.surfaceContainerHigh : c.surfaceContainerHighest,
+    );
+  }
+
+  final Color base;
+  final Color alt;
+
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawColor(Colors.white, BlendMode.srcOver);
-    final paint = Paint()..color = const Color(0xffc9c9c9);
+    canvas.drawColor(base, BlendMode.srcOver);
+    final paint = Paint()..color = alt;
     for (int y = 0; y < size.height; y += 6) {
       for (int x = (y ~/ 6 % 2) * 6; x < size.width; x += 12) {
         canvas.drawRect(Rect.fromLTWH(x.toDouble(), y.toDouble(), 6, 6), paint);
@@ -1349,7 +1372,7 @@ class _Checker extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Checker old) => false;
+  bool shouldRepaint(_Checker old) => old.base != base || old.alt != alt;
 }
 
 class _Plane extends CustomPainter {
@@ -1601,7 +1624,7 @@ class _Well extends State<AetherColorWell> {
         widget.size == AetherControlSize.small ? 5 : 6,
       ),
       child: CustomPaint(
-        painter: const _Checker(),
+        painter: _Checker.of(c),
         foregroundPainter: widget.isDefault ? _DiagonalSlash(c.danger) : null,
         child: Container(
           width: swatchSize,

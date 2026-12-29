@@ -32,10 +32,12 @@ class StudioBridge {
   void _publish(List<int> payload) {
     final visited = <String>{};
     for (final directory in [home, ...fallback]) {
-      if (!visited.add(directory.absolute.path.toLowerCase())) continue;
+      final path = directory.absolute.path;
+      final key = Platform.isWindows ? path.toLowerCase() : path;
+      if (!visited.add(key)) continue;
       final file = File('${directory.path}/bridge-$pid.json');
       try {
-        atomicWrite(file, payload);
+        atomicWrite(file, payload, private: true);
         _published = file;
         return;
       } on FileSystemException {
@@ -134,6 +136,7 @@ class StudioBridge {
     'pageId': editor.page.id,
     'selectedIds': editor.visible.selection.toList(),
     'scope': editor.restrictAI ? 'selection' : 'page',
+    'flowRequiresReview': true,
     'review': editor.reviewAI,
     'pending': editor.pending?.label,
     'view': editor.before
@@ -168,11 +171,25 @@ class StudioBridge {
                 'height': p.height,
                 'background': p.background,
                 'layers': p.layers.map(_element).toList(),
+                if (p.flows.isNotEmpty)
+                  'flows': {
+                    for (final entry in p.flows.entries)
+                      entry.key: entry.value.toJson(),
+                  },
               },
           ],
         };
       case 'get_selection':
-        return {..._state(), 'layers': e.selected.map(_element).toList()};
+        return {
+          ..._state(),
+          'layers': e.selected.map(_element).toList(),
+          if (e.page.flows.isNotEmpty)
+            'flows': {
+              for (final entry in e.page.flows.entries)
+                if (entry.value.members.any(e.visible.selection.contains))
+                  entry.key: entry.value.toJson(),
+            },
+        };
       case 'list_components':
         return {
           ..._state(),

@@ -105,7 +105,21 @@ class _Host extends State<AetherOverlayHost> {
 
 class AetherOverlayController {
   _Anchor? _owner;
-  AetherSpringController get progress => _owner!.width;
+  AetherSpringController? get maybeProgress => _owner?.width;
+  AetherSpringController get progress {
+    final owner = _owner;
+    if (owner == null) {
+      throw FlutterError(
+        'AetherOverlayController.progress was accessed before the controller '
+        'was attached to a mounted AetherOverlayAnchor.\n'
+        'Attach this controller to an AetherOverlayAnchor (or an overlay '
+        'widget such as AetherMenu, AetherPopover, or AetherDialog) before '
+        'reading progress, or use maybeProgress for a safe check.',
+      );
+    }
+    return owner.width;
+  }
+
   bool get isOpen => _owner?.isOpen ?? false;
   void open() => _owner?.open();
 

@@ -560,10 +560,12 @@ class _Table<T> extends State<AetherDataTable<T>> {
                                             begin: Alignment.topCenter,
                                             end: Alignment.bottomCenter,
                                             colors: [
-                                              dark
-                                                  ? const Color(0x40000000)
-                                                  : const Color(0x18000000),
-                                              const Color(0x00000000),
+                                              colors.shadow.withValues(
+                                                alpha: dark ? 0.25 : 0.095,
+                                              ),
+                                              colors.shadow.withValues(
+                                                alpha: 0,
+                                              ),
                                             ],
                                           ),
                                         ),
