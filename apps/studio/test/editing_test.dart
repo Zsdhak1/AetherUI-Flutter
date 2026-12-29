@@ -1336,16 +1336,25 @@ void main() {
         dir.deleteSync(recursive: true);
       });
       final e = Editor(Design());
+      final worker = StudioPersistenceWorker();
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(1440, 900);
       addTearDown(t.view.reset);
-      await t.pumpWidget(StudioApp(initial: e, home: home));
+      await t.pumpWidget(
+        StudioApp(initial: e, home: home, persistence: worker),
+      );
       await settle(t);
+      Future<void> flush() async {
+        await settle(t);
+        await t.runAsync(worker.flush);
+        await settle(t);
+      }
+
       Future<void> ctrl(LogicalKeyboardKey key) async {
         await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
         await t.sendKeyEvent(key);
         await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-        await settle(t);
+        await flush();
       }
 
       await ctrl(LogicalKeyboardKey.keyO);
@@ -1357,27 +1366,27 @@ void main() {
           'props': {'text': '本地修改'},
         },
       ]);
-      await settle(t);
+      await flush();
       final external = Design(pages: [Sheet('外部版本')]).encode();
       atomicWrite(original, utf8.encode(external));
       await ctrl(LogicalKeyboardKey.keyS);
       expect(find.text('检测到外部文件变更'), findsOneWidget);
       await t.tap(find.text('取消'));
-      await settle(t);
+      await flush();
       expect(original.readAsStringSync(), external);
       expect(e.selected.single.s('text'), '本地修改');
       // A same-path selection must not bypass the external edit guard.
       await ctrl(LogicalKeyboardKey.keyS);
       picker.saving = original.path;
       await t.tap(find.text('另存为'));
-      await settle(t);
+      await flush();
       expect(original.readAsStringSync(), external);
       expect(e.selected.single.s('text'), '本地修改');
       // Save to a different file rather than overwrite the external content.
       await ctrl(LogicalKeyboardKey.keyS);
       picker.saving = fork.path;
       await t.tap(find.text('另存为'));
-      await settle(t);
+      await flush();
       expect(original.readAsStringSync(), external);
       expect(
         DesignFileRevision.read(fork)
@@ -1396,11 +1405,11 @@ void main() {
           'props': {'text': '还未保存'},
         },
       ]);
-      await settle(t);
+      await flush();
       await ctrl(LogicalKeyboardKey.keyN);
       expect(find.text('备份并继续'), findsOneWidget);
       await t.tap(find.text('备份并继续'));
-      await settle(t);
+      await flush();
       expect(e.page.layers, isEmpty);
       final snapshots = Directory('${home.path}/snapshots')
           .listSync()
@@ -1422,15 +1431,16 @@ void main() {
           (w) => w is AetherIconButton && w.semanticLabel == '版本历史',
         ),
       );
-      await settle(t);
+      await flush();
       await t.tap(find.text('恢复').first);
-      await settle(t);
+      await flush();
       expect(e.page.layers.single.s('text'), '还未保存');
       e.undo();
-      await settle(t);
+      await flush();
       expect(e.page.layers, isEmpty);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox.shrink());
+      await t.runAsync(worker.close);
     },
   );
 
@@ -1443,7 +1453,8 @@ void main() {
     // without depending on platform chmod behavior.
     File('${dir.path}/snapshots').writeAsStringSync('not a directory');
     final e = Editor(Design());
-    await t.pumpWidget(StudioApp(initial: e, home: dir));
+    final worker = StudioPersistenceWorker();
+    await t.pumpWidget(StudioApp(initial: e, home: dir, persistence: worker));
     await settle(t);
     e.apply([
       {
@@ -1453,12 +1464,15 @@ void main() {
       },
     ]);
     await settle(t);
+    await t.runAsync(worker.flush);
     final doc = e.current.doc;
     await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await t.sendKeyEvent(LogicalKeyboardKey.keyN);
     await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await settle(t);
     await t.tap(find.text('备份并继续'));
+    await settle(t);
+    await t.runAsync(worker.flush);
     await settle(t);
     expect(identical(e.current.doc, doc), isTrue);
     expect(e.page.layers.single.s('text'), '保留我');
@@ -1476,6 +1490,7 @@ void main() {
     expect(e.busy, isFalse);
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox.shrink());
+    await t.runAsync(worker.close);
   });
 
   testWidgets(
@@ -1487,10 +1502,12 @@ void main() {
       final shared = Design(pages: [Sheet('共享草稿')]).encode();
       atomicWrite(draft, utf8.encode(shared));
       Directory('${dir.path}/draft.lock').createSync();
+      final worker = StudioPersistenceWorker();
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(1440, 900);
       addTearDown(t.view.reset);
-      await t.pumpWidget(StudioApp(home: dir));
+      await t.pumpWidget(StudioApp(home: dir, persistence: worker));
+      await t.runAsync(worker.flush);
       await settle(t);
       // Add a component through the real command palette.
       await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -1500,6 +1517,8 @@ void main() {
       await t.enterText(find.byType(EditableText).last, 'insert button');
       await settle(t);
       await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settle(t);
+      await t.runAsync(worker.flush);
       await settle(t);
       expect(draft.readAsStringSync(), shared);
       final isolated = Directory('${dir.path}/snapshots')
@@ -1513,6 +1532,7 @@ void main() {
       );
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox.shrink());
+      await t.runAsync(worker.close);
     },
   );
 
@@ -1523,7 +1543,9 @@ void main() {
       final draft = File('${dir.path}/draft.aether');
       final doc = Design(pages: [Sheet('自动恢复')]);
       atomicWrite(draft, utf8.encode(doc.encode()));
-      await t.pumpWidget(StudioApp(home: dir));
+      final worker = StudioPersistenceWorker();
+      await t.pumpWidget(StudioApp(home: dir, persistence: worker));
+      await t.runAsync(worker.flush);
       await settle(t);
       expect(
         t.widget<DesignSurface>(find.byType(DesignSurface)).page.name,

@@ -31,10 +31,19 @@ Future<void> main() async {
 }
 
 class StudioApp extends StatefulWidget {
-  const StudioApp({super.key, this.window, this.initial, this.home});
+  const StudioApp({
+    super.key,
+    this.window,
+    this.initial,
+    this.home,
+    this.persistence,
+    this.draftDebounce = const Duration(milliseconds: 350),
+  });
   final AetherWindowController? window;
   final Editor? initial;
   final Directory? home;
+  final StudioPersistenceWorker? persistence;
+  final Duration draftDebounce;
   @override
   State<StudioApp> createState() => _AppState();
 }
@@ -62,6 +71,8 @@ class _AppState extends State<StudioApp> {
           initial: widget.initial,
           home: home,
           roots: roots,
+          persistence: widget.persistence,
+          draftDebounce: widget.draftDebounce,
           toggle: () => setState(() => light = !light),
         ),
       ),
@@ -77,11 +88,15 @@ class Studio extends StatefulWidget {
     required this.toggle,
     this.window,
     this.initial,
+    this.persistence,
+    this.draftDebounce = const Duration(milliseconds: 350),
   });
   final Directory home;
   final List<Directory> roots;
   final AetherWindowController? window;
   final Editor? initial;
+  final StudioPersistenceWorker? persistence;
+  final Duration draftDebounce;
   final VoidCallback toggle;
   @override
   State<Studio> createState() => _StudioState();
@@ -144,20 +159,17 @@ class _StudioState extends State<Studio> {
 
   final notices = GlobalKey<ScaffoldMessengerState>();
   late final File draft;
+  late final StudioPersistenceWorker persistence;
   RandomAccessFile? draftLock;
+  AppLifecycleListener? _lifecycle;
+  Timer? _draftTimer;
+  Design? _pendingDraftDoc;
+  int _draftSeq = 0;
+  bool _persistenceClosed = false;
+
   Directory get snapshots => Directory('${widget.home.path}/snapshots');
-  List<File> get savedFrames {
-    if (!isOwnedStudioDirectory(widget.home) ||
-        !isOwnedStudioDirectory(snapshots)) {
-      return [];
-    }
-    return snapshots
-        .listSync(followLinks: false)
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.aether'))
-        .toList()
-      ..sort((a, b) => b.path.compareTo(a.path));
-  }
+  Future<List<File>> listSavedFrames() =>
+      persistence.listSnapshots(snapshots, recoveryHome: widget.home);
 
   // When every probe fails, chooseHome still returns a path for the UI.
   // A safe snapshots leaf alone cannot establish that its parent is trusted.
@@ -167,18 +179,24 @@ class _StudioState extends State<Studio> {
     }
   }
 
-  void snapshot(Design doc, String reason) {
-    checkRecoveryHome();
+  Future<void> snapshotAsync(Design doc, String reason) {
     final stamp = DateTime.now().toIso8601String().replaceAll(':', '-');
     final file = File('${snapshots.path}/$stamp-$reason-${uid()}.aether');
-    atomicWrite(file, utf8.encode(doc.encode()), private: true);
+    return persistence.writeSnapshot(
+      file,
+      doc.toJson(),
+      recoveryHome: widget.home,
+      private: true,
+    );
   }
 
-  void recoverSnapshot(File file) {
-    final doc = readDesign(file);
+  Future<void> recoverSnapshot(File file) => asyncTask(() async {
+    final doc = await readDesignAsync(file);
+    if (!mounted) return;
+    e.busy = false;
     e.restore(Frame(doc, doc.pages.first.id, {}, label: '本地快照'));
     tell('快照已恢复到画布，可撤销');
-  }
+  });
 
   File chooseDraft() {
     final dir = widget.home;
@@ -334,31 +352,15 @@ class _StudioState extends State<Studio> {
   @override
   void initState() {
     super.initState();
+    persistence = widget.persistence ?? StudioPersistenceWorker();
+    persistence.start();
     draft = chooseDraft();
     if (widget.home.path != widget.roots.first.path) {
       notice = '正在使用备用目录，请另存设计';
     }
-    Design? recovered;
-    if (draftLock != null && draft.existsSync()) {
-      try {
-        recovered = readDesign(draft);
-        notice = '已恢复上次的画布 · 请另存为设计文件';
-      } catch (_) {
-        notice = '草稿损坏，已保留备份';
-        try {
-          draft.copySync('${draft.path}.${uid()}.bak');
-        } on FileSystemException {
-          notice = '恢复草稿不可读，请另存为新文件';
-        }
-      }
-    }
-    e = widget.initial ?? Editor(recovered ?? example());
+    e = widget.initial ?? Editor(example());
     recorded = e.current.doc;
-    if (recovered == null) {
-      saved = recorded;
-    } else {
-      unnamed = '恢复的设计';
-    }
+    saved = recorded;
     bridge = StudioBridge(
       e,
       () => capture(previewSize: true),
@@ -371,28 +373,139 @@ class _StudioState extends State<Studio> {
     );
     e.addListener(changed);
     HardwareKeyboard.instance.addHandler(keys);
+    _lifecycle = AppLifecycleListener(
+      onExitRequested: () async {
+        await flushPersistence(close: true);
+        return ui.AppExitResponse.exit;
+      },
+    );
+    if (draftLock != null) {
+      unawaited(_recoverStartupDraft(recorded!));
+    }
   }
 
-  Design readDesign(File f) => DesignFileRevision.read(f).decode();
+  Future<void> _recoverStartupDraft(Design initialDoc) async {
+    try {
+      final recovered = await persistence.readDesign(draft, allowMissing: true);
+      if (recovered == null || !mounted || _persistenceClosed) return;
+      if (!identical(e.current.doc, initialDoc) || e.past.isNotEmpty) return;
+      recorded = recovered;
+      saved = null;
+      unnamed = '恢复的设计';
+      notice = '已恢复上次的画布 · 请另存为设计文件';
+      e.replace(recovered);
+      art.currentState?.reset();
+    } catch (_) {
+      if (!mounted || _persistenceClosed) return;
+      var nextNotice = '草稿损坏，已保留备份';
+      try {
+        await persistence.copyFile(draft, '${draft.path}.${uid()}.bak');
+      } on FileSystemException {
+        nextNotice = '恢复草稿不可读，请另存为新文件';
+      }
+      if (mounted) setState(() => notice = nextNotice);
+    }
+  }
+
+  Future<Design> readDesignAsync(File f) async {
+    final doc = await persistence.readDesign(f);
+    if (doc == null) invalid('无法读取设计文件');
+    return doc;
+  }
+
+  Future<void> _writeDraftAsync(Design doc) async {
+    if (_persistenceClosed || persistence.isClosed) return;
+    final seq = ++_draftSeq;
+    try {
+      await persistence.writeDraft(
+        draft,
+        doc.toJson(),
+        seq: seq,
+        recoveryHome: draft.parent.path != widget.home.path
+            ? widget.home
+            : null,
+        private: true,
+      );
+      if (mounted && seq == _draftSeq) {
+        setState(() {
+          notice = draft.parent.path != widget.home.path
+              ? '独立草稿已保存，请另存设计'
+              : widget.home.path == widget.roots.first.path
+              ? '草稿已保存'
+              : '备用草稿已保存，请另存设计';
+        });
+      }
+    } catch (err) {
+      if (mounted) {
+        setState(() => notice = '草稿保存失败：$err');
+      }
+    }
+  }
+
+  void _flushDebouncedDraft() {
+    _draftTimer?.cancel();
+    _draftTimer = null;
+    final pending = _pendingDraftDoc;
+    _pendingDraftDoc = null;
+    if (pending != null && !_persistenceClosed && !persistence.isClosed) {
+      unawaited(_writeDraftAsync(pending));
+    }
+  }
+
+  Future<void> flushPersistence({bool close = false}) async {
+    _draftTimer?.cancel();
+    _draftTimer = null;
+    final pending = _pendingDraftDoc;
+    _pendingDraftDoc = null;
+    if (pending != null && !persistence.isClosed && draft.parent.existsSync()) {
+      final seq = ++_draftSeq;
+      try {
+        await persistence.writeDraft(
+          draft,
+          pending.toJson(),
+          seq: seq,
+          recoveryHome: draft.parent.path != widget.home.path
+              ? widget.home
+              : null,
+          private: true,
+        );
+      } catch (_) {
+        // Best-effort flush on exit/close.
+      }
+    }
+    if (close) {
+      _persistenceClosed = true;
+      await persistence.close();
+      draftLock?.closeSync();
+      draftLock = null;
+    } else if (!persistence.isClosed) {
+      await persistence.flush();
+    }
+  }
 
   void changed() {
     if (reviewing && palette.isOpen) palette.close();
     revealPageTab();
     if (recorded != e.current.doc) {
-      try {
-        if (widget.initial == null && e.current.ai && recorded != null) {
-          snapshot(recorded!, 'AI前');
+      final doc = e.current.doc;
+      final previous = recorded;
+      recorded = doc;
+      if (e.current.ai) {
+        _draftTimer?.cancel();
+        _draftTimer = null;
+        _pendingDraftDoc = null;
+        if (widget.initial == null && previous != null) {
+          unawaited(
+            snapshotAsync(previous, 'AI前').catchError((Object err) {
+              if (mounted) setState(() => notice = '草稿保存失败：$err');
+            }),
+          );
         }
-        if (draft.parent.path != widget.home.path) checkRecoveryHome();
-        atomicWrite(draft, utf8.encode(e.current.doc.encode()), private: true);
-        recorded = e.current.doc;
-        notice = draft.parent.path != widget.home.path
-            ? '独立草稿已保存，请另存设计'
-            : widget.home.path == widget.roots.first.path
-            ? '草稿已保存'
-            : '备用草稿已保存，请另存设计';
-      } catch (err) {
-        notice = '草稿保存失败：$err';
+        unawaited(_writeDraftAsync(doc));
+      } else {
+        _pendingDraftDoc = doc;
+        _draftTimer?.cancel();
+        _draftTimer = Timer(widget.draftDebounce, _flushDebouncedDraft);
       }
     }
     if (mounted) setState(() {});
@@ -402,8 +515,49 @@ class _StudioState extends State<Studio> {
   void dispose() {
     HardwareKeyboard.instance.removeHandler(keys);
     e.removeListener(changed);
+    _lifecycle?.dispose();
+    _lifecycle = null;
+    _draftTimer?.cancel();
+    _draftTimer = null;
+    final pending = _pendingDraftDoc;
+    _pendingDraftDoc = null;
     widget.window?.dispose();
-    draftLock?.closeSync();
+    if (!_persistenceClosed) {
+      _persistenceClosed = true;
+      final needsFlush =
+          (pending != null && draft.parent.existsSync()) ||
+          persistence.hasPendingWrites;
+      if (pending != null &&
+          !persistence.isClosed &&
+          draft.parent.existsSync()) {
+        final seq = ++_draftSeq;
+        unawaited(
+          persistence
+              .writeDraft(
+                draft,
+                pending.toJson(),
+                seq: seq,
+                recoveryHome: draft.parent.path != widget.home.path
+                    ? widget.home
+                    : null,
+                private: true,
+              )
+              .then((_) {}, onError: (Object _) {}),
+        );
+      }
+      if (needsFlush) {
+        unawaited(
+          persistence.close().whenComplete(() {
+            draftLock?.closeSync();
+            draftLock = null;
+          }),
+        );
+      } else {
+        draftLock?.closeSync();
+        draftLock = null;
+        unawaited(persistence.close());
+      }
+    }
     unawaited(bridge.stop());
     if (widget.initial == null) e.dispose();
     zoom.dispose();
@@ -590,8 +744,11 @@ class _StudioState extends State<Studio> {
     final fileType = XTypeGroup(label: ext.toUpperCase(), extensions: [ext]);
     final trackedPath = path;
     final revision = savedFileRevision;
-    if (dest != null && revision != null && !revision.matches(File(dest))) {
-      if (await showAetherConfirmDialog(
+    if (dest != null &&
+        revision != null &&
+        !await persistence.matchesRevision(File(dest), revision)) {
+      if (!mounted ||
+          await showAetherConfirmDialog(
                 context: context,
                 title: '检测到外部文件变更',
                 message: '原设计文件已被其他程序修改或删除。为保护两个版本，请另存为其他文件。',
@@ -611,7 +768,8 @@ class _StudioState extends State<Studio> {
     if (dest == null || !mounted) return;
     if (!dest.toLowerCase().endsWith('.$ext')) {
       dest += '.$ext';
-      if (File(dest).existsSync() &&
+      if (await File(dest).exists() &&
+          mounted &&
           await showAetherConfirmDialog(
                 context: context,
                 title: '文件已存在',
@@ -623,22 +781,30 @@ class _StudioState extends State<Studio> {
         return;
       }
     }
-    final bytes = switch (ext) {
-      'png' => await capture(scale: pngScale),
-      'dart' => utf8.encode(e.exportDart()),
-      _ => utf8.encode(e.current.doc.encode()),
-    };
-    final expected =
-        ext == 'aether' &&
-            trackedPath != null &&
-            sameDesignPath(trackedPath, dest)
-        ? revision
-        : null;
-    atomicWrite(File(dest), bytes, expected: expected);
-    if (ext == 'aether') {
-      path = dest;
-      saved = e.current.doc;
-      savedFileRevision = DesignFileRevision(bytes);
+    final target = File(dest);
+    switch (ext) {
+      case 'png':
+        await persistence.writeBytes(target, await capture(scale: pngScale));
+      case 'dart':
+        await persistence.writeString(target, e.exportDart());
+      default:
+        final doc = e.current.doc;
+        final expected =
+            ext == 'aether' &&
+                trackedPath != null &&
+                sameDesignPath(trackedPath, dest)
+            ? revision
+            : null;
+        final writtenRevision = await persistence.writeJson(
+          target,
+          doc.toJson(),
+          expected: expected,
+        );
+        if (ext == 'aether') {
+          path = dest;
+          saved = doc;
+          savedFileRevision = writtenRevision;
+        }
     }
     tell('已保存  $dest');
   });
@@ -664,11 +830,11 @@ class _StudioState extends State<Studio> {
         ],
       );
       if (f == null) return;
-      final revision = DesignFileRevision.read(File(f.path));
-      design = revision.decode();
+      final opened = await persistence.readDesignWithRevision(File(f.path));
+      design = opened.design;
       if (f.path.toLowerCase().endsWith('.aether')) {
         next = f.path;
-        nextRevision = revision;
+        nextRevision = opened.revision;
       }
     } else {
       design = kind == 'example'
@@ -683,7 +849,7 @@ class _StudioState extends State<Studio> {
     // snapshot aborts the replacement so the user can first save elsewhere.
     if (dirty) {
       try {
-        snapshot(e.current.doc, '切换前');
+        await snapshotAsync(e.current.doc, '切换前');
       } catch (_) {
         invalid('无法创建恢复快照，当前设计未替换；请先另存为文件');
       }
