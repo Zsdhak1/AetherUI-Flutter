@@ -1,4 +1,11 @@
-part of 'navigation.dart';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../aether_ui.dart';
+import '../../surface_lab.dart';
+import '../core/motion_effects.dart';
+import '_internal/nav_primitives.dart';
 
 enum AetherTopAppBarVariant { small, centerAligned, medium, large }
 
@@ -285,7 +292,7 @@ class _BreadcrumbBarState extends State<AetherBreadcrumbBar> {
     final m = AetherTheme.metricsOf(context);
     final h = m.controlHeight + 4;
     final widths = [
-      for (final item in items) _measure(context, item, style) + 20,
+      for (final item in items) measureNavText(context, item, style) + 20,
     ];
     return SizedBox(
       height: h,
@@ -351,7 +358,7 @@ class _BreadcrumbBarState extends State<AetherBreadcrumbBar> {
           return Stack(
             fit: StackFit.expand,
             children: [
-              _HoverSurface(
+              NavHoverSurface(
                 rects,
                 children,
                 enabled: widget.enabled,
@@ -551,7 +558,7 @@ class AetherToolBar extends StatelessWidget {
     ).style(floating ? AetherTypeRole.labelMedium : AetherTypeRole.labelLarge);
     final widths = [
       for (final a in actions)
-        _measure(context, a.label, style) +
+        measureNavText(context, a.label, style) +
             2 * (floating ? 8.0 : m.formPaddingH + 2) +
             (a.icon == null && a.iconWidget == null && a.checked != true
                 ? 0
