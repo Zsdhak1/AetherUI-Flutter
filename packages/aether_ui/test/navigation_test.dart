@@ -1,6 +1,7 @@
 import 'package:aether_ui/aether_ui.dart';
 import 'package:aether_ui/surface_lab.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1261,6 +1262,117 @@ void main() {
       await t.tap(toggle);
       await t.pumpAndSettle();
       expect(find.text('MediumInspector'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'AetherAppShell narrow modal inspector traps focus, isolates semantics, and dismisses on Escape',
+    (t) async {
+      final semanticsHandle = t.ensureSemantics();
+      try {
+        final bodyButtonFocus = FocusNode(debugLabel: 'shell-body-btn');
+        final inspectorBtn1Focus = FocusNode(debugLabel: 'inspector-btn-1');
+        final inspectorBtn2Focus = FocusNode(debugLabel: 'inspector-btn-2');
+        addTearDown(() {
+          bodyButtonFocus.dispose();
+          inspectorBtn1Focus.dispose();
+          inspectorBtn2Focus.dispose();
+        });
+
+        var visible = false;
+        await t.pumpWidget(
+          app(
+            StatefulBuilder(
+              builder: (_, setState) => SizedBox(
+                width: 700,
+                height: 600,
+                child: AetherAppShell(
+                  items: items,
+                  selectedIndex: 0,
+                  onChanged: (_) {},
+                  showInspectorToggle: true,
+                  inspectorClosable: false,
+                  inspectorVisible: visible,
+                  onInspectorVisibleChanged: (v) => setState(() => visible = v),
+                  inspector: Column(
+                    children: [
+                      AetherButton(
+                        label: 'InspectorFirst',
+                        focusNode: inspectorBtn1Focus,
+                        onPressed: () {},
+                      ),
+                      AetherButton(
+                        label: 'InspectorSecond',
+                        focusNode: inspectorBtn2Focus,
+                        onPressed: () {},
+                      ),
+                    ],
+                  ),
+                  body: Center(
+                    child: AetherButton(
+                      label: 'ObscuredBodyBtn',
+                      focusNode: bodyButtonFocus,
+                      onPressed: () {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+
+        bodyButtonFocus.requestFocus();
+        await t.pump();
+        expect(bodyButtonFocus.hasFocus, isTrue);
+
+        final toggle = find.byWidgetPredicate(
+          (w) => w is AetherIconButton && w.semanticLabel == 'Show inspector',
+        );
+        await t.tap(toggle);
+        await t.pumpAndSettle();
+
+        expect(find.text('InspectorFirst'), findsOneWidget);
+        expect(inspectorBtn1Focus.hasFocus, isTrue);
+        expect(bodyButtonFocus.hasFocus, isFalse);
+        final rootSemantics = t.getSemantics(find.byType(MaterialApp));
+        final labels = <String>[];
+        void collect(SemanticsNode node) {
+          if (node.label.isNotEmpty) labels.add(node.label);
+          node.visitChildren((child) {
+            collect(child);
+            return true;
+          });
+        }
+
+        collect(rootSemantics);
+        expect(labels, contains('InspectorFirst'));
+        expect(labels, isNot(contains('ObscuredBodyBtn')));
+
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.pump();
+        expect(inspectorBtn2Focus.hasFocus, isTrue);
+        expect(bodyButtonFocus.hasFocus, isFalse);
+
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.pump();
+        expect(inspectorBtn1Focus.hasFocus, isTrue);
+        expect(bodyButtonFocus.hasFocus, isFalse);
+
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pumpAndSettle();
+        expect(visible, isFalse);
+        expect(find.text('InspectorFirst'), findsNothing);
+        // Focus returns to the triggering control (or previous focus).
+        expect(
+          FocusManager.instance.primaryFocus != null &&
+              !inspectorBtn1Focus.hasFocus &&
+              !inspectorBtn2Focus.hasFocus,
+          isTrue,
+        );
+      } finally {
+        semanticsHandle.dispose();
+      }
     },
   );
 }
