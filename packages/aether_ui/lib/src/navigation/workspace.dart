@@ -230,7 +230,7 @@ class _DrawerState extends State<AetherDrawer> {
   Widget build(BuildContext context) {
     final c = AetherTheme.colorsOf(context);
     final shapes = AetherTheme.shapesOf(context);
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final dark = c.scheme.brightness == Brightness.dark;
     final reduced = AetherTheme.motionOf(context).reduceMotion;
     final accent = widget.tone == AetherTone.neutral
@@ -320,7 +320,7 @@ class _DrawerState extends State<AetherDrawer> {
         final lab = AetherSurfaceLab.maybeOf(context);
         final borderColor = _resizing
             ? accent
-            : (AetherTheme.of(context).contrastLevel >= 0.8
+            : (AetherTheme.contrastOf(context) >= 0.8
                   ? c.outlineVariant
                   : null);
         final innerContent = SafeArea(
@@ -892,7 +892,7 @@ class _SidePanelState extends State<AetherSidePanel> {
   Widget build(BuildContext context) {
     final c = AetherTheme.colorsOf(context);
     final shapes = AetherTheme.shapesOf(context);
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final dark = c.scheme.brightness == Brightness.dark;
     final right = widget.edge == AetherSidePanelEdge.right;
     final lab = AetherSurfaceLab.maybeOf(context);
@@ -1518,7 +1518,7 @@ class _SplitHandleState extends State<_SplitHandle> {
 
   void _sync(BuildContext context, {bool snap = false}) {
     final c = AetherTheme.colorsOf(context);
-    final hairline = AetherTheme.layoutOf(context).hairline;
+    final hairline = AetherTheme.hairlineOf(context);
     final accent = widget.tone == AetherTone.neutral
         ? c.onSurface
         : widget.tone.resolve(c).base;

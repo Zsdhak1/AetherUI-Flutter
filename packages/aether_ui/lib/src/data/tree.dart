@@ -554,11 +554,12 @@ class _Tree<T> extends State<AetherTreeView<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = AetherTheme.of(context);
-    final c = theme.colors;
-    final shapes = theme.shapes;
-    final dark = theme.brightness == Brightness.dark;
-    final hairline = AetherTheme.layoutOf(context).hairline;
+    final c = AetherTheme.colorsOf(context);
+    final shapes = AetherTheme.shapesOf(context);
+    final dark = c.scheme.brightness == Brightness.dark;
+    final hairline = AetherTheme.hairlineOf(context);
+    final highContrast = AetherTheme.contrastOf(context) >= 0.8;
+    final reduceMotion = AetherTheme.motionOf(context).reduceMotion;
     final borderTarget = !widget.enabled
         ? c.outlineVariant
         : _focused
@@ -567,7 +568,7 @@ class _Tree<T> extends State<AetherTreeView<T>> {
         ? c.outline
         : c.outlineVariant;
     _borderColor ??= AetherTimedColor(borderTarget);
-    _borderColor!.reduceMotion = theme.motion.reduceMotion;
+    _borderColor!.reduceMotion = reduceMotion;
     _borderColor!.animateTo(
       borderTarget,
       duration: const Duration(milliseconds: 120),
@@ -593,9 +594,7 @@ class _Tree<T> extends State<AetherTreeView<T>> {
               bgColor: dark ? c.surfaceContainerLow : c.surfaceContainerLowest,
               haloColor: c.primary.withValues(alpha: dark ? 0.26 : 0.18),
               baseRadius: shapes.md,
-              borderWidth: (_focused || theme.contrastLevel >= 0.8)
-                  ? hairline
-                  : 0,
+              borderWidth: (_focused || highContrast) ? hairline : 0,
             ),
             child: Padding(
               padding: EdgeInsets.all(hairline),

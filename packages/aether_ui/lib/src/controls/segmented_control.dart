@@ -515,8 +515,8 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
         depth && !AetherTheme.accessibilityOf(context).reduceTransparency;
     final r = BorderRadius.circular(12);
     final active = preview >= 0 ? preview : selected;
-    final line = AetherTheme.layoutOf(context).hairline;
-    final high = AetherTheme.of(context).contrastLevel >= .8;
+    final line = AetherTheme.hairlineOf(context);
+    final high = AetherTheme.contrastOf(context) >= .8;
     final trackHeight = widget.size.height(m);
     _syncVisualStates();
 

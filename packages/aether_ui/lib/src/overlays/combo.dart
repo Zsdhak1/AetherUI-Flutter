@@ -208,11 +208,13 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
   @override
   Widget build(BuildContext context) {
     final w = widget,
-        theme = AetherTheme.of(context),
-        m = theme.metrics,
-        c = theme.colors;
-    final dark = theme.brightness == Brightness.dark;
-    final reduce = theme.motion.reduceMotion;
+        m = AetherTheme.metricsOf(context),
+        c = AetherTheme.colorsOf(context),
+        shapes = AetherTheme.shapesOf(context),
+        typography = AetherTheme.typographyOf(context),
+        hairline = AetherTheme.hairlineOf(context);
+    final dark = c.scheme.brightness == Brightness.dark;
+    final reduce = AetherTheme.motionOf(context).reduceMotion;
     final h = w.size.height(m), icon = w.size.icon(m);
     final selected = w.selectedValues ?? [if (w.value != null) w.value as T];
     final clear = w.enabled && w.clearable && selected.isNotEmpty;
@@ -370,7 +372,7 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
                                                 : label(selected.first),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: theme.typography
+                                            style: typography
                                                 .style(w.size.body)
                                                 .copyWith(
                                                   color:
@@ -435,7 +437,7 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
                           return AetherFocusRing(
                             focused: focused,
                             borderRadius: BorderRadius.circular(
-                              w.pill ? h * 0.5 : theme.shapes.sm,
+                              w.pill ? h * 0.5 : shapes.sm,
                             ),
                             child: AetherAnimatedColor(
                               color: targetFill,
@@ -465,7 +467,7 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
                                                 .clamp(0.0, 1.0);
                                             final bgR = w.pill
                                                 ? (h + expand * 2.0) * 0.5
-                                                : theme.shapes.sm +
+                                                : shapes.sm +
                                                       math.max(0.0, expand) *
                                                           0.5;
                                             final radius =
@@ -520,8 +522,7 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
                                                     borderRadius: radius,
                                                     fill: fill,
                                                     borderColor: borderColor,
-                                                    borderWidth:
-                                                        theme.layout.hairline,
+                                                    borderWidth: hairline,
                                                     inset: true,
                                                     castShadow: false,
                                                     child: _TimedStateLayer(

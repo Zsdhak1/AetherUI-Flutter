@@ -720,7 +720,7 @@ class _ToastBannerState extends State<AetherToastBanner>
     final c = AetherTheme.colorsOf(context);
     final dark = c.scheme.brightness == Brightness.dark;
     final ink = widget.tone.resolve(c.semantic);
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final radius = BorderRadius.circular(12);
     final lab = AetherSurfaceLab.maybeOf(context);
     final decorative = AetherTheme.performanceOf(context)

@@ -332,11 +332,11 @@ class _Table<T> extends State<AetherDataTable<T>> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.model,
     builder: (context, _) {
-      final theme = AetherTheme.of(context);
-      final colors = theme.colors;
-      final shapes = theme.shapes;
-      final reduce = theme.motion.reduceMotion;
-      final dark = theme.brightness == Brightness.dark;
+      final colors = AetherTheme.colorsOf(context);
+      final shapes = AetherTheme.shapesOf(context);
+      final reduce = AetherTheme.motionOf(context).reduceMotion;
+      final dark = colors.scheme.brightness == Brightness.dark;
+      final highContrast = AetherTheme.contrastOf(context) >= 0.8;
       final checks = widget.selectionMode == AetherSelectionMode.checkbox;
       final byId = {for (final c in widget.columns) c.id: c};
       final columns = [for (final id in order) byId[id]!];
@@ -354,7 +354,7 @@ class _Table<T> extends State<AetherDataTable<T>> {
       final allSelected = checks && count > 0 && visibleSelected == count;
       final someSelected = checks && visibleSelected > 0 && !allSelected;
       final tableRadius = BorderRadius.circular(shapes.md);
-      final hairline = AetherTheme.layoutOf(context).hairline;
+      final hairline = AetherTheme.hairlineOf(context);
       return Focus(
         focusNode: _focus,
         onFocusChange: (v) => setState(() => _focused = v),
@@ -368,7 +368,7 @@ class _Table<T> extends State<AetherDataTable<T>> {
                   ? colors.surfaceContainerLow
                   : colors.surfaceContainerLowest,
               borderRadius: tableRadius,
-              border: theme.contrastLevel >= 0.8
+              border: highContrast
                   ? Border.all(color: colors.outlineVariant, width: hairline)
                   : null,
             ),
@@ -917,7 +917,7 @@ class _ResizeHandleState extends State<_ResizeHandle> {
   @override
   Widget build(BuildContext context) {
     final colors = AetherTheme.colorsOf(context);
-    final hairline = AetherTheme.layoutOf(context).hairline;
+    final hairline = AetherTheme.hairlineOf(context);
     return AetherAdjustable(
       axis: Axis.horizontal,
       coarseMultiplier: 4.0,
