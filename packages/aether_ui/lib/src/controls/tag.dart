@@ -65,7 +65,7 @@ class _TagState extends State<AetherTag> with _Springs<AetherTag> {
                 : w.tone)
             .resolve(c);
     final plain = w.outlined || filter && !w.checked;
-    final high = AetherTheme.of(context).contrastLevel >= .8;
+    final high = AetherTheme.contrastOf(context) >= .8;
     final hasBorder = plain || (high && filter);
     final bg = !w.enabled
         ? c.surfaceContainer
@@ -113,7 +113,7 @@ class _TagState extends State<AetherTag> with _Springs<AetherTag> {
             w.onPressed?.call();
           };
     check.drive(AetherMotionTokens.tagCheck, showAutoCheck && w.checked);
-    final hairline = AetherTheme.layoutOf(context).hairline;
+    final hairline = AetherTheme.hairlineOf(context);
     final rowGap = i == 0 ? 4.0 : 5.0;
     final tagBody = _Action(
       focusNode: w.focusNode,
