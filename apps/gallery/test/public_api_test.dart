@@ -94,7 +94,7 @@ final componentChecks = <Type, bool Function(Object)>{
 
 void main() {
   test(
-    'Phase 1 public barrels expose 86 components and 27 infrastructure groups',
+    'Phase 1 public barrels expose 86 components and 28 infrastructure groups',
     () {
       const infrastructure = <List<Type>>[
         [AetherThemeData, AetherTheme],
@@ -118,6 +118,7 @@ void main() {
         [AetherLinearProgressPainter],
         [AetherCircularProgressPainter],
         [AetherCommandModel],
+        [AetherSwipeAction],
         [AetherNumericParser],
         [AetherKeySequenceCapture],
         [AetherSortFilterModel],
@@ -126,8 +127,8 @@ void main() {
         [AetherShadowFallbackPainter],
       ];
       expect(componentChecks, hasLength(86));
-      expect(infrastructure, hasLength(27));
-      expect(infrastructure.expand((group) => group).toSet(), hasLength(31));
+      expect(infrastructure, hasLength(28));
+      expect(infrastructure.expand((group) => group).toSet(), hasLength(32));
     },
   );
 }

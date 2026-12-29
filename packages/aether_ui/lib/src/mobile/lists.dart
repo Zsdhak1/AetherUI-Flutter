@@ -1,21 +1,46 @@
 part of 'mobile.dart';
 
+class AetherSwipeAction {
+  const AetherSwipeAction({
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.iconWidget,
+    this.destructive = false,
+    this.enabled = true,
+    this.leading = false,
+  });
+  final String label;
+  final VoidCallback? onPressed;
+  final AetherIconName? icon;
+  final Widget? iconWidget;
+  final bool destructive;
+  final bool enabled;
+  final bool leading;
+}
+
 class AetherSwipeListItem extends StatefulWidget {
   const AetherSwipeListItem({
     super.key,
     required this.child,
     this.leadingActions = const [],
     this.trailingActions = const [],
+    this.actions = const [],
     this.onFullLeading,
     this.onFullTrailing,
     this.actionWidth = 74,
     this.fullSwipeEnabled = true,
+    this.showActionsButton = true,
+    this.actionsButtonLabel = 'More actions',
   }) : assert(actionWidth > 0);
   final Widget child;
   final List<Widget> leadingActions, trailingActions;
+  final List<AetherSwipeAction> actions;
   final VoidCallback? onFullLeading, onFullTrailing;
   final double actionWidth;
   final bool fullSwipeEnabled;
+  final bool showActionsButton;
+  final String actionsButtonLabel;
   @override
   State<AetherSwipeListItem> createState() => _Swipe();
 }
@@ -95,6 +120,101 @@ class _Swipe extends State<AetherSwipeListItem> {
     );
   }
 
+  bool get _hasAnyActions =>
+      widget.actions.isNotEmpty ||
+      widget.leadingActions.isNotEmpty ||
+      widget.trailingActions.isNotEmpty;
+
+  List<AetherMenuEntry> _buildMenuEntries() {
+    if (widget.actions.isNotEmpty) {
+      final leading = widget.actions.where((a) => a.leading).toList();
+      final trailing = widget.actions.where((a) => !a.leading).toList();
+      AetherMenuItem toItem(AetherSwipeAction a) => AetherMenuItem(
+        a.label,
+        icon: a.icon,
+        iconWidget: a.iconWidget,
+        destructive: a.destructive,
+        enabled: a.enabled,
+        onPressed: a.onPressed == null
+            ? null
+            : () {
+                _tick(AetherHapticStyle.selection);
+                _settleTo(0);
+                a.onPressed!();
+              },
+      );
+      return [
+        for (final a in leading) toItem(a),
+        if (leading.isNotEmpty && trailing.isNotEmpty)
+          const AetherMenuSeparator(),
+        for (final a in trailing) toItem(a),
+      ];
+    }
+    return [
+      if (widget.leadingActions.isNotEmpty)
+        AetherMenuItem(
+          'Show leading actions',
+          icon: AetherIcons.chevronRight,
+          onPressed: () {
+            _tick(AetherHapticStyle.selection);
+            _settleTo(width(1));
+          },
+        ),
+      if (widget.trailingActions.isNotEmpty)
+        AetherMenuItem(
+          'Show trailing actions',
+          icon: AetherIcons.chevronLeft,
+          onPressed: () {
+            _tick(AetherHapticStyle.selection);
+            _settleTo(-width(-1));
+          },
+        ),
+      if (x.value != 0) ...[
+        const AetherMenuSeparator(),
+        AetherMenuItem(
+          'Close actions',
+          icon: AetherIcons.close,
+          onPressed: () => _settleTo(0),
+        ),
+      ],
+    ];
+  }
+
+  Widget _buildOverflowButton() {
+    final useMenu =
+        widget.actions.isNotEmpty ||
+        (widget.leadingActions.isNotEmpty && widget.trailingActions.isNotEmpty);
+    if (useMenu) {
+      return AetherMenu(
+        adaptToMobileSheet: true,
+        items: _buildMenuEntries(),
+        trigger: (_, open) => AetherIconButton(
+          key: const ValueKey('aether_swipe_actions_button'),
+          icon: AetherIcons.moreVert,
+          semanticLabel: widget.actionsButtonLabel,
+          tooltip: widget.actionsButtonLabel,
+          size: AetherControlSize.small,
+          onPressed: open,
+        ),
+      );
+    }
+    return AetherIconButton(
+      key: const ValueKey('aether_swipe_actions_button'),
+      icon: AetherIcons.moreVert,
+      semanticLabel: widget.actionsButtonLabel,
+      tooltip: widget.actionsButtonLabel,
+      size: AetherControlSize.small,
+      onPressed: () {
+        _tick(AetherHapticStyle.selection);
+        if (widget.trailingActions.isNotEmpty) {
+          _settleTo(x.value < 0 ? 0 : -width(-1));
+        } else if (widget.leadingActions.isNotEmpty) {
+          _settleTo(x.value > 0 ? 0 : width(1));
+        }
+      },
+    );
+  }
+
   @override
   void dispose() {
     x.dispose();
@@ -105,6 +225,7 @@ class _Swipe extends State<AetherSwipeListItem> {
   Widget build(BuildContext context) {
     final colors = AetherTheme.colorsOf(context);
     x.reduceMotion = AetherTheme.motionOf(context).reduceMotion;
+    final showOverflow = widget.showActionsButton && _hasAnyActions;
     return ClipRect(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -184,10 +305,28 @@ class _Swipe extends State<AetherSwipeListItem> {
                         hovered: _hovered && !_dragging,
                         pressed: _pressed && !_dragging,
                         color: colors.onSurface,
-                        child: IgnorePointer(
-                          ignoring: x.value != 0,
-                          child: child,
-                        ),
+                        child: showOverflow
+                            ? Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Expanded(
+                                    child: IgnorePointer(
+                                      ignoring: x.value != 0,
+                                      child: child,
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      end: 4,
+                                    ),
+                                    child: _buildOverflowButton(),
+                                  ),
+                                ],
+                              )
+                            : IgnorePointer(
+                                ignoring: x.value != 0,
+                                child: child,
+                              ),
                       ),
                     ),
                   ),
