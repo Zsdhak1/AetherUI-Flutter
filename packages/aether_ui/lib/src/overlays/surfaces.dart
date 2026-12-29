@@ -586,31 +586,27 @@ class _AetherDialogState extends State<AetherDialog> {
                     ),
                   );
                 },
-                child: Semantics(
-                  scopesRoute: true,
-                  explicitChildNodes: true,
-                  child: ListenableBuilder(
-                    listenable: owner.width,
-                    builder: (ctx, _) => _buildDialogSurface(
-                      context: ctx,
-                      width: widget.width,
-                      progress: owner.width.value,
-                      travel: owner.width.value - 1,
-                      header: resolvedHeader,
-                      body: widget.body,
-                      destructive: widget.destructive,
-                      footer:
-                          widget.footer ??
-                          _Actions(
-                            c,
-                            widget.destructive,
-                            widget.acceptLoading,
-                            widget.acceptText,
-                            widget.cancelText,
-                            widget.onAccept,
-                            widget.onCancel,
-                          ),
-                    ),
+                child: ListenableBuilder(
+                  listenable: owner.width,
+                  builder: (ctx, _) => _buildDialogSurface(
+                    context: ctx,
+                    width: widget.width,
+                    progress: owner.width.value,
+                    travel: owner.width.value - 1,
+                    header: resolvedHeader,
+                    body: widget.body,
+                    destructive: widget.destructive,
+                    footer:
+                        widget.footer ??
+                        _Actions(
+                          c,
+                          widget.destructive,
+                          widget.acceptLoading,
+                          widget.acceptText,
+                          widget.cancelText,
+                          widget.onAccept,
+                          widget.onCancel,
+                        ),
                   ),
                 ),
               ),

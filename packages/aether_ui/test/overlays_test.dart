@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:aether_ui/aether_ui.dart';
 import 'package:aether_ui/surface_lab.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1839,6 +1840,217 @@ void main() {
       );
       expect(controller.maybeProgress, isNotNull);
       expect(controller.progress, same(controller.maybeProgress));
+    },
+  );
+
+  testWidgets(
+    'AetherOverlayAnchor(modal: true) scopes route semantics, traps Tab/Shift+Tab, and restores focus',
+    (t) async {
+      final semanticsHandle = t.ensureSemantics();
+      try {
+        final triggerFocus = FocusNode(debugLabel: 'trigger');
+        final backgroundFocus = FocusNode(debugLabel: 'background');
+        final firstModalFocus = FocusNode(debugLabel: 'modal-first');
+        final secondModalFocus = FocusNode(debugLabel: 'modal-second');
+        addTearDown(() {
+          triggerFocus.dispose();
+          backgroundFocus.dispose();
+          firstModalFocus.dispose();
+          secondModalFocus.dispose();
+        });
+
+        final controller = AetherOverlayController();
+        await t.pumpWidget(
+          app(
+            Column(
+              children: [
+                AetherButton(
+                  label: 'BackgroundAction',
+                  focusNode: backgroundFocus,
+                  onPressed: () {},
+                ),
+                AetherOverlayAnchor(
+                  controller: controller,
+                  layer: AetherOverlayLayer.dialog,
+                  modal: true,
+                  morphEnabled: false,
+                  builder: (_, _, _, c) => Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AetherButton(
+                          label: 'ModalFirst',
+                          focusNode: firstModalFocus,
+                          onPressed: () {},
+                        ),
+                        AetherButton(
+                          label: 'ModalSecond',
+                          focusNode: secondModalFocus,
+                          onPressed: c.close,
+                        ),
+                      ],
+                    ),
+                  ),
+                  child: AetherButton(
+                    label: 'OpenModal',
+                    focusNode: triggerFocus,
+                    onPressed: controller.open,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+
+        triggerFocus.requestFocus();
+        await t.pump();
+        expect(triggerFocus.hasFocus, isTrue);
+
+        await t.tap(find.text('OpenModal'));
+        await t.pumpAndSettle();
+
+        expect(find.text('ModalFirst'), findsOneWidget);
+        expect(firstModalFocus.hasFocus, isTrue);
+        expect(backgroundFocus.hasFocus, isFalse);
+
+        final modalSemantics = find.descendant(
+          of: find.byType(BlockSemantics),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is Semantics &&
+                w.properties.scopesRoute == true &&
+                w.explicitChildNodes,
+          ),
+        );
+        expect(modalSemantics, findsOneWidget);
+        final rootSemantics = t.getSemantics(find.byType(MaterialApp));
+        final labels = <String>[];
+        void collect(SemanticsNode node) {
+          if (node.label.isNotEmpty) labels.add(node.label);
+          node.visitChildren((child) {
+            collect(child);
+            return true;
+          });
+        }
+
+        collect(rootSemantics);
+        expect(labels, contains('ModalFirst'));
+        expect(labels, isNot(contains('BackgroundAction')));
+
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.pump();
+        expect(secondModalFocus.hasFocus, isTrue);
+        expect(backgroundFocus.hasFocus, isFalse);
+
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.pump();
+        expect(firstModalFocus.hasFocus, isTrue);
+        expect(backgroundFocus.hasFocus, isFalse);
+
+        await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await t.pump();
+        expect(secondModalFocus.hasFocus, isTrue);
+        expect(backgroundFocus.hasFocus, isFalse);
+
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pumpAndSettle();
+        expect(find.text('ModalFirst'), findsNothing);
+        expect(triggerFocus.hasFocus, isTrue);
+      } finally {
+        semanticsHandle.dispose();
+      }
+    },
+  );
+
+  testWidgets('AetherDialog emits a single scopesRoute Semantics node', (
+    t,
+  ) async {
+    final controller = AetherOverlayController();
+    await t.pumpWidget(
+      app(
+        AetherDialog(
+          controller: controller,
+          header: const Text('SingleScope'),
+          body: const Text('DialogBody'),
+          trigger: (ctx, open) =>
+              AetherButton(label: 'ShowDlg', onPressed: open),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('ShowDlg'));
+    await t.pumpAndSettle();
+    expect(find.text('DialogBody'), findsOneWidget);
+    final routeScopes = find.descendant(
+      of: find.byType(BlockSemantics),
+      matching: find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.scopesRoute == true,
+      ),
+    );
+    expect(routeScopes, findsOneWidget);
+  });
+
+  testWidgets(
+    'AetherOverlayAnchor(modal: true) dismisses on Escape without AetherOverlayHost and restores focus',
+    (t) async {
+      final triggerFocus = FocusNode(debugLabel: 'trigger-no-host');
+      final modalFocus = FocusNode(debugLabel: 'modal-no-host');
+      addTearDown(() {
+        triggerFocus.dispose();
+        modalFocus.dispose();
+      });
+
+      final controller = AetherOverlayController();
+      var cancelled = false;
+      await t.pumpWidget(
+        MaterialApp(
+          home: AetherTheme(
+            data: AetherThemeData(reduceMotion: true),
+            child: Scaffold(
+              body: Center(
+                child: AetherOverlayAnchor(
+                  controller: controller,
+                  layer: AetherOverlayLayer.dialog,
+                  modal: true,
+                  morphEnabled: false,
+                  onCancel: () => cancelled = true,
+                  builder: (_, _, _, c) => Center(
+                    child: AetherButton(
+                      label: 'ModalActionNoHost',
+                      focusNode: modalFocus,
+                      onPressed: c.close,
+                    ),
+                  ),
+                  child: AetherButton(
+                    label: 'OpenWithoutHost',
+                    focusNode: triggerFocus,
+                    onPressed: controller.open,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      triggerFocus.requestFocus();
+      await t.pump();
+      expect(triggerFocus.hasFocus, isTrue);
+
+      await t.tap(find.text('OpenWithoutHost'));
+      await t.pumpAndSettle();
+      expect(find.text('ModalActionNoHost'), findsOneWidget);
+      expect(modalFocus.hasFocus, isTrue);
+
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(cancelled, isTrue);
+      expect(find.text('ModalActionNoHost'), findsNothing);
+      expect(triggerFocus.hasFocus, isTrue);
     },
   );
 }
