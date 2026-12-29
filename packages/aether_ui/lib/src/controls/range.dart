@@ -314,7 +314,7 @@ class _RangeState extends State<AetherRangeSlider>
                           child: Container(
                             constraints: BoxConstraints(
                               minWidth: minWidth,
-                              minHeight: 22,
+                              minHeight: 24,
                             ),
                             decoration: BoxDecoration(
                               color: c.inverseSurface,
@@ -499,115 +499,118 @@ class _RangeState extends State<AetherRangeSlider>
                       key: ValueKey(right),
                       left: pos - thumbSize / 2,
                       top: handleTopY,
-                      child: Semantics(
-                        slider: true,
-                        label: w.semanticLabel == null
-                            ? (right ? 'Upper' : 'Lower')
-                            : '${w.semanticLabel} ${right ? 'upper' : 'lower'}',
-                        enabled: enabled,
-                        value: fmt(v),
-                        increasedValue: fmt(
-                          math.min(
-                            right ? w.max : high - w.minSpan,
-                            v + wheelStep,
+                      child: AetherTouchHitArea(
+                        minHitSize: 24,
+                        child: Semantics(
+                          slider: true,
+                          label: w.semanticLabel == null
+                              ? (right ? 'Upper' : 'Lower')
+                              : '${w.semanticLabel} ${right ? 'upper' : 'lower'}',
+                          enabled: enabled,
+                          value: fmt(v),
+                          increasedValue: fmt(
+                            math.min(
+                              right ? w.max : high - w.minSpan,
+                              v + wheelStep,
+                            ),
                           ),
-                        ),
-                        decreasedValue: fmt(
-                          math.max(
-                            right ? low + w.minSpan : w.min,
-                            v - wheelStep,
+                          decreasedValue: fmt(
+                            math.max(
+                              right ? low + w.minSpan : w.min,
+                              v - wheelStep,
+                            ),
                           ),
-                        ),
-                        onIncrease: enabled ? () => stepBy(1) : null,
-                        onDecrease: enabled ? () => stepBy(-1) : null,
-                        child: Focus(
-                          focusNode: right ? _secondFocus : _firstFocus,
-                          canRequestFocus: enabled,
-                          onFocusChange: (val) {
-                            if (mounted) {
-                              setState(() {
-                                if (right) {
-                                  secondFocused = val;
-                                } else {
-                                  firstFocused = val;
-                                }
-                                if (val) lastActiveHandle = right ? 1 : 0;
-                              });
-                            }
-                          },
-                          onKeyEvent: (_, e) {
-                            if (!enabled || e is KeyUpEvent) {
-                              return KeyEventResult.ignored;
-                            }
-                            if (e.logicalKey == LogicalKeyboardKey.home) {
-                              stepBy(-1000000);
+                          onIncrease: enabled ? () => stepBy(1) : null,
+                          onDecrease: enabled ? () => stepBy(-1) : null,
+                          child: Focus(
+                            focusNode: right ? _secondFocus : _firstFocus,
+                            canRequestFocus: enabled,
+                            onFocusChange: (val) {
+                              if (mounted) {
+                                setState(() {
+                                  if (right) {
+                                    secondFocused = val;
+                                  } else {
+                                    firstFocused = val;
+                                  }
+                                  if (val) lastActiveHandle = right ? 1 : 0;
+                                });
+                              }
+                            },
+                            onKeyEvent: (_, e) {
+                              if (!enabled || e is KeyUpEvent) {
+                                return KeyEventResult.ignored;
+                              }
+                              if (e.logicalKey == LogicalKeyboardKey.home) {
+                                stepBy(-1000000);
+                                return KeyEventResult.handled;
+                              }
+                              if (e.logicalKey == LogicalKeyboardKey.end) {
+                                stepBy(1000000);
+                                return KeyEventResult.handled;
+                              }
+                              final d = _direction(e.logicalKey);
+                              if (d == 0) return KeyEventResult.ignored;
+                              stepBy(d);
                               return KeyEventResult.handled;
-                            }
-                            if (e.logicalKey == LogicalKeyboardKey.end) {
-                              stepBy(1000000);
-                              return KeyEventResult.handled;
-                            }
-                            final d = _direction(e.logicalKey);
-                            if (d == 0) return KeyEventResult.ignored;
-                            stepBy(d);
-                            return KeyEventResult.handled;
-                          },
-                          child: SizedBox.square(
-                            dimension: thumbSize,
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              alignment: Alignment.center,
-                              children: [
-                                if (haloAlpha > .001)
-                                  Positioned(
-                                    left: -6,
-                                    top: -6,
-                                    width: thumbSize + 12,
-                                    height: thumbSize + 12,
-                                    child: IgnorePointer(
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: accent.withValues(
-                                            alpha: accent.a * haloAlpha,
+                            },
+                            child: SizedBox.square(
+                              dimension: thumbSize,
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                alignment: Alignment.center,
+                                children: [
+                                  if (haloAlpha > .001)
+                                    Positioned(
+                                      left: -6,
+                                      top: -6,
+                                      width: thumbSize + 12,
+                                      height: thumbSize + 12,
+                                      child: IgnorePointer(
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: accent.withValues(
+                                              alpha: accent.a * haloAlpha,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  Transform.scale(
+                                    scaleX: pressScale * (1 + speed * .12),
+                                    scaleY: pressScale * (1 - speed * .06),
+                                    child: AetherFocusRing(
+                                      focused: enabled && isFocused,
+                                      keyboardHighlight: keyboard,
+                                      color: focusColor,
+                                      borderRadius: BorderRadius.circular(
+                                        thumbSize / 2,
+                                      ),
+                                      child: SizedBox.square(
+                                        dimension: thumbSize,
+                                        child: AetherSurfaceBox(
+                                          lab: lab,
+                                          borderRadius: BorderRadius.circular(
+                                            thumbSize / 2,
+                                          ),
+                                          elevation: !enabled
+                                              ? 0
+                                              : (isDown ? 3 : 1),
+                                          fill: thumbFill,
+                                          borderColor: accent,
+                                          borderWidth: isDown ? 2.5 : 2.0,
+                                          travel: pVal,
+                                          origin: Offset(
+                                            pos - thumbSize / 2,
+                                            handleTopY,
                                           ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                Transform.scale(
-                                  scaleX: pressScale * (1 + speed * .12),
-                                  scaleY: pressScale * (1 - speed * .06),
-                                  child: AetherFocusRing(
-                                    focused: enabled && isFocused,
-                                    keyboardHighlight: keyboard,
-                                    color: focusColor,
-                                    borderRadius: BorderRadius.circular(
-                                      thumbSize / 2,
-                                    ),
-                                    child: SizedBox.square(
-                                      dimension: thumbSize,
-                                      child: AetherSurfaceBox(
-                                        lab: lab,
-                                        borderRadius: BorderRadius.circular(
-                                          thumbSize / 2,
-                                        ),
-                                        elevation: !enabled
-                                            ? 0
-                                            : (isDown ? 3 : 1),
-                                        fill: thumbFill,
-                                        borderColor: accent,
-                                        borderWidth: isDown ? 2.5 : 2.0,
-                                        travel: pVal,
-                                        origin: Offset(
-                                          pos - thumbSize / 2,
-                                          handleTopY,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),

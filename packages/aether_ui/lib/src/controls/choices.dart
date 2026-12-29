@@ -246,7 +246,7 @@ class _ChoiceState extends State<_Choice>
       w.radio ? AetherMotionTokens.radioDot : AetherMotionTokens.checkboxCheck,
       active,
     );
-    final body = MergeSemantics(
+    final choice = MergeSemantics(
       child: Semantics(
         enabled: enabled,
         checked: w.value == true,
@@ -435,7 +435,10 @@ class _ChoiceState extends State<_Choice>
         ),
       ),
     );
-    return wrapAetherControlTooltip(tooltip: w.tooltip, child: body);
+    final wrapped = (w.label != null || w.description != null)
+        ? choice
+        : AetherTouchHitArea(minHitSize: 24, child: choice);
+    return wrapAetherControlTooltip(tooltip: w.tooltip, child: wrapped);
   }
 }
 

@@ -11,6 +11,7 @@ import '../tokens/typography.dart';
 import 'focus_ring.dart';
 import 'icon.dart';
 import 'state_layer.dart';
+import 'touch_hit_area.dart';
 
 class AetherText extends StatefulWidget {
   const AetherText(
@@ -88,49 +89,56 @@ class _AetherTextState extends State<AetherText> {
             maxLines: w.maxLines,
           );
     if (!w.copyable) return textWidget;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Flexible(
-          child: Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: textWidget,
+    return AetherTouchHitArea(
+      minHitSize: 24,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: textWidget,
+            ),
           ),
-        ),
-        SizedBox.square(
-          dimension: 20,
-          child: Semantics(
-            button: true,
-            label: _copiedRecently ? 'Copied' : 'Copy',
-            child: AetherInteractiveSurface(
-              activate: _copy,
-              excludeFromSemantics: true,
-              builder: (hovered, pressed, focused) => AetherFocusRing(
-                focused: focused,
-                borderRadius: const BorderRadius.all(Radius.circular(4)),
-                child: AetherStateLayer(
-                  hovered: hovered,
-                  pressed: pressed,
-                  color: colors.onSurface,
-                  borderRadius: const BorderRadius.all(Radius.circular(4)),
-                  child: Center(
-                    child: AetherIcon(
-                      _copiedRecently
-                          ? AetherIcons.check
-                          : AetherIcons.contentCopy,
-                      size: 13,
-                      color: _copiedRecently
-                          ? colors.primary
-                          : colors.onSurfaceVariant,
+          AetherTouchHitArea(
+            minHitSize: 24,
+            child: Semantics(
+              button: true,
+              label: _copiedRecently ? 'Copied' : 'Copy',
+              child: SizedBox.square(
+                dimension: 20,
+                child: AetherInteractiveSurface(
+                  activate: _copy,
+                  excludeFromSemantics: true,
+                  builder: (hovered, pressed, focused) => AetherFocusRing(
+                    focused: focused,
+                    borderRadius: const BorderRadius.all(Radius.circular(4)),
+                    child: AetherStateLayer(
+                      hovered: hovered,
+                      pressed: pressed,
+                      color: colors.onSurface,
+                      borderRadius: const BorderRadius.all(Radius.circular(4)),
+                      child: Center(
+                        child: AetherIcon(
+                          _copiedRecently
+                              ? AetherIcons.check
+                              : AetherIcons.contentCopy,
+                          size: 13,
+                          color: _copiedRecently
+                              ? colors.primary
+                              : colors.onSurfaceVariant,
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: 2),
+        ],
+      ),
     );
   }
 }

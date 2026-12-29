@@ -410,10 +410,12 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
     final prefixColor = _scrubbing
         ? c.primary
         : (enabled ? c.onSurfaceVariant : c.outline);
-    final divider = SizedBox(
-      width: AetherTheme.hairlineOf(context),
-      height: (m.controlHeight - 2) * 0.56,
-      child: ColoredBox(color: c.outlineVariant),
+    final divider = IgnorePointer(
+      child: SizedBox(
+        width: AetherTheme.hairlineOf(context),
+        height: (m.controlHeight - 2) * 0.56,
+        child: ColoredBox(color: c.outlineVariant),
+      ),
     );
     final body = Listener(
       onPointerSignal: (e) {
@@ -495,30 +497,34 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
                   ),
                 ),
               ),
-        suffixWidget: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            divider,
-            _SpinStepButton(
-              icon: AetherIcons.remove,
-              semanticLabel: 'Decrease',
-              enabled: _downEnabled,
-              pill: w.pill,
-              onPressStart: () => _startRepeat(false),
-              onPressEnd: _stopRepeat,
-              onSemanticTap: () => step(-1),
-            ),
-            divider,
-            _SpinStepButton(
-              icon: AetherIcons.add,
-              semanticLabel: 'Increase',
-              enabled: _upEnabled,
-              pill: w.pill,
-              onPressStart: () => _startRepeat(true),
-              onPressEnd: _stopRepeat,
-              onSemanticTap: () => step(1),
-            ),
-          ],
+        suffixWidget: SizedBox(
+          height: math.max(24.0, m.controlHeight - 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              divider,
+              _SpinStepButton(
+                icon: AetherIcons.remove,
+                semanticLabel: 'Decrease',
+                enabled: _downEnabled,
+                pill: w.pill,
+                onPressStart: () => _startRepeat(false),
+                onPressEnd: _stopRepeat,
+                onSemanticTap: () => step(-1),
+              ),
+              divider,
+              const SizedBox(width: 1),
+              _SpinStepButton(
+                icon: AetherIcons.add,
+                semanticLabel: 'Increase',
+                enabled: _upEnabled,
+                pill: w.pill,
+                onPressStart: () => _startRepeat(true),
+                onPressEnd: _stopRepeat,
+                onSemanticTap: () => step(1),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -581,59 +587,62 @@ class _SpinStepButtonState extends State<_SpinStepButton>
     final radius = BorderRadius.circular(
       widget.pill ? btnSize / 2 : math.max(2.0, shape.sm - 2.0),
     );
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: widget.semanticLabel,
-      onTap: enabled ? widget.onSemanticTap : null,
-      excludeSemantics: true,
-      child: AetherInteractiveSurface.hover(
+    return AetherTouchHitArea(
+      minHitSize: 24,
+      child: Semantics(
+        button: true,
         enabled: enabled,
-        cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
-        onHoverChanged: (hovered) {
-          if (_hovered != hovered) setState(() => _hovered = hovered);
-        },
-        child: Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: enabled
-              ? (e) {
-                  if (e.buttons == kPrimaryButton) {
-                    _setPressed(true);
-                    widget.onPressStart();
+        label: widget.semanticLabel,
+        onTap: enabled ? widget.onSemanticTap : null,
+        excludeSemantics: true,
+        child: AetherInteractiveSurface.hover(
+          enabled: enabled,
+          cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+          onHoverChanged: (hovered) {
+            if (_hovered != hovered) setState(() => _hovered = hovered);
+          },
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: enabled
+                ? (e) {
+                    if (e.buttons == kPrimaryButton) {
+                      _setPressed(true);
+                      widget.onPressStart();
+                    }
                   }
-                }
-              : null,
-          onPointerUp: (_) {
-            if (_pressed) {
-              _setPressed(false);
-              widget.onPressEnd();
-            }
-          },
-          onPointerCancel: (_) {
-            if (_pressed) {
-              _setPressed(false);
-              widget.onPressEnd();
-            }
-          },
-          child: SizedBox(
-            width: btnSize,
-            height: btnSize,
-            child: AetherStateLayer(
-              hovered: enabled && _hovered,
-              pressed: enabled && _pressed,
-              color: c.onSurface,
-              borderRadius: radius,
-              child: Center(
-                child: ListenableBuilder(
-                  listenable: _press,
-                  builder: (_, child) => Transform.scale(
-                    scale: 1.0 - _press.value * 0.20,
-                    child: child,
-                  ),
-                  child: AetherIcon(
-                    widget.icon,
-                    size: 16,
-                    color: enabled ? c.onSurface : c.outline,
+                : null,
+            onPointerUp: (_) {
+              if (_pressed) {
+                _setPressed(false);
+                widget.onPressEnd();
+              }
+            },
+            onPointerCancel: (_) {
+              if (_pressed) {
+                _setPressed(false);
+                widget.onPressEnd();
+              }
+            },
+            child: SizedBox(
+              width: btnSize,
+              height: btnSize,
+              child: AetherStateLayer(
+                hovered: enabled && _hovered,
+                pressed: enabled && _pressed,
+                color: c.onSurface,
+                borderRadius: radius,
+                child: Center(
+                  child: ListenableBuilder(
+                    listenable: _press,
+                    builder: (_, child) => Transform.scale(
+                      scale: 1.0 - _press.value * 0.20,
+                      child: child,
+                    ),
+                    child: AetherIcon(
+                      widget.icon,
+                      size: 16,
+                      color: enabled ? c.onSurface : c.outline,
+                    ),
                   ),
                 ),
               ),
