@@ -1116,8 +1116,23 @@ class AetherToastManager extends StatefulWidget {
   final bool alignTop, alignRight, alignCenter, adaptToMobile;
   final EdgeInsetsGeometry? extraMargin;
   final double stackSpacing, maxWidth, margin;
-  static AetherToastQueue of(BuildContext context) =>
-      context.findAncestorStateOfType<_ManagerState>()!.queue;
+  static AetherToastQueue? maybeOf(BuildContext context) =>
+      context.findAncestorStateOfType<_ManagerState>()?.queue;
+
+  static AetherToastQueue of(BuildContext context) {
+    final queue = maybeOf(context);
+    if (queue == null) {
+      throw FlutterError(
+        'AetherToastManager.of() called with a context that does not contain '
+        'an AetherToastManager.\n'
+        'Wrap the route in an AetherOverlayHost (which installs '
+        'AetherToastManager automatically) or an AetherToastManager, or use '
+        'AetherToastManager.maybeOf(context) for an optional lookup.',
+      );
+    }
+    return queue;
+  }
+
   @override
   State<AetherToastManager> createState() => _ManagerState();
 }

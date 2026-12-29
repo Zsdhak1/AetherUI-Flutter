@@ -308,4 +308,46 @@ void main() {
     expect(scopedReduceMotion, isFalse);
     expect(scopedReduceTransparency, isFalse);
   });
+
+  testWidgets(
+    'AetherTheme.inputOf throws descriptive FlutterError when absent',
+    (tester) async {
+      late BuildContext bareContext;
+      await tester.pumpWidget(
+        Builder(
+          builder: (context) {
+            bareContext = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      );
+      expect(AetherTheme.maybeInputOf(bareContext), isNull);
+      expect(
+        () => AetherTheme.inputOf(bareContext),
+        throwsA(
+          isA<FlutterError>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('AetherTheme'), contains('maybeInputOf')),
+          ),
+        ),
+      );
+
+      late AetherInputModalityController input;
+      late AetherInputModalityController? maybeInput;
+      await tester.pumpWidget(
+        AetherTheme(
+          data: AetherThemeData(),
+          child: Builder(
+            builder: (context) {
+              input = AetherTheme.inputOf(context);
+              maybeInput = AetherTheme.maybeInputOf(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      expect(maybeInput, same(input));
+    },
+  );
 }

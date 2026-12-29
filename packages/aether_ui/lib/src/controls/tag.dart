@@ -298,6 +298,7 @@ class _TagState extends State<AetherTag> with _Springs<AetherTag> {
               listenable: Listenable.merge([_bgColor, _borderColor]),
               builder: (_, child) => AetherSurfaceBox(
                 lab: lab,
+                inheritLab: false,
                 borderRadius: r,
                 fill: _bgColor.value,
                 backlight: w.backlight,

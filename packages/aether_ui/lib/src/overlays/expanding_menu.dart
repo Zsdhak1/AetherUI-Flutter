@@ -222,6 +222,7 @@ class _ExpandingMenuState extends State<AetherExpandingMenu> {
                     onTap: widget.enabled ? open : null,
                     child: AetherSurfaceBox(
                       lab: lab,
+                      inheritLab: false,
                       borderRadius: pillRadius,
                       fill: widget.enabled
                           ? c.primaryContainer

@@ -149,6 +149,7 @@ class _BadgeState extends State<AetherBadge>
         ),
         child: AetherSurfaceBox(
           lab: lab,
+          inheritLab: false,
           borderRadius: badgeRadius,
           fill: ink.base,
           borderColor: w.bordered ? c.surface : null,

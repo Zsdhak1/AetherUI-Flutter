@@ -295,8 +295,20 @@ class AetherTheme extends StatefulWidget {
   static AetherThemeData of(BuildContext context) => _read(context);
   static AetherInputModalityController? maybeInputOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_InputScope>()?.input;
-  static AetherInputModalityController inputOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_InputScope>()!.input;
+
+  static AetherInputModalityController inputOf(BuildContext context) {
+    final input = maybeInputOf(context);
+    if (input == null) {
+      throw FlutterError(
+        'AetherTheme.inputOf() called with a context that does not contain '
+        'an AetherTheme.\n'
+        'Wrap the widget tree in an AetherTheme ancestor, or use '
+        'AetherTheme.maybeInputOf(context) for an optional lookup.',
+      );
+    }
+    return input;
+  }
+
   static AetherColorPalette colorsOf(BuildContext context) =>
       _read(context, AetherThemeAspect.colors).colors;
   static AetherMetrics metricsOf(BuildContext context) =>

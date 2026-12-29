@@ -570,6 +570,7 @@ class AetherNavigationBar extends StatelessWidget {
               height: 72,
               child: AetherSurfaceBox(
                 lab: lab,
+                inheritLab: false,
                 borderRadius: barRadius,
                 fill: fill,
                 elevation: floating ? 2 : 0,

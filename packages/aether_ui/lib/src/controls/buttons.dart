@@ -1538,6 +1538,7 @@ class _ToggleCellState extends State<_ToggleCell> with _Springs<_ToggleCell> {
               borderRadius: widget.radius,
               child: AetherSurfaceBox(
                 lab: item.selected ? lab : null,
+                inheritLab: false,
                 borderRadius: widget.radius,
                 fill: item.selected ? widget.selectedBg : Colors.transparent,
                 paintFill: item.selected,

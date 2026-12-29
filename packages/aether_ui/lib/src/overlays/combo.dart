@@ -511,6 +511,7 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
                                                 bottom: -expand,
                                                 child: AetherSurfaceBox(
                                                   lab: lab,
+                                                  inheritLab: false,
                                                   borderRadius: radius,
                                                   fill: fill,
                                                   borderColor: borderColor,

@@ -589,6 +589,7 @@ class _RangeState extends State<AetherRangeSlider>
                                       dimension: thumbSize,
                                       child: AetherSurfaceBox(
                                         lab: lab,
+                                        inheritLab: false,
                                         borderRadius: BorderRadius.circular(
                                           thumbSize / 2,
                                         ),
@@ -625,6 +626,7 @@ class _RangeState extends State<AetherRangeSlider>
                         height: h,
                         child: AetherSurfaceBox(
                           lab: lab,
+                          inheritLab: false,
                           borderRadius: BorderRadius.circular(h / 2),
                           fill: enabled
                               ? c.surfaceContainerHighest

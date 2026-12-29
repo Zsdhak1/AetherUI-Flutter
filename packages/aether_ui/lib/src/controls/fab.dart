@@ -261,6 +261,7 @@ class _SplitState extends State<AetherSplitButton>
                 final curBorder = BorderRadius.circular(outerR());
                 return AetherSurfaceBox(
                   lab: lab,
+                  inheritLab: false,
                   borderRadius: curBorder,
                   fill: ink.bg,
                   backlight: w.backlight,
@@ -519,6 +520,7 @@ class _FabState extends State<_FabBody> with _Springs<_FabBody> {
                   final r = BorderRadius.circular(_radius.value);
                   return AetherSurfaceBox(
                     lab: lab,
+                    inheritLab: false,
                     borderRadius: r,
                     fill: _bg.value,
                     backlight: w.backlight,

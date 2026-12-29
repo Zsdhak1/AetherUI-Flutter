@@ -583,12 +583,18 @@ class _AetherSurfaceCastPainter extends CustomPainter {
 /// Tree-stable surface container that switches between [AetherSurfaceLab]
 /// lighting and standard [AetherElevationShadow] + [BoxDecoration] without
 /// changing Element types or remounting [child].
+///
+/// When [lab] is omitted and [inheritLab] is true (the default), the box
+/// inherits the nearest active [AetherSurfaceLab] via
+/// [AetherSurfaceLab.maybeOf]. Pass [inheritLab]: false to suppress ambient
+/// lighting without subscribing to [AetherSurfaceLab] updates.
 class AetherSurfaceBox extends StatelessWidget {
   const AetherSurfaceBox({
     super.key,
     required this.borderRadius,
     required this.fill,
     this.lab,
+    this.inheritLab = true,
     this.borderColor,
     this.borderWidth = 0,
     this.elevation = 0,
@@ -610,6 +616,7 @@ class AetherSurfaceBox extends StatelessWidget {
   final BorderRadius borderRadius;
   final Color fill;
   final AetherSurfaceLab? lab;
+  final bool inheritLab;
   final Color? borderColor;
   final double borderWidth, height, travel, borderStrokeAlign;
   final int elevation;
@@ -623,7 +630,8 @@ class AetherSurfaceBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeLab = lab;
+    final activeLab =
+        lab ?? (inheritLab ? AetherSurfaceLab.maybeOf(context) : null);
     final useLab = activeLab != null;
     return AetherElevationShadow(
       elevation: useLab ? 0 : elevation,

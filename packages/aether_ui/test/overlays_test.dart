@@ -1807,4 +1807,89 @@ void main() {
     expect(find.text('Quick tip'), findsOneWidget);
     await mouse.removePointer();
   });
+
+  testWidgets(
+    'AetherToastManager.maybeOf returns null and of throws FlutterError when absent',
+    (t) async {
+      late BuildContext bareContext;
+      await t.pumpWidget(
+        MaterialApp(
+          home: AetherTheme(
+            data: AetherThemeData(),
+            child: Builder(
+              builder: (context) {
+                bareContext = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+      expect(AetherToastManager.maybeOf(bareContext), isNull);
+      expect(
+        () => AetherToastManager.of(bareContext),
+        throwsA(
+          isA<FlutterError>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('AetherToastManager'),
+              contains('AetherOverlayHost'),
+              contains('maybeOf'),
+            ),
+          ),
+        ),
+      );
+
+      late AetherToastQueue? maybeQueue;
+      late AetherToastQueue queue;
+      await t.pumpWidget(
+        app(
+          Builder(
+            builder: (context) {
+              maybeQueue = AetherToastManager.maybeOf(context);
+              queue = AetherToastManager.of(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      expect(maybeQueue, isNotNull);
+      expect(maybeQueue, same(queue));
+    },
+  );
+
+  testWidgets(
+    'AetherOverlayController.maybeProgress and progress handle detached and attached states',
+    (t) async {
+      final controller = AetherOverlayController();
+      expect(controller.maybeProgress, isNull);
+      expect(
+        () => controller.progress,
+        throwsA(
+          isA<FlutterError>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('AetherOverlayController.progress'),
+              contains('AetherOverlayAnchor'),
+              contains('maybeProgress'),
+            ),
+          ),
+        ),
+      );
+
+      await t.pumpWidget(
+        app(
+          AetherPopover(
+            controller: controller,
+            trigger: trigger,
+            content: const Text('Attached'),
+          ),
+        ),
+      );
+      expect(controller.maybeProgress, isNotNull);
+      expect(controller.progress, same(controller.maybeProgress));
+    },
+  );
 }
