@@ -1013,9 +1013,9 @@ void main() {
         ),
       ),
     );
-    for (final (label, fill, ink) in const [
-      ('#FF0000', Color(0xffff0000), Color(0xff111827)),
-      ('#0000FF', Color(0xff0000ff), Colors.white),
+    for (final (label, fill, expectDarkInk) in const [
+      ('#FF0000', Color(0xffff0000), true),
+      ('#0000FF', Color(0xff0000ff), false),
     ]) {
       final swatch = find.bySemanticsLabel(label);
       await tap(t, swatch);
@@ -1028,7 +1028,12 @@ void main() {
         find.descendant(of: swatch, matching: find.byType(AetherIcon)),
       );
       expect(check.name, AetherIcons.check);
-      expect(check.color, ink);
+      expect(check.color, isNotNull);
+      expect(
+        AetherColorMath.contrastRatio(check.color!, fill),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(check.color!.computeLuminance() < 0.5, expectDarkInk);
     }
   });
 
