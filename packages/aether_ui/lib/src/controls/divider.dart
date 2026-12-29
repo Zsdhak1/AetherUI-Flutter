@@ -1,4 +1,7 @@
-part of 'controls.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../aether_ui.dart';
+import '../core/motion_effects.dart';
 
 enum AetherDividerAlignment { start, center, end }
 

@@ -1,4 +1,13 @@
-part of 'controls.dart';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../aether_ui.dart';
+import '../../surface_lab.dart';
+import '../core/motion_effects.dart';
+import '_internal/control_primitives.dart';
+import '_internal/range_parts.dart';
 
 class AetherRangeSlider extends StatefulWidget {
   const AetherRangeSlider({
@@ -38,7 +47,7 @@ class AetherRangeSlider extends StatefulWidget {
 }
 
 class _RangeState extends State<AetherRangeSlider>
-    with _Springs<AetherRangeSlider> {
+    with ControlSpringsMixin<AetherRangeSlider> {
   final _ownedFirstFocus = FocusNode();
   final _secondFocus = FocusNode();
   FocusNode get _firstFocus => widget.focusNode ?? _ownedFirstFocus;
@@ -126,7 +135,7 @@ class _RangeState extends State<AetherRangeSlider>
           );
     if (v != widget.values) {
       if (widget.divisions != null) {
-        _feedback();
+        controlFeedback();
       }
       widget.onChanged?.call(v);
     }
@@ -220,7 +229,6 @@ class _RangeState extends State<AetherRangeSlider>
         : c.surfaceContainerLowest;
     final controlHeight = math.max(m.smallControlHeight, thumbSize + 6);
     final handleTopY = ((controlHeight - thumbSize) / 2).roundToDouble();
-    final radiusSm = shapes.sm;
     final bubbleStyle = AetherTheme.typographyOf(context)
         .style(AetherTypeRole.labelSmall, tabularNumbers: true)
         .copyWith(color: c.inverseOnSurface);
@@ -229,21 +237,12 @@ class _RangeState extends State<AetherRangeSlider>
     b.drive(posPair, secondDown, ratio(high));
     firstPress.drive(AetherMotionTokens.sliderBloom, firstDown);
     secondPress.drive(AetherMotionTokens.sliderBloom, secondDown);
-
     final h1Target = !enabled
         ? 0.0
-        : firstDown
-        ? .12
-        : firstHover
-        ? .08
-        : 0.0;
+        : (firstDown ? .12 : (firstHover ? .08 : 0.0));
     final h2Target = !enabled
         ? 0.0
-        : secondDown
-        ? .12
-        : secondHover
-        ? .08
-        : 0.0;
+        : (secondDown ? .12 : (secondHover ? .08 : 0.0));
     if (!_halosPrimed) {
       _halosPrimed = true;
       _firstHalo.snapTo(h1Target);
@@ -258,16 +257,15 @@ class _RangeState extends State<AetherRangeSlider>
         duration: Duration(milliseconds: secondDown ? 60 : 120),
       );
     }
-
     final tickCount = w.showTicks && w.divisions != null && w.divisions! > 0
         ? math.min(25, w.divisions! + 1)
         : 0;
+    final wheelStep = w.divisions != null ? span / w.divisions! : span / 100;
 
     return LayoutBuilder(
       builder: (_, constraints) {
         final width = constraints.constrainWidth(220),
             travel = math.max(1.0, width - thumbSize);
-
         void move(double dx) {
           if (ambiguous) {
             if (dx == origin) return;
@@ -282,75 +280,6 @@ class _RangeState extends State<AetherRangeSlider>
 
         void release(PointerEvent e) {
           if (e.pointer == pointer) setState(() => pointer = null);
-        }
-
-        Widget bubbleWrap({
-          required double left,
-          required double progress,
-          required String text,
-          required double minWidth,
-          required double padH,
-        }) {
-          final prog = progress.clamp(0.0, 1.0);
-          if (prog <= .01) return const SizedBox.shrink();
-          return Positioned(
-            left: left,
-            bottom: controlHeight - handleTopY + 10 - (1.0 - prog) * 6.0,
-            child: IgnorePointer(
-              child: FractionalTranslation(
-                translation: const Offset(-.5, 0),
-                child: Opacity(
-                  opacity: prog,
-                  child: Transform.scale(
-                    scale: .82 + prog * .18,
-                    alignment: Alignment.bottomCenter,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      alignment: Alignment.bottomCenter,
-                      children: [
-                        AetherElevationShadow(
-                          elevation: 2,
-                          borderRadius: BorderRadius.circular(radiusSm),
-                          child: Container(
-                            constraints: BoxConstraints(
-                              minWidth: minWidth,
-                              minHeight: 22,
-                            ),
-                            decoration: BoxDecoration(
-                              color: c.inverseSurface,
-                              borderRadius: BorderRadius.circular(radiusSm),
-                            ),
-                            padding: EdgeInsets.symmetric(
-                              horizontal: padH,
-                              vertical: 3,
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              text,
-                              maxLines: 1,
-                              softWrap: false,
-                              style: bubbleStyle,
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: -3,
-                          child: Transform.rotate(
-                            angle: math.pi / 4,
-                            child: Container(
-                              width: 6,
-                              height: 6,
-                              color: c.inverseSurface,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
         }
 
         return MouseRegion(
@@ -388,11 +317,7 @@ class _RangeState extends State<AetherRangeSlider>
                       upper = nextUpper;
                       if (!nextAmbiguous) lastActiveHandle = nextUpper ? 1 : 0;
                     });
-                    if (nextUpper) {
-                      _secondFocus.requestFocus();
-                    } else {
-                      _firstFocus.requestFocus();
-                    }
+                    (nextUpper ? _secondFocus : _firstFocus).requestFocus();
                     move(origin);
                   },
             onPointerUp: release,
@@ -408,299 +333,80 @@ class _RangeState extends State<AetherRangeSlider>
                 final delta = e.scrollDelta.dy != 0
                     ? e.scrollDelta.dy
                     : e.scrollDelta.dx;
-                if (delta == 0) return;
-                final wheelStep = w.divisions != null
+                final step = w.divisions != null
                     ? span / w.divisions!
                     : span * .02;
-                if (wheelStep <= 0) return;
+                if (delta == 0 || step <= 0) return;
                 final targetSecond =
                     secondHover || (lastActiveHandle == 1 && !firstHover);
                 final current = targetSecond ? high : low;
                 GestureBinding.instance.pointerSignalResolver.register(
                   e,
-                  (_) => change(targetSecond, current - delta.sign * wheelStep),
+                  (_) => change(targetSecond, current - delta.sign * step),
                 );
               }
             },
-            child: SizedBox(
+            child: RangeTrackSurface(
               width: width,
-              height: controlHeight,
-              child: ListenableBuilder(
-                listenable: Listenable.merge([
-                  a,
-                  b,
-                  firstPress,
-                  secondPress,
-                  firstBubble,
-                  secondBubble,
-                  mergedBubble,
-                  _firstHalo,
-                  _secondHalo,
-                ]),
-                builder: (_, _) {
-                  final effA = a.value.clamp(0.0, 1.0);
-                  final effB = b.value.clamp(0.0, 1.0);
-                  final x = thumbSize / 2 + travel * effA;
-                  final y = math.max(x, thumbSize / 2 + travel * effB);
-                  final h =
-                      baseTrackH +
-                      math.max(firstPress.value, secondPress.value) * 1.5;
-                  final bubblesClose = (y - x).abs() < 44.0;
-                  final firstWants =
-                      w.showValueBubble &&
-                      enabled &&
-                      (w.alwaysShowBubble || firstDown || visualFocus);
-                  final secondWants =
-                      w.showValueBubble &&
-                      enabled &&
-                      (w.alwaysShowBubble || secondDown || visualFocus);
-                  firstBubble.drive(
-                    AetherMotionTokens.sliderBubble,
-                    firstWants && !bubblesClose,
-                  );
-                  secondBubble.drive(
-                    AetherMotionTokens.sliderBubble,
-                    secondWants && !bubblesClose,
-                  );
-                  mergedBubble.drive(
-                    AetherMotionTokens.sliderBubble,
-                    bubblesClose && (firstWants || secondWants),
-                  );
-
-                  final z1 = firstDown ? 5 : (firstHover ? 4 : 2);
-                  final z2 = secondDown ? 5 : (secondHover ? 4 : 3);
-
-                  Widget thumb(bool right) {
-                    final pos = right ? y : x,
-                        v = right ? high : low,
-                        isDown = right ? secondDown : firstDown,
-                        isHover = right ? secondHover : firstHover,
-                        pVal = right ? secondPress.value : firstPress.value,
-                        haloAlpha = right
-                            ? _secondHalo.value
-                            : _firstHalo.value,
-                        speed = reduced
-                            ? 0.0
-                            : ((right ? b : a).velocity.abs() / 16.0).clamp(
-                                0.0,
-                                1.0,
-                              ),
-                        pressScale = enabled
-                            ? 1.0 +
-                                  pVal * .22 +
-                                  (!isDown && isHover ? .10 : 0.0)
-                            : 1.0;
-                    final wheelStep = w.divisions != null
-                        ? span / w.divisions!
-                        : span / 100;
-                    void stepBy(int n) => change(right, v + n * wheelStep);
-                    final isFocused = right ? secondFocused : firstFocused;
-                    return Positioned(
-                      key: ValueKey(right),
-                      left: pos - thumbSize / 2,
-                      top: handleTopY,
-                      child: Semantics(
-                        slider: true,
-                        label: w.semanticLabel == null
-                            ? (right ? 'Upper' : 'Lower')
-                            : '${w.semanticLabel} ${right ? 'upper' : 'lower'}',
-                        enabled: enabled,
-                        value: fmt(v),
-                        increasedValue: fmt(
-                          math.min(
-                            right ? w.max : high - w.minSpan,
-                            v + wheelStep,
-                          ),
-                        ),
-                        decreasedValue: fmt(
-                          math.max(
-                            right ? low + w.minSpan : w.min,
-                            v - wheelStep,
-                          ),
-                        ),
-                        onIncrease: enabled ? () => stepBy(1) : null,
-                        onDecrease: enabled ? () => stepBy(-1) : null,
-                        child: Focus(
-                          focusNode: right ? _secondFocus : _firstFocus,
-                          canRequestFocus: enabled,
-                          onFocusChange: (val) {
-                            if (mounted) {
-                              setState(() {
-                                if (right) {
-                                  secondFocused = val;
-                                } else {
-                                  firstFocused = val;
-                                }
-                                if (val) lastActiveHandle = right ? 1 : 0;
-                              });
-                            }
-                          },
-                          onKeyEvent: (_, e) {
-                            if (!enabled || e is KeyUpEvent) {
-                              return KeyEventResult.ignored;
-                            }
-                            if (e.logicalKey == LogicalKeyboardKey.home) {
-                              stepBy(-1000000);
-                              return KeyEventResult.handled;
-                            }
-                            if (e.logicalKey == LogicalKeyboardKey.end) {
-                              stepBy(1000000);
-                              return KeyEventResult.handled;
-                            }
-                            final d = _direction(e.logicalKey);
-                            if (d == 0) return KeyEventResult.ignored;
-                            stepBy(d);
-                            return KeyEventResult.handled;
-                          },
-                          child: SizedBox.square(
-                            dimension: thumbSize,
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              alignment: Alignment.center,
-                              children: [
-                                if (haloAlpha > .001)
-                                  Positioned(
-                                    left: -6,
-                                    top: -6,
-                                    width: thumbSize + 12,
-                                    height: thumbSize + 12,
-                                    child: IgnorePointer(
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: accent.withValues(
-                                            alpha: accent.a * haloAlpha,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                Transform.scale(
-                                  scaleX: pressScale * (1 + speed * .12),
-                                  scaleY: pressScale * (1 - speed * .06),
-                                  child: AetherFocusRing(
-                                    focused: enabled && isFocused,
-                                    keyboardHighlight: keyboard,
-                                    color: focusColor,
-                                    borderRadius: BorderRadius.circular(
-                                      thumbSize / 2,
-                                    ),
-                                    child: SizedBox.square(
-                                      dimension: thumbSize,
-                                      child: AetherSurfaceBox(
-                                        lab: lab,
-                                        borderRadius: BorderRadius.circular(
-                                          thumbSize / 2,
-                                        ),
-                                        elevation: !enabled
-                                            ? 0
-                                            : (isDown ? 3 : 1),
-                                        fill: thumbFill,
-                                        borderColor: accent,
-                                        borderWidth: isDown ? 2.5 : 2.0,
-                                        travel: pVal,
-                                        origin: Offset(
-                                          pos - thumbSize / 2,
-                                          handleTopY,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }
-
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned(
-                        left: thumbSize / 2,
-                        right: thumbSize / 2,
-                        top: (controlHeight - h) / 2,
-                        height: h,
-                        child: AetherSurfaceBox(
-                          lab: lab,
-                          borderRadius: BorderRadius.circular(h / 2),
-                          fill: enabled
-                              ? c.surfaceContainerHighest
-                              : c.surfaceContainer,
-                          inset: true,
-                          castShadow: false,
-                        ),
-                      ),
-                      Positioned(
-                        left: x,
-                        width: math.max(0.0, y - x),
-                        top: (controlHeight - h) / 2,
-                        height: h,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: accent,
-                            borderRadius: BorderRadius.circular(h / 2),
-                          ),
-                        ),
-                      ),
-                      for (var i = 0; i < tickCount; i++)
-                        Positioned(
-                          left:
-                              thumbSize / 2 +
-                              i / (tickCount - 1) * travel -
-                              1.5,
-                          top: (controlHeight - 3) / 2,
-                          width: 3,
-                          height: 3,
-                          child: IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color:
-                                    ((i / (tickCount - 1) >= effA - .001 &&
-                                                i / (tickCount - 1) <=
-                                                    effB + .001)
-                                            ? ink.onBase
-                                            : c.onSurfaceVariant)
-                                        .withValues(alpha: enabled ? .72 : .35),
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (z1 > z2) ...[
-                        thumb(true),
-                        thumb(false),
-                      ] else ...[
-                        thumb(false),
-                        thumb(true),
-                      ],
-                      bubbleWrap(
-                        left: x,
-                        progress: firstBubble.value,
-                        text: fmt(low),
-                        minWidth: 30,
-                        padH: 7,
-                      ),
-                      bubbleWrap(
-                        left: y,
-                        progress: secondBubble.value,
-                        text: fmt(high),
-                        minWidth: 30,
-                        padH: 7,
-                      ),
-                      bubbleWrap(
-                        left: (x + y) / 2,
-                        progress: mergedBubble.value,
-                        text: '${fmt(low)} \u2013 ${fmt(high)}',
-                        minWidth: 46,
-                        padH: 8,
-                      ),
-                    ],
-                  );
-                },
-              ),
+              travel: travel,
+              controlHeight: controlHeight,
+              thumbSize: thumbSize,
+              baseTrackH: baseTrackH,
+              handleTopY: handleTopY,
+              radiusSm: shapes.sm,
+              tickCount: tickCount,
+              enabled: enabled,
+              reduced: reduced,
+              keyboard: keyboard,
+              visualFocus: visualFocus,
+              showValueBubble: w.showValueBubble,
+              alwaysShowBubble: w.alwaysShowBubble,
+              firstDown: firstDown,
+              secondDown: secondDown,
+              firstHover: firstHover,
+              secondHover: secondHover,
+              firstFocused: firstFocused,
+              secondFocused: secondFocused,
+              low: low,
+              high: high,
+              minVal: w.min,
+              maxVal: w.max,
+              minSpan: w.minSpan,
+              wheelStep: wheelStep,
+              semanticLabel: w.semanticLabel,
+              colors: c,
+              ink: ink,
+              accent: accent,
+              focusColor: focusColor,
+              thumbFill: thumbFill,
+              bubbleStyle: bubbleStyle,
+              lab: lab,
+              a: a,
+              b: b,
+              firstPress: firstPress,
+              secondPress: secondPress,
+              firstBubble: firstBubble,
+              secondBubble: secondBubble,
+              mergedBubble: mergedBubble,
+              firstHalo: _firstHalo,
+              secondHalo: _secondHalo,
+              firstFocus: _firstFocus,
+              secondFocus: _secondFocus,
+              formatValue: fmt,
+              onFocusChanged: (right, val) {
+                if (mounted) {
+                  setState(() {
+                    if (right) {
+                      secondFocused = val;
+                    } else {
+                      firstFocused = val;
+                    }
+                    if (val) lastActiveHandle = right ? 1 : 0;
+                  });
+                }
+              },
+              onStep: (right, n) =>
+                  change(right, (right ? high : low) + n * wheelStep),
             ),
           ),
         );

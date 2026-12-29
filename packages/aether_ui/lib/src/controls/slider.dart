@@ -1,4 +1,13 @@
-part of 'controls.dart';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../aether_ui.dart';
+import '../../surface_lab.dart';
+import '../core/motion_effects.dart';
+import '_internal/control_primitives.dart';
 
 class AetherSlider extends StatefulWidget {
   const AetherSlider({
@@ -63,7 +72,8 @@ class AetherSlider extends StatefulWidget {
   State<AetherSlider> createState() => _SliderState();
 }
 
-class _SliderState extends State<AetherSlider> with _Springs<AetherSlider> {
+class _SliderState extends State<AetherSlider>
+    with ControlSpringsMixin<AetherSlider> {
   final owned = FocusNode();
   final _trackKey = GlobalKey();
   bool _readoutHover = false;
@@ -91,7 +101,7 @@ class _SliderState extends State<AetherSlider> with _Springs<AetherSlider> {
   Offset? lastPoint;
   int? pointer;
   double? lastSent;
-  final detent = _MovingDetent();
+  final detent = ControlMovingDetent();
   late final stretchX = spring(), stretchY = spring();
   double startY = 0;
   static final _trackMotion = (
@@ -116,9 +126,9 @@ class _SliderState extends State<AetherSlider> with _Springs<AetherSlider> {
     if (!enabled || value == (lastSent ?? widget.value)) return;
     if (down) lastSent = value;
     if (value == widget.min || value == widget.max) {
-      _feedback(AetherHapticStyle.impact);
+      controlFeedback(AetherHapticStyle.impact);
     } else if (n != null) {
-      _feedback();
+      controlFeedback();
     }
     widget.onChanged!(value);
   }
@@ -218,8 +228,8 @@ class _SliderState extends State<AetherSlider> with _Springs<AetherSlider> {
       _change(widget.min);
     } else if (k == LogicalKeyboardKey.end) {
       _change(widget.max);
-    } else if (_direction(k) != 0) {
-      _change(widget.value + step * _direction(k));
+    } else if (controlKeyDirection(k) != 0) {
+      _change(widget.value + step * controlKeyDirection(k));
     } else {
       return KeyEventResult.ignored;
     }
@@ -400,7 +410,7 @@ class _SliderState extends State<AetherSlider> with _Springs<AetherSlider> {
                 key: _trackKey,
                 child: CustomPaint(
                   size: Size(200, math.max(m.smallControlHeight, thumb + 6)),
-                  painter: _Paint(
+                  painter: ControlPaint(
                     [
                       position,
                       press,
@@ -525,13 +535,13 @@ class _SliderState extends State<AetherSlider> with _Springs<AetherSlider> {
                           origin: Offset(x, y),
                         );
                       } else {
-                        _shadow(canvas, box, shadow);
+                        drawControlShadow(canvas, box, shadow);
                         canvas.drawRRect(box, Paint()..color = fill);
                       }
-                      _stroke(canvas, box, accent, down ? 2.5 : 2);
+                      drawControlStroke(canvas, box, accent, down ? 2.5 : 2);
                       final focusAlpha = _focusOpacity.value;
                       if (focusAlpha > .001) {
-                        _stroke(
+                        drawControlStroke(
                           canvas,
                           box.inflate(
                             shapes.focusRingGap + shapes.focusRingWidth,
@@ -565,7 +575,7 @@ class _SliderState extends State<AetherSlider> with _Springs<AetherSlider> {
                             alpha: b.clamp(0, 1),
                           ),
                       );
-                      _shadow(canvas, bubbleRect, bubbleShadow);
+                      drawControlShadow(canvas, bubbleRect, bubbleShadow);
                       final paint = Paint()..color = c.inverseSurface;
                       canvas.drawPath(
                         Path()

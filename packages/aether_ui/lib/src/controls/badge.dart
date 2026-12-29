@@ -1,4 +1,11 @@
-part of 'controls.dart';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../aether_ui.dart';
+import '../../surface_lab.dart';
+import '../interaction/magnetic.dart';
+import '_internal/control_primitives.dart';
 
 class AetherBadge extends StatefulWidget {
   const AetherBadge({
@@ -46,7 +53,7 @@ class AetherBadge extends StatefulWidget {
 }
 
 class _BadgeState extends State<AetherBadge>
-    with SingleTickerProviderStateMixin, _Springs<AetherBadge> {
+    with SingleTickerProviderStateMixin, ControlSpringsMixin<AetherBadge> {
   late final appear = spring(widget.visible ? 1 : 0), bump = spring(1);
   late final pulse = AnimationController(
     vsync: this,
@@ -168,7 +175,7 @@ class _BadgeState extends State<AetherBadge>
           child: Transform.translate(
             offset: w.followOffset,
             child: CustomPaint(
-              painter: _Paint([pulse], (canvas, s) {
+              painter: ControlPaint([pulse], (canvas, s) {
                 final t = Curves.easeOutCubic.transform(pulse.value);
                 final box = Rect.fromCenter(
                   center: s.center(Offset.zero),

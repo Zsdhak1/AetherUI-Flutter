@@ -1,4 +1,12 @@
-part of 'controls.dart';
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../aether_ui.dart';
+import '_internal/control_primitives.dart';
 
 /// Decimal arithmetic grammar with bounded input and recursion, no eval.
 class AetherNumericParser {
@@ -157,7 +165,7 @@ class AetherDoubleSpinBox extends StatefulWidget {
 }
 
 class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
-    with _Springs<AetherDoubleSpinBox> {
+    with ControlSpringsMixin<AetherDoubleSpinBox> {
   final editor = AetherTextFieldController();
   late final node = FocusNode(onKeyEvent: key)..addListener(focus);
   late final kick = spring()..updateSpec(AetherMotionTokens.valueKick);
@@ -360,7 +368,7 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
       return KeyEventResult.ignored;
     }
     _commitIfDirty();
-    step(_direction(e.logicalKey).toDouble());
+    step(controlKeyDirection(e.logicalKey).toDouble());
     return KeyEventResult.handled;
   }
 
@@ -511,7 +519,7 @@ class _SpinStepButton extends StatefulWidget {
 }
 
 class _SpinStepButtonState extends State<_SpinStepButton>
-    with _Springs<_SpinStepButton> {
+    with ControlSpringsMixin<_SpinStepButton> {
   late final _press = spring();
   bool _hovered = false, _pressed = false;
 

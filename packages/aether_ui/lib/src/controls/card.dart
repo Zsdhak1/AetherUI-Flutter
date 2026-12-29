@@ -1,4 +1,12 @@
-part of 'controls.dart';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../aether_ui.dart';
+import '../../surface_lab.dart';
+import '../core/motion_effects.dart';
+import '../interaction/magnetic.dart';
+import '_internal/control_primitives.dart';
 
 enum AetherCardVariant { elevated, filled, outlined }
 
@@ -34,7 +42,8 @@ class AetherCard extends StatefulWidget {
   State<AetherCard> createState() => _CardState();
 }
 
-class _CardState extends State<AetherCard> with _Springs<AetherCard> {
+class _CardState extends State<AetherCard>
+    with ControlSpringsMixin<AetherCard> {
   static final AetherSpringPair _selectBadgePair = (
     enter: AetherSpringSpec.withStiffnessAndDampingRatio(
       stiffness: 750,
@@ -183,7 +192,7 @@ class _CardState extends State<AetherCard> with _Springs<AetherCard> {
       );
 
       final overlays = CustomPaint(
-        painter: _Paint(
+        painter: ControlPaint(
           [_selectionTint, _sheenOpacity, _scrimOpacity, _cursorPos],
           (canvas, size) {
             final bounds = Offset.zero & size;
@@ -310,11 +319,11 @@ class _CardState extends State<AetherCard> with _Springs<AetherCard> {
     return Semantics(
       button: true,
       selected: w.selected,
-      child: _Action(
+      child: ControlAction(
         activate: w.onPressed,
         focusNode: w.focusNode,
         builder: (hover, down, focused) {
-          _scale(
+          controlScaleCanvas(
             scale,
             down,
             hover,

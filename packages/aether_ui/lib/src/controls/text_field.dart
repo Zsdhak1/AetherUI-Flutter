@@ -1,4 +1,13 @@
-part of 'controls.dart';
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../aether_ui.dart';
+import '../../surface_lab.dart';
+import '../core/motion_effects.dart';
+import '../interaction/magnetic.dart';
+import '_internal/control_primitives.dart';
 
 /// Compatible with the native editor. The shake command never changes the
 /// editing value, selection or IME composing range.
@@ -108,7 +117,7 @@ class AetherTextField extends StatefulWidget {
 }
 
 class _FieldState extends State<AetherTextField>
-    with SingleTickerProviderStateMixin, _Springs<AetherTextField> {
+    with SingleTickerProviderStateMixin, ControlSpringsMixin<AetherTextField> {
   late final owned = TextEditingController(text: widget.initialValue);
   final localFocus = FocusNode();
   TextEditingController get editor => widget.controller ?? owned;
@@ -381,7 +390,7 @@ class _FieldState extends State<AetherTextField>
                     maxInflate: 4.0,
                     opaqueSurface: true,
                     child: CustomPaint(
-                      painter: _Paint(
+                      painter: ControlPaint(
                         [expand, bgColor, borderColor, ?lab?.pageLight?.scroll],
                         (canvas, size) {
                           final spread = math.max(0.0, expand.value);
@@ -395,7 +404,7 @@ class _FieldState extends State<AetherTextField>
                             ),
                           );
                           if (spread > 0) {
-                            _stroke(
+                            drawControlStroke(
                               canvas,
                               box.inflate(3 * spread),
                               accent.withValues(
@@ -412,7 +421,12 @@ class _FieldState extends State<AetherTextField>
                             inset: true,
                             travel: spread,
                           );
-                          _stroke(canvas, box, borderColor.value, line);
+                          drawControlStroke(
+                            canvas,
+                            box,
+                            borderColor.value,
+                            line,
+                          );
                         },
                       ),
                       child: GestureDetector(

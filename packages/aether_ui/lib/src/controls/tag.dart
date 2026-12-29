@@ -1,4 +1,13 @@
-part of 'controls.dart';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../aether_ui.dart';
+import '../../surface_lab.dart';
+import '../core/motion_effects.dart';
+import '../interaction/magnetic.dart';
+import '_internal/control_primitives.dart';
 
 /// Supply [onChanged] for a controlled filter and [onClose] for removal.
 class AetherTag extends StatefulWidget {
@@ -33,7 +42,7 @@ class AetherTag extends StatefulWidget {
   State<AetherTag> createState() => _TagState();
 }
 
-class _TagState extends State<AetherTag> with _Springs<AetherTag> {
+class _TagState extends State<AetherTag> with ControlSpringsMixin<AetherTag> {
   late final press = spring(), check = spring(widget.checked ? 1 : 0);
   final _bgColor = AetherTimedColor(Colors.transparent);
   final _borderColor = AetherTimedColor(Colors.transparent);
@@ -115,7 +124,7 @@ class _TagState extends State<AetherTag> with _Springs<AetherTag> {
     check.drive(AetherMotionTokens.tagCheck, showAutoCheck && w.checked);
     final hairline = AetherTheme.layoutOf(context).hairline;
     final rowGap = i == 0 ? 4.0 : 5.0;
-    return _Action(
+    return ControlAction(
       focusNode: w.focusNode,
       excludeFromSemantics: true,
       activate: activate,
@@ -202,7 +211,7 @@ class _TagState extends State<AetherTag> with _Springs<AetherTag> {
                     onTap: activate == null
                         ? null
                         : () {
-                            _feedback();
+                            controlFeedback();
                             activate();
                           },
                     child: AetherText(
@@ -250,7 +259,7 @@ class _TagState extends State<AetherTag> with _Springs<AetherTag> {
                             setState(() => _closePressed = false);
                           }
                         },
-                        child: _Action(
+                        child: ControlAction(
                           activate: close,
                           onDelete: close,
                           haptic: AetherHapticStyle.selection,

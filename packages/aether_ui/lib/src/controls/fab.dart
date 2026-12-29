@@ -1,4 +1,13 @@
-part of 'controls.dart';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../aether_ui.dart';
+import '../../surface_lab.dart';
+import '../core/motion_effects.dart';
+import '../interaction/magnetic.dart';
+import '_internal/button_surface.dart';
+import '_internal/control_primitives.dart';
 
 class AetherSplitButton extends StatefulWidget {
   const AetherSplitButton({
@@ -28,7 +37,7 @@ class AetherSplitButton extends StatefulWidget {
 }
 
 class _SplitState extends State<AetherSplitButton>
-    with _Springs<AetherSplitButton> {
+    with ControlSpringsMixin<AetherSplitButton> {
   final handle = AetherOverlayController();
   late final scale = spring(1), press = spring(0), angle = spring();
   final pressed = <int>{}, hot = <int>{};
@@ -84,7 +93,13 @@ class _SplitState extends State<AetherSplitButton>
 
     final anyPressed = enabled && pressed.isNotEmpty;
     final anyHovered = enabled && hot.isNotEmpty;
-    final ink = _ink(c, w.tone, w.variant, enabled, anyHovered || anyPressed);
+    final ink = resolveControlButtonInk(
+      c,
+      w.tone,
+      w.variant,
+      enabled,
+      anyHovered || anyPressed,
+    );
     final dividerColor = !enabled
         ? c.outlineVariant
         : filled
@@ -113,7 +128,7 @@ class _SplitState extends State<AetherSplitButton>
       return math.max(1.5, restInner + (pressedInner - restInner) * p);
     }
 
-    Widget segment(int i, VoidCallback? action, Widget child) => _Action(
+    Widget segment(int i, VoidCallback? action, Widget child) => ControlAction(
       activate: interactive ? action : null,
       builder: (hover, down, focus) {
         final wasP = pressed.contains(i), wasH = hot.contains(i);
@@ -155,7 +170,7 @@ class _SplitState extends State<AetherSplitButton>
             ? 0.0
             : ((outlined || text) ? .12 : .18);
         return CustomPaint(
-          painter: _Paint([press], (canvas, size) {
+          painter: ControlPaint([press], (canvas, size) {
             final rect = Offset.zero & size;
             final rr = segRadius.toRRect(rect);
             if (hoverAlpha > 0) {
@@ -212,7 +227,7 @@ class _SplitState extends State<AetherSplitButton>
                 ],
               ),
             ),
-            if (w.loading) _Busy(glyph, ink.fg),
+            if (w.loading) ControlBusySpinner(glyph, ink.fg),
           ],
         );
         final rowContent = Row(
@@ -373,7 +388,7 @@ class _FabBody extends StatefulWidget {
   State<_FabBody> createState() => _FabState();
 }
 
-class _FabState extends State<_FabBody> with _Springs<_FabBody> {
+class _FabState extends State<_FabBody> with ControlSpringsMixin<_FabBody> {
   late final scale = spring(1),
       width = spring(
         widget.expanded && (widget.label?.isNotEmpty ?? false) ? 1 : 0,
@@ -438,7 +453,7 @@ class _FabState extends State<_FabBody> with _Springs<_FabBody> {
       enabled: enabled,
       label: w.semanticLabel ?? w.label,
       excludeSemantics: false,
-      child: _Action(
+      child: ControlAction(
         activate: w.onPressed,
         builder: (hover, down, focus) {
           scale.drive(
@@ -574,7 +589,8 @@ class AetherFabMenu extends StatefulWidget {
   State<AetherFabMenu> createState() => _DialState();
 }
 
-class _DialState extends State<AetherFabMenu> with _Springs<AetherFabMenu> {
+class _DialState extends State<AetherFabMenu>
+    with ControlSpringsMixin<AetherFabMenu> {
   final _overlay = OverlayPortalController();
   final _link = LayerLink();
   late final _open = spring(0);
@@ -663,7 +679,7 @@ class _DialState extends State<AetherFabMenu> with _Springs<AetherFabMenu> {
                                 .clamp(0.0, 1.0),
                         colors: c,
                         onActivate: () {
-                          _feedback(AetherHapticStyle.selection);
+                          controlFeedback(AetherHapticStyle.selection);
                           _setExpanded(false);
                           w.items[i].onPressed();
                         },
