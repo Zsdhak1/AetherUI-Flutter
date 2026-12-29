@@ -168,12 +168,26 @@ class _StudioState extends State<Studio> {
   bool _persistenceClosed = false;
 
   Directory get snapshots => Directory('${widget.home.path}/snapshots');
-  Future<List<File>> listSavedFrames() => persistence.listSnapshots(snapshots);
+  Future<List<File>> listSavedFrames() =>
+      persistence.listSnapshots(snapshots, recoveryHome: widget.home);
+
+  // When every probe fails, chooseHome still returns a path for the UI.
+  // A safe snapshots leaf alone cannot establish that its parent is trusted.
+  void checkRecoveryHome() {
+    if (!isOwnedStudioDirectory(widget.home)) {
+      throw FileSystemException('恢复目录不可用', widget.home.path);
+    }
+  }
 
   Future<void> snapshotAsync(Design doc, String reason) {
     final stamp = DateTime.now().toIso8601String().replaceAll(':', '-');
     final file = File('${snapshots.path}/$stamp-$reason-${uid()}.aether');
-    return persistence.writeSnapshot(file, doc.toJson());
+    return persistence.writeSnapshot(
+      file,
+      doc.toJson(),
+      recoveryHome: widget.home,
+      private: true,
+    );
   }
 
   Future<void> recoverSnapshot(File file) => asyncTask(() async {
@@ -188,9 +202,13 @@ class _StudioState extends State<Studio> {
     final dir = widget.home;
     if (widget.initial == null) {
       try {
-        if (!dir.existsSync()) dir.createSync(recursive: true);
-        final handle = File('${dir.path}/draft.lock')
-            .openSync(mode: FileMode.append);
+        checkRecoveryHome();
+        final lock = File('${dir.path}/draft.lock');
+        if (FileSystemEntity.isLinkSync(lock.path) ||
+            FileSystemEntity.isLinkSync('${dir.path}/draft.aether')) {
+          throw FileSystemException('恢复文件为符号链接', dir.path);
+        }
+        final handle = lock.openSync(mode: FileMode.append);
         try {
           handle.lockSync(FileLock.exclusive);
           draftLock = handle;
@@ -361,7 +379,7 @@ class _StudioState extends State<Studio> {
         return ui.AppExitResponse.exit;
       },
     );
-    if (widget.initial == null) {
+    if (draftLock != null) {
       unawaited(_recoverStartupDraft(recorded!));
     }
   }
@@ -399,7 +417,15 @@ class _StudioState extends State<Studio> {
     if (_persistenceClosed || persistence.isClosed) return;
     final seq = ++_draftSeq;
     try {
-      await persistence.writeDraft(draft, doc.toJson(), seq: seq);
+      await persistence.writeDraft(
+        draft,
+        doc.toJson(),
+        seq: seq,
+        recoveryHome: draft.parent.path != widget.home.path
+            ? widget.home
+            : null,
+        private: true,
+      );
       if (mounted && seq == _draftSeq) {
         setState(() {
           notice = draft.parent.path != widget.home.path
@@ -434,7 +460,15 @@ class _StudioState extends State<Studio> {
     if (pending != null && !persistence.isClosed && draft.parent.existsSync()) {
       final seq = ++_draftSeq;
       try {
-        await persistence.writeDraft(draft, pending.toJson(), seq: seq);
+        await persistence.writeDraft(
+          draft,
+          pending.toJson(),
+          seq: seq,
+          recoveryHome: draft.parent.path != widget.home.path
+              ? widget.home
+              : null,
+          private: true,
+        );
       } catch (_) {
         // Best-effort flush on exit/close.
       }
@@ -499,7 +533,15 @@ class _StudioState extends State<Studio> {
         final seq = ++_draftSeq;
         unawaited(
           persistence
-              .writeDraft(draft, pending.toJson(), seq: seq)
+              .writeDraft(
+                draft,
+                pending.toJson(),
+                seq: seq,
+                recoveryHome: draft.parent.path != widget.home.path
+                    ? widget.home
+                    : null,
+                private: true,
+              )
               .then((_) {}, onError: (Object _) {}),
         );
       }

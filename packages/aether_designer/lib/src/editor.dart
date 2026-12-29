@@ -215,11 +215,13 @@ class Editor extends ChangeNotifier {
       label: caption(label),
       ai: ai,
     );
+    // Track layers on the cloned frame that still need a local check.
+    final dirty = <Layer>{};
     for (final cmd in commands) {
-      _execute(f, cmd, ai);
+      _execute(f, cmd, ai, dirty);
     }
     _reflow(f, ai);
-    f.doc.check();
+    f.doc.check(dirty: dirty);
     // Persistent layouts outlive this edit. Always preview their creation,
     // reorder or removal, even when one-off AI edits are allowed directly.
     if (ai && (reviewAI || commands.any((op) => op['op'] == 'flow'))) {
@@ -277,13 +279,14 @@ class Editor extends ChangeNotifier {
             invalid('${l.name} 的自动布局位置受保护');
           }
           l.p.addAll(geometry(item.value));
+          // This can move a layer that no command targeted directly.
           l.check();
         }
       }
     }
   }
 
-  void _execute(Frame f, Json cmd, bool ai) {
+  void _execute(Frame f, Json cmd, bool ai, Set<Layer> dirty) {
     final op = str(cmd['op']);
     final p = f.page, layers = p.layers;
     final limited = ai && restrictAI;
@@ -327,7 +330,9 @@ class Editor extends ChangeNotifier {
         invalid('${l.name} 外观已锁定');
       }
       l.p.addAll(changes);
+      // Subsequent commands in the batch may depend on these values.
       l.check();
+      dirty.remove(l);
     }
 
     if (op == 'page') {
@@ -351,7 +356,10 @@ class Editor extends ChangeNotifier {
                   height: p.height,
                 )
               : p.clone(fresh: true);
-          if (action == 'duplicate') next.name = '${p.name} 副本';
+          if (action == 'duplicate') {
+            next.name = '${p.name} 副本';
+            dirty.addAll(next.layers);
+          }
           if (cmd['name'] != null) next.name = caption(cmd['name']);
           pages.insert(pages.indexOf(p) + 1, next);
           f.pageId = next.id;
@@ -410,6 +418,7 @@ class Editor extends ChangeNotifier {
           props.keys.any((k) => protections.contains(k) || k == 'asset')) {
         invalid('AI 不能设置锁或图片源');
       }
+      // The constructor checks the complete initial state.
       final l = Layer(str(cmd['type']), props: props);
       layers.add(l);
       f.selection = {l.id};
@@ -477,6 +486,7 @@ class Editor extends ChangeNotifier {
             n.p['target'] = '';
           }
           layers.add(n);
+          dirty.add(n);
           f.selection.add(n.id);
         }
         for (final entry in sourceFlows.entries) {
@@ -501,6 +511,7 @@ class Editor extends ChangeNotifier {
         for (final l in nodes) {
           p.flows.remove(l.group);
           l.group = group;
+          dirty.add(l);
         }
       case 'flow':
         final groupIds = nodes.map((l) => l.group).toSet();
@@ -542,6 +553,7 @@ class Editor extends ChangeNotifier {
             group = uid();
             for (final l in nodes) {
               l.group = group;
+              dirty.add(l);
             }
           }
           p.flows[group] = FlowLayout(

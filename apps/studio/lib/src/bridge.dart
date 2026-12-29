@@ -32,10 +32,12 @@ class StudioBridge {
   void _publish(List<int> payload) {
     final visited = <String>{};
     for (final directory in [home, ...fallback]) {
-      if (!visited.add(directory.absolute.path.toLowerCase())) continue;
+      final path = directory.absolute.path;
+      final key = Platform.isWindows ? path.toLowerCase() : path;
+      if (!visited.add(key)) continue;
       final file = File('${directory.path}/bridge-$pid.json');
       try {
-        atomicWrite(file, payload);
+        atomicWrite(file, payload, private: true);
         _published = file;
         return;
       } on FileSystemException {

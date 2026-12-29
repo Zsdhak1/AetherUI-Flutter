@@ -1,29 +1,94 @@
-import {readFile, readdir, stat} from 'node:fs/promises';
-import {join} from 'node:path';
+import {realpathSync} from 'node:fs';
+import {lstat, readFile, readdir} from 'node:fs/promises';
+import {join, resolve} from 'node:path';
 import {tmpdir} from 'node:os';
+import {fileURLToPath} from 'node:url';
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
 import {z} from 'zod';
 
 // Same per-user roots as Studio storage.dart, including the Windows temp fallback.
-const homes = [...new Set([process.env.LOCALAPPDATA, process.env.APPDATA, tmpdir()]
-  .filter(p=>p?.trim()).map(p=>join(p,'AetherStudio')))];
-async function connect(method,args) {
+export function studioHomes({
+  env = process.env,
+  platform = process.platform,
+  tempDir = tmpdir(),
+  uid = platform !== 'win32' && typeof process.getuid === 'function' ? process.getuid() : null,
+} = {}) {
+  const isWindows = platform === 'win32';
+  const isMacOS = platform === 'darwin';
+  const isPosix = !isWindows;
+  const seen = new Set();
+  const result = [];
+  const add = (base, ...segments) => {
+    if (!base?.trim()) return;
+    const dir = join(resolve(base), ...segments);
+    const key = isWindows ? dir.toLowerCase() : dir;
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(dir);
+    }
+  };
+  add(env.LOCALAPPDATA, 'AetherStudio');
+  add(env.APPDATA, 'AetherStudio');
+  if (isMacOS) {
+    add(env.HOME, 'Library', 'Application Support', 'AetherStudio');
+  } else if (isPosix) {
+    add(env.XDG_RUNTIME_DIR, 'AetherStudio');
+    add(env.XDG_STATE_HOME, 'AetherStudio');
+    add(env.HOME, '.local', 'state', 'AetherStudio');
+  }
+  const tempLeaf = isPosix && uid != null ? `AetherStudio-${uid}` : 'AetherStudio';
+  add(tempDir, tempLeaf);
+  return result;
+}
+
+export async function discoverSessions(homeDirs = studioHomes(), {
+  platform = process.platform,
+  uid = platform !== 'win32' && typeof process.getuid === 'function' ? process.getuid() : null,
+  lstatFn = lstat,
+  readdirFn = readdir,
+  readFileFn = readFile,
+  isAliveFn = (pid) => process.kill(pid, 0),
+} = {}) {
+  const isPosix = platform !== 'win32';
   const candidates = new Map();
-  for(const home of homes){
-    const files = (await readdir(home).catch(()=>[])).filter(n=>/^bridge-\d+\.json$/.test(n));
-    for(const file of files){
+  for (const home of homeDirs) {
+    let dirStat;
     try {
-      const {pid,port,key} = JSON.parse(await readFile(join(home,file),'utf8'));
-      if (!Number.isInteger(pid) || pid<=0 || !Number.isInteger(port) || port<1 || port>65535 || !/^[a-f0-9]{72}$/.test(key)) continue;
-      process.kill(pid,0);
-      if (file !== 'bridge-'+pid+'.json') continue;
-      const stamp=(await stat(join(home,file))).mtimeMs;
-      if(!candidates.has(pid)||stamp>candidates.get(pid).stamp) candidates.set(pid,{port,pid,key,stamp});
-    } catch { /* previous session ended */ }
+      dirStat = await lstatFn(home);
+    } catch {
+      continue;
+    }
+    if (!dirStat.isDirectory() || dirStat.isSymbolicLink()) continue;
+    if (isPosix) {
+      if (uid == null || dirStat.uid !== uid) continue;
+      if ((dirStat.mode & 0o022) !== 0) continue;
+    }
+    const files = (await readdirFn(home).catch(() => [])).filter(n => /^bridge-\d+\.json$/.test(n));
+    for (const file of files) {
+      try {
+        const fullPath = join(home, file);
+        const fileStat = await lstatFn(fullPath);
+        if (!fileStat.isFile() || fileStat.isSymbolicLink()) continue;
+        if (isPosix) {
+          if (uid == null || fileStat.uid !== uid) continue;
+          if ((fileStat.mode & 0o022) !== 0) continue;
+        }
+        const {pid, port, key} = JSON.parse(await readFileFn(fullPath, 'utf8'));
+        if (!Number.isInteger(pid) || pid <= 0 || !Number.isInteger(port) || port < 1 || port > 65535 || !/^[a-f0-9]{72}$/.test(key)) continue;
+        isAliveFn(pid);
+        if (file !== 'bridge-' + pid + '.json') continue;
+        const stamp = fileStat.mtimeMs;
+        if (!candidates.has(pid) || stamp > candidates.get(pid).stamp) candidates.set(pid, {port, pid, key, stamp});
+      } catch { /* previous session ended */ }
     }
   }
-  const sessions = [...candidates.values()];
+  return [...candidates.values()];
+}
+
+const homes = studioHomes();
+async function connect(method,args) {
+  const sessions = await discoverSessions(homes);
   const target = sessions.filter(s=>args.instance==null || s.pid===args.instance);
   if(target.length!==1)throw new Error('请在 Aether Studio 中开启 AI 协作；若有多个实例，请指定 instance。当前进程：'+sessions.map(s=>s.pid).join(', '));
   const {port,pid,key} = target[0];
@@ -94,24 +159,35 @@ async function run(name,input) {
   if(Object.hasOwn(shortcuts,name))return connect('apply_edits',{instance,revision,label,edits:[shortcuts[name]]});
   return connect(name,a);
 }
-if(process.argv[2]==='cli'){
+function isMainModule() {
+  if (!process.argv[1]) return false;
   try {
-    let text=process.argv[4]??'{}';
-    if(text==='-'){ text='';process.stdin.setEncoding('utf8');for await(const chunk of process.stdin)text+=chunk; }
-    console.log(JSON.stringify(await run(process.argv[3],JSON.parse(text)),null,2));
-  }catch(err){console.error(err.message);process.exitCode=1;}
-}else{
- const server=new McpServer({name:'aether-studio',version:'0.2.1'});
- for (const [name,[description,shape]] of Object.entries(tools)){
-   server.registerTool(name,{description,inputSchema:{instance:z.number().int().optional(),...shape},
-     annotations:{readOnlyHint:!shape.revision,openWorldHint:false}},async args=>{
-     try{
-       const {png,...data}=await run(name,args);
-       const content=[{type:'text',text:JSON.stringify(data)}];
-       if(png)content.push({type:'image',mimeType:'image/png',data:png});
-       return {content};
-     }catch(err){return {isError:true,content:[{type:'text',text:err.message}]};}
-   });
- }
- await server.connect(new StdioServerTransport());
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+  }
+}
+
+if (isMainModule()) {
+  if(process.argv[2]==='cli'){
+    try {
+      let text=process.argv[4]??'{}';
+      if(text==='-'){ text='';process.stdin.setEncoding('utf8');for await(const chunk of process.stdin)text+=chunk; }
+      console.log(JSON.stringify(await run(process.argv[3],JSON.parse(text)),null,2));
+    }catch(err){console.error(err.message);process.exitCode=1;}
+  }else{
+   const server=new McpServer({name:'aether-studio',version:'0.2.1'});
+   for (const [name,[description,shape]] of Object.entries(tools)){
+     server.registerTool(name,{description,inputSchema:{instance:z.number().int().optional(),...shape},
+       annotations:{readOnlyHint:!shape.revision,openWorldHint:false}},async args=>{
+       try{
+         const {png,...data}=await run(name,args);
+         const content=[{type:'text',text:JSON.stringify(data)}];
+         if(png)content.push({type:'image',mimeType:'image/png',data:png});
+         return {content};
+       }catch(err){return {isError:true,content:[{type:'text',text:err.message}]};}
+     });
+   }
+   await server.connect(new StdioServerTransport());
+  }
 }
