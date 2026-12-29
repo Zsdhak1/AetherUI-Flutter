@@ -119,6 +119,9 @@ class _Picker extends State<AetherColorPicker> {
   );
   final _hexController = AetherTextFieldController();
   final _hexFocus = FocusNode();
+  final _swatchFocus = FocusNode();
+  bool _swatchFocused = false;
+  int _focusedSwatchIdx = 0;
 
   List<AetherSpringController> get _springs => [
     _canvasX,
@@ -177,6 +180,7 @@ class _Picker extends State<AetherColorPicker> {
   void dispose() {
     _hexFocus.removeListener(_onHexFocusChange);
     _hexFocus.dispose();
+    _swatchFocus.dispose();
     _hexController.dispose();
     _swatchHover.dispose();
     for (final s in _springs) {
@@ -450,6 +454,13 @@ class _Picker extends State<AetherColorPicker> {
     void Function(double, double) set, {
     bool isCanvas = false,
     Color? thumbColor,
+    String? semanticValue,
+    String? increasedValue,
+    String? decreasedValue,
+    ValueChanged<double>? onStep1D,
+    ValueChanged<Offset>? onStep2D,
+    VoidCallback? onHome,
+    VoidCallback? onEnd,
   }) {
     return LayoutBuilder(
       builder: (context, box) {
@@ -475,9 +486,19 @@ class _Picker extends State<AetherColorPicker> {
                 grabSpring,
                 if (isCanvas) _canvasPreview,
               ]);
-        return Semantics(
-          label: name,
-          child: MouseRegion(
+        return AetherAdjustable(
+          axis: Axis.horizontal,
+          coarseMultiplier: 10.0,
+          onStep: onStep1D,
+          onStep2D: onStep2D,
+          onHome: onHome,
+          onEnd: onEnd,
+          semanticLabel: name,
+          semanticValue: semanticValue,
+          increasedValue: increasedValue,
+          decreasedValue: decreasedValue,
+          focusRingBorderRadius: BorderRadius.circular(isCanvas ? 8 : 6),
+          builder: (_, _) => MouseRegion(
             cursor: isCanvas
                 ? SystemMouseCursors.precise
                 : SystemMouseCursors.click,
@@ -654,6 +675,43 @@ class _Picker extends State<AetherColorPicker> {
             CustomPaint(painter: _Plane(hue, hct)),
             (x, y) => adjust(hue, x, 1 - y),
             isCanvas: true,
+            semanticValue: hct
+                ? 'Hue ${hue.round()}°, Chroma ${(u * 120).round()}, Tone ${(v * 100).round()}%'
+                : 'Hue ${hue.round()}°, Saturation ${(u * 100).round()}%, Value ${(v * 100).round()}%',
+            increasedValue: hct
+                ? 'Hue ${hue.round()}°, Chroma ${math.min(120, (u * 120).round() + 1)}, Tone ${(v * 100).round()}%'
+                : 'Hue ${hue.round()}°, Saturation ${math.min(100, (u * 100).round() + 1)}%, Value ${(v * 100).round()}%',
+            decreasedValue: hct
+                ? 'Hue ${hue.round()}°, Chroma ${math.max(0, (u * 120).round() - 1)}, Tone ${(v * 100).round()}%'
+                : 'Hue ${hue.round()}°, Saturation ${math.max(0, (u * 100).round() - 1)}%, Value ${(v * 100).round()}%',
+            onStep2D: (d) {
+              _finishTextEdit();
+              _surfaceDirty = false;
+              adjust(
+                hue,
+                (u + d.dx * 0.01).clamp(0.0, 1.0),
+                (v + d.dy * 0.01).clamp(0.0, 1.0),
+              );
+              final dirty = _surfaceDirty;
+              _surfaceDirty = false;
+              _commitIf(dirty);
+            },
+            onHome: () {
+              _finishTextEdit();
+              _surfaceDirty = false;
+              adjust(hue, 0.0, 0.0);
+              final dirty = _surfaceDirty;
+              _surfaceDirty = false;
+              _commitIf(dirty);
+            },
+            onEnd: () {
+              _finishTextEdit();
+              _surfaceDirty = false;
+              adjust(hue, 1.0, 1.0);
+              final dirty = _surfaceDirty;
+              _surfaceDirty = false;
+              _commitIf(dirty);
+            },
           ),
           surface(
             'Hue',
@@ -671,6 +729,33 @@ class _Picker extends State<AetherColorPicker> {
               ),
             ),
             (x, _) => adjust(x * 360, u, v),
+            semanticValue: '${hue.round()}°',
+            increasedValue: '${math.min(360, hue.round() + 1)}°',
+            decreasedValue: '${math.max(0, hue.round() - 1)}°',
+            onStep1D: (d) {
+              _finishTextEdit();
+              _surfaceDirty = false;
+              adjust((hue + d).clamp(0.0, 360.0), u, v);
+              final dirty = _surfaceDirty;
+              _surfaceDirty = false;
+              _commitIf(dirty);
+            },
+            onHome: () {
+              _finishTextEdit();
+              _surfaceDirty = false;
+              adjust(0.0, u, v);
+              final dirty = _surfaceDirty;
+              _surfaceDirty = false;
+              _commitIf(dirty);
+            },
+            onEnd: () {
+              _finishTextEdit();
+              _surfaceDirty = false;
+              adjust(360.0, u, v);
+              final dirty = _surfaceDirty;
+              _surfaceDirty = false;
+              _commitIf(dirty);
+            },
           ),
           if (widget.alphaEnabled)
             surface(
@@ -704,6 +789,46 @@ class _Picker extends State<AetherColorPicker> {
                 _animateThumbs();
                 if (!_hexFocus.hasFocus) _hexController.text = _hex(color);
                 widget.onChanged(color);
+              },
+              semanticValue: '${(color.a * 100).round()}%',
+              increasedValue: '${math.min(100, (color.a * 100).round() + 1)}%',
+              decreasedValue: '${math.max(0, (color.a * 100).round() - 1)}%',
+              onStep1D: (d) {
+                _finishTextEdit();
+                final prev = color;
+                final nextAlpha = (color.a + d * 0.01).clamp(0.0, 1.0);
+                setState(() {
+                  color = color.withValues(alpha: nextAlpha);
+                  _hexInvalid = false;
+                });
+                _animateThumbs();
+                if (!_hexFocus.hasFocus) _hexController.text = _hex(color);
+                widget.onChanged(color);
+                _commitIf(color != prev);
+              },
+              onHome: () {
+                _finishTextEdit();
+                final prev = color;
+                setState(() {
+                  color = color.withValues(alpha: 0.0);
+                  _hexInvalid = false;
+                });
+                _animateThumbs();
+                if (!_hexFocus.hasFocus) _hexController.text = _hex(color);
+                widget.onChanged(color);
+                _commitIf(color != prev);
+              },
+              onEnd: () {
+                _finishTextEdit();
+                final prev = color;
+                setState(() {
+                  color = color.withValues(alpha: 1.0);
+                  _hexInvalid = false;
+                });
+                _animateThumbs();
+                if (!_hexFocus.hasFocus) _hexController.text = _hex(color);
+                widget.onChanged(color);
+                _commitIf(color != prev);
               },
             ),
           if (widget.showSliders)
@@ -830,177 +955,270 @@ class _Picker extends State<AetherColorPicker> {
                           ),
                         ),
                       ),
-                      RawGestureDetector(
-                        gestures: {
-                          EagerGestureRecognizer:
-                              GestureRecognizerFactoryWithHandlers<
-                                EagerGestureRecognizer
-                              >(EagerGestureRecognizer.new, (_) {}),
+                      Focus(
+                        focusNode: _swatchFocus,
+                        onFocusChange: (v) =>
+                            setState(() => _swatchFocused = v),
+                        onKeyEvent: (_, event) {
+                          if (event is KeyUpEvent) {
+                            return KeyEventResult.ignored;
+                          }
+                          final len = widget.swatches.length;
+                          if (len == 0) return KeyEventResult.ignored;
+                          final cur = _focusedSwatchIdx.clamp(0, len - 1);
+                          final key = event.logicalKey;
+                          if (key == LogicalKeyboardKey.arrowRight) {
+                            setState(
+                              () => _focusedSwatchIdx = (cur + 1).clamp(
+                                0,
+                                len - 1,
+                              ),
+                            );
+                            return KeyEventResult.handled;
+                          }
+                          if (key == LogicalKeyboardKey.arrowLeft) {
+                            setState(
+                              () => _focusedSwatchIdx = (cur - 1).clamp(
+                                0,
+                                len - 1,
+                              ),
+                            );
+                            return KeyEventResult.handled;
+                          }
+                          if (key == LogicalKeyboardKey.arrowDown) {
+                            setState(
+                              () => _focusedSwatchIdx = (cur + cols).clamp(
+                                0,
+                                len - 1,
+                              ),
+                            );
+                            return KeyEventResult.handled;
+                          }
+                          if (key == LogicalKeyboardKey.arrowUp) {
+                            setState(
+                              () => _focusedSwatchIdx = (cur - cols).clamp(
+                                0,
+                                len - 1,
+                              ),
+                            );
+                            return KeyEventResult.handled;
+                          }
+                          if (key == LogicalKeyboardKey.home) {
+                            setState(() => _focusedSwatchIdx = 0);
+                            return KeyEventResult.handled;
+                          }
+                          if (key == LogicalKeyboardKey.end) {
+                            setState(() => _focusedSwatchIdx = len - 1);
+                            return KeyEventResult.handled;
+                          }
+                          if (event is KeyDownEvent &&
+                              (key == LogicalKeyboardKey.enter ||
+                                  key == LogicalKeyboardKey.numpadEnter ||
+                                  key == LogicalKeyboardKey.space)) {
+                            _finishTextEdit();
+                            final next = _normalize(widget.swatches[cur]);
+                            if (next != color) {
+                              emit(next);
+                              _commitIf(true);
+                            }
+                            return KeyEventResult.handled;
+                          }
+                          return KeyEventResult.ignored;
                         },
-                        child: Listener(
-                          behavior: HitTestBehavior.opaque,
-                          onPointerDown: (e) {
-                            final idx = _swatchIndexAt(
-                              e.localPosition,
-                              box.maxWidth,
-                              cols,
-                            );
-                            setState(() => _pressedSwatchIdx = idx);
-                            if (idx >= 0) {
-                              _finishTextEdit();
+                        child: RawGestureDetector(
+                          gestures: {
+                            EagerGestureRecognizer:
+                                GestureRecognizerFactoryWithHandlers<
+                                  EagerGestureRecognizer
+                                >(EagerGestureRecognizer.new, (_) {}),
+                          },
+                          child: Listener(
+                            behavior: HitTestBehavior.opaque,
+                            onPointerDown: (e) {
+                              final idx = _swatchIndexAt(
+                                e.localPosition,
+                                box.maxWidth,
+                                cols,
+                              );
+                              setState(() {
+                                _pressedSwatchIdx = idx;
+                                if (idx >= 0) _focusedSwatchIdx = idx;
+                              });
+                              if (idx >= 0) {
+                                _swatchFocus.requestFocus();
+                                _finishTextEdit();
+                                _swatchDirty = false;
+                                _setSwatchDrag(true);
+                                final next = _normalize(widget.swatches[idx]);
+                                if (next != color) {
+                                  _swatchDirty = true;
+                                  emit(next);
+                                }
+                              }
+                            },
+                            onPointerMove: (e) {
+                              if (!_swatchDragging) return;
+                              final idx = _swatchIndexAt(
+                                e.localPosition,
+                                box.maxWidth,
+                                cols,
+                              );
+                              if (idx >= 0) {
+                                if (_pressedSwatchIdx != idx) {
+                                  setState(() => _pressedSwatchIdx = idx);
+                                }
+                                final next = _normalize(widget.swatches[idx]);
+                                if (next != color) {
+                                  _swatchDirty = true;
+                                  emit(next);
+                                }
+                              }
+                            },
+                            onPointerUp: (_) {
+                              _setSwatchDrag(false);
+                              if (_pressedSwatchIdx != -1) {
+                                setState(() => _pressedSwatchIdx = -1);
+                              }
+                              final dirty = _swatchDirty;
                               _swatchDirty = false;
-                              _setSwatchDrag(true);
-                              final next = _normalize(widget.swatches[idx]);
-                              if (next != color) {
-                                _swatchDirty = true;
-                                emit(next);
+                              _commitIf(dirty);
+                            },
+                            onPointerCancel: (_) {
+                              _setSwatchDrag(false);
+                              _swatchDirty = false;
+                              if (_pressedSwatchIdx != -1) {
+                                setState(() => _pressedSwatchIdx = -1);
                               }
-                            }
-                          },
-                          onPointerMove: (e) {
-                            if (!_swatchDragging) return;
-                            final idx = _swatchIndexAt(
-                              e.localPosition,
-                              box.maxWidth,
-                              cols,
-                            );
-                            if (idx >= 0) {
-                              if (_pressedSwatchIdx != idx) {
-                                setState(() => _pressedSwatchIdx = idx);
-                              }
-                              final next = _normalize(widget.swatches[idx]);
-                              if (next != color) {
-                                _swatchDirty = true;
-                                emit(next);
-                              }
-                            }
-                          },
-                          onPointerUp: (_) {
-                            _setSwatchDrag(false);
-                            if (_pressedSwatchIdx != -1) {
-                              setState(() => _pressedSwatchIdx = -1);
-                            }
-                            final dirty = _swatchDirty;
-                            _swatchDirty = false;
-                            _commitIf(dirty);
-                          },
-                          onPointerCancel: (_) {
-                            _setSwatchDrag(false);
-                            _swatchDirty = false;
-                            if (_pressedSwatchIdx != -1) {
-                              setState(() => _pressedSwatchIdx = -1);
-                            }
-                          },
-                          child: Wrap(
-                            textDirection: TextDirection.ltr,
-                            children: [
-                              for (var i = 0; i < widget.swatches.length; i++)
-                                Builder(
-                                  key: ValueKey<(int, int)>((
-                                    i,
-                                    widget.swatches[i].toARGB32(),
-                                  )),
-                                  builder: (_) {
-                                    final normalized = _normalize(
-                                      widget.swatches[i],
-                                    );
-                                    final isActive = normalized == color;
-                                    final isPressed = i == _pressedSwatchIdx;
-                                    final checkColor =
-                                        AetherColorMath.contrastRatio(
-                                              normalized,
-                                              Colors.white,
-                                            ) >=
-                                            4.5
-                                        ? Colors.white
-                                        : const Color(0xFF111827);
-                                    return SizedBox(
-                                      width: cellW,
-                                      height: 38,
-                                      child: Semantics(
-                                        button: true,
-                                        label: _hex(normalized),
-                                        selected: isActive,
-                                        onTap: () {
-                                          _finishTextEdit();
-                                          if (normalized != color) {
-                                            emit(normalized);
-                                            _commitIf(true);
-                                          }
-                                        },
-                                        child: MouseRegion(
-                                          cursor: SystemMouseCursors.click,
-                                          child: Center(
-                                            child: ListenableBuilder(
-                                              listenable: _swatchGrab,
-                                              builder: (_, child) => isActive
-                                                  ? Transform.scale(
-                                                      scale:
-                                                          1.0 +
-                                                          _swatchGrab.value *
-                                                              0.12,
-                                                      child: child,
-                                                    )
-                                                  : AnimatedScale(
-                                                      scale: isPressed
-                                                          ? 0.92
-                                                          : 1.0,
-                                                      duration:
-                                                          AetherTheme.motionOf(
-                                                            context,
-                                                          ).reduceMotion
-                                                          ? Duration.zero
-                                                          : const Duration(
-                                                              milliseconds: 100,
-                                                            ),
-                                                      curve:
-                                                          Curves.easeOutCubic,
-                                                      child: child,
-                                                    ),
-                                              child: Container(
-                                                width: 26,
-                                                height: 26,
-                                                decoration: BoxDecoration(
+                            },
+                            child: Wrap(
+                              textDirection: TextDirection.ltr,
+                              children: [
+                                for (var i = 0; i < widget.swatches.length; i++)
+                                  Builder(
+                                    key: ValueKey<(int, int)>((
+                                      i,
+                                      widget.swatches[i].toARGB32(),
+                                    )),
+                                    builder: (_) {
+                                      final normalized = _normalize(
+                                        widget.swatches[i],
+                                      );
+                                      final isActive = normalized == color;
+                                      final isPressed = i == _pressedSwatchIdx;
+                                      final checkColor =
+                                          AetherColorMath.contrastRatio(
+                                                normalized,
+                                                Colors.white,
+                                              ) >=
+                                              4.5
+                                          ? Colors.white
+                                          : const Color(0xFF111827);
+                                      return SizedBox(
+                                        width: cellW,
+                                        height: 38,
+                                        child: Semantics(
+                                          button: true,
+                                          label: _hex(normalized),
+                                          selected: isActive,
+                                          onTap: () {
+                                            _finishTextEdit();
+                                            if (normalized != color) {
+                                              emit(normalized);
+                                              _commitIf(true);
+                                            }
+                                          },
+                                          child: MouseRegion(
+                                            cursor: SystemMouseCursors.click,
+                                            child: Center(
+                                              child: ListenableBuilder(
+                                                listenable: _swatchGrab,
+                                                builder: (_, child) => isActive
+                                                    ? Transform.scale(
+                                                        scale:
+                                                            1.0 +
+                                                            _swatchGrab.value *
+                                                                0.12,
+                                                        child: child,
+                                                      )
+                                                    : AnimatedScale(
+                                                        scale: isPressed
+                                                            ? 0.92
+                                                            : 1.0,
+                                                        duration:
+                                                            AetherTheme.motionOf(
+                                                              context,
+                                                            ).reduceMotion
+                                                            ? Duration.zero
+                                                            : const Duration(
+                                                                milliseconds:
+                                                                    100,
+                                                              ),
+                                                        curve:
+                                                            Curves.easeOutCubic,
+                                                        child: child,
+                                                      ),
+                                                child: AetherFocusRing(
+                                                  focused:
+                                                      _swatchFocused &&
+                                                      i ==
+                                                          _focusedSwatchIdx.clamp(
+                                                            0,
+                                                            widget
+                                                                    .swatches
+                                                                    .length -
+                                                                1,
+                                                          ),
                                                   borderRadius:
                                                       BorderRadius.circular(
                                                         shapes.sm,
                                                       ),
-                                                  color: normalized,
-                                                  border: Border.all(
-                                                    color: isActive
-                                                        ? c.primary
-                                                        : (dark
-                                                              ? const Color(
-                                                                  0x28FFFFFF,
-                                                                )
-                                                              : const Color(
-                                                                  0x22000000,
-                                                                )),
-                                                    width: isActive
-                                                        ? 2
-                                                        : AetherTheme.layoutOf(
-                                                            context,
-                                                          ).hairline,
+                                                  gap: 2,
+                                                  child: Container(
+                                                    width: 26,
+                                                    height: 26,
+                                                    decoration: BoxDecoration(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            shapes.sm,
+                                                          ),
+                                                      color: normalized,
+                                                      border: Border.all(
+                                                        color: isActive
+                                                            ? c.primary
+                                                            : (dark
+                                                                  ? const Color(
+                                                                      0x28FFFFFF,
+                                                                    )
+                                                                  : const Color(
+                                                                      0x22000000,
+                                                                    )),
+                                                        width: isActive
+                                                            ? 2
+                                                            : AetherTheme.layoutOf(
+                                                                context,
+                                                              ).hairline,
+                                                      ),
+                                                    ),
+                                                    child: isActive
+                                                        ? Center(
+                                                            child: AetherIcon(
+                                                              AetherIcons.check,
+                                                              size: 14,
+                                                              color: checkColor,
+                                                            ),
+                                                          )
+                                                        : null,
                                                   ),
                                                 ),
-                                                child: isActive
-                                                    ? Center(
-                                                        child: AetherIcon(
-                                                          AetherIcons.check,
-                                                          size: 14,
-                                                          color: checkColor,
-                                                        ),
-                                                      )
-                                                    : null,
                                               ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                            ],
+                                      );
+                                    },
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -1500,63 +1718,67 @@ class _Well extends State<AetherColorWell> {
               onTapUp: (_) => _setPressed(false),
               onTapCancel: () => _setPressed(false),
               onTap: open,
-              child: ListenableBuilder(
-                listenable: Listenable.merge([
-                  _focusExpand,
-                  _press,
-                  _bgColor!,
-                  _borderColor!,
-                  _stateOpacity,
-                ]),
-                builder: (_, child) {
-                  final scale = 1.0 - _press.value * 0.025;
-                  final exp = _focusExpand.value * 2.0;
-                  final bgR = baseRadius + math.max(0.0, exp) * 0.5;
-                  return Transform.scale(
-                    scale: scale,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned(
-                          left: -exp,
-                          top: -exp,
-                          right: -exp,
-                          bottom: -exp,
-                          child: IgnorePointer(
-                            child: CustomPaint(
-                              painter: _WellFocusHaloPainter(
-                                spread: math.max(0.0, _focusExpand.value),
-                                radius: bgR,
-                                haloColor: haloColor,
-                              ),
-                              child: AetherSurfaceBox(
-                                lab: lab,
-                                borderRadius: BorderRadius.circular(bgR),
-                                fill: _bgColor!.value,
-                                borderColor: _borderColor!.value,
-                                borderWidth: line,
-                                height: .65,
-                                travel: pressed ? -0.8 : 0.0,
-                                child: CustomPaint(
-                                  painter: _WellStatePainter(
-                                    opacity: _stateOpacity.value,
-                                    color: c.onSurface,
-                                    radius: BorderRadius.circular(bgR),
+              child: AetherFocusRing(
+                focused: focused,
+                borderRadius: BorderRadius.circular(baseRadius),
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([
+                    _focusExpand,
+                    _press,
+                    _bgColor!,
+                    _borderColor!,
+                    _stateOpacity,
+                  ]),
+                  builder: (_, child) {
+                    final scale = 1.0 - _press.value * 0.025;
+                    final exp = _focusExpand.value * 2.0;
+                    final bgR = baseRadius + math.max(0.0, exp) * 0.5;
+                    return Transform.scale(
+                      scale: scale,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned(
+                            left: -exp,
+                            top: -exp,
+                            right: -exp,
+                            bottom: -exp,
+                            child: IgnorePointer(
+                              child: CustomPaint(
+                                painter: _WellFocusHaloPainter(
+                                  spread: math.max(0.0, _focusExpand.value),
+                                  radius: bgR,
+                                  haloColor: haloColor,
+                                ),
+                                child: AetherSurfaceBox(
+                                  lab: lab,
+                                  borderRadius: BorderRadius.circular(bgR),
+                                  fill: _bgColor!.value,
+                                  borderColor: _borderColor!.value,
+                                  borderWidth: line,
+                                  height: .65,
+                                  travel: pressed ? -0.8 : 0.0,
+                                  child: CustomPaint(
+                                    painter: _WellStatePainter(
+                                      opacity: _stateOpacity.value,
+                                      color: c.onSurface,
+                                      radius: BorderRadius.circular(bgR),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        child!,
-                      ],
-                    ),
-                  );
-                },
-                child: SizedBox(
-                  height: h,
-                  width: widget.showHex ? null : h,
-                  child: triggerContent,
+                          child!,
+                        ],
+                      ),
+                    );
+                  },
+                  child: SizedBox(
+                    height: h,
+                    width: widget.showHex ? null : h,
+                    child: triggerContent,
+                  ),
                 ),
               ),
             ),

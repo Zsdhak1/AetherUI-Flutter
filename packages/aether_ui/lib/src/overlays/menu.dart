@@ -415,35 +415,33 @@ class _RowsState extends State<_Rows> {
                 ),
               ),
             if (widget.mobileSheet && backTitle != null) ...[
-              Semantics(
-                button: true,
-                label: 'Back',
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _popSubmenu,
-                  child: SizedBox(
-                    height: math.max(36, m.menuItemHeight + 4),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: m.menuPaddingH),
-                      child: Row(
-                        spacing: 8,
-                        children: [
-                          AetherIcon(
-                            AetherIcons.arrowBack,
-                            size: 18,
-                            color: colors.onSurface,
+              AetherInteractive(
+                onActivate: _popSubmenu,
+                semanticButton: true,
+                semanticLabel: 'Back',
+                focusRingBorderRadius: BorderRadius.circular(shapes.sm),
+                builder: (_, _, _) => SizedBox(
+                  height: math.max(36, m.menuItemHeight + 4),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: m.menuPaddingH),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        AetherIcon(
+                          AetherIcons.arrowBack,
+                          size: 18,
+                          color: colors.onSurface,
+                        ),
+                        Expanded(
+                          child: Text(
+                            backTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(color: colors.onSurface),
                           ),
-                          Expanded(
-                            child: Text(
-                              backTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleSmall
-                                  ?.copyWith(color: colors.onSurface),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
