@@ -221,6 +221,38 @@ class _ListItemState extends State<AetherListItem>
             );
           }
 
+          final titleColumn = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.overline != null)
+                AetherText(
+                  widget.overline!,
+                  role: AetherTypeRole.labelSmall,
+                  color:
+                      widget.tone != AetherTone.neutral &&
+                          !widget.selected &&
+                          widget.enabled
+                      ? toneAccent
+                      : secondaryFg,
+                ),
+              ExcludeSemantics(
+                excluding: widget.semanticLabel != null,
+                child: AetherText(
+                  widget.title,
+                  emphasized: widget.selected,
+                  color: titleColor,
+                ),
+              ),
+              if (widget.subtitle != null)
+                AetherText(
+                  widget.subtitle!,
+                  role: AetherTypeRole.bodySmall,
+                  color: secondaryFg,
+                ),
+            ],
+          );
+
           final trailingWidget = widget.trailing != null
               ? (isChevron
                     ? ListenableBuilder(
@@ -360,44 +392,24 @@ class _ListItemState extends State<AetherListItem>
                                 color: iconColor,
                               ),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (widget.overline != null)
-                              AetherText(
-                                widget.overline!,
-                                role: AetherTypeRole.labelSmall,
-                                color:
-                                    widget.tone != AetherTone.neutral &&
-                                        !widget.selected &&
-                                        widget.enabled
-                                    ? toneAccent
-                                    : secondaryFg,
+                        child: widget.trailingText == null
+                            ? titleColumn
+                            : _ListItemTitleTrailingRow(
+                                gap: 10,
+                                maxTrailingFraction: 0.45,
+                                textDirection: Directionality.of(context),
+                                title: titleColumn,
+                                trailing: Text(
+                                  widget.trailingText!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  softWrap: false,
+                                  style: AetherTheme.typographyOf(context)
+                                      .style(AetherTypeRole.labelMedium)
+                                      .copyWith(color: secondaryFg),
+                                ),
                               ),
-                            ExcludeSemantics(
-                              excluding: widget.semanticLabel != null,
-                              child: AetherText(
-                                widget.title,
-                                emphasized: widget.selected,
-                                color: titleColor,
-                              ),
-                            ),
-                            if (widget.subtitle != null)
-                              AetherText(
-                                widget.subtitle!,
-                                role: AetherTypeRole.bodySmall,
-                                color: secondaryFg,
-                              ),
-                          ],
-                        ),
                       ),
-                      if (widget.trailingText != null)
-                        AetherText(
-                          widget.trailingText!,
-                          role: AetherTypeRole.labelMedium,
-                          color: secondaryFg,
-                        ),
                       if (widget.badgeCount > 0)
                         AetherBadge(
                           count: widget.badgeCount,
@@ -423,6 +435,272 @@ class _ListItemState extends State<AetherListItem>
     );
     return wrapAetherControlTooltip(tooltip: widget.tooltip, child: body);
   }
+}
+
+class _ListItemTitleTrailingParentData
+    extends ContainerBoxParentData<RenderBox> {}
+
+class _ListItemTitleTrailingRow extends MultiChildRenderObjectWidget {
+  _ListItemTitleTrailingRow({
+    required this.gap,
+    required this.maxTrailingFraction,
+    required this.textDirection,
+    required Widget title,
+    required Widget trailing,
+  }) : super(children: [title, trailing]);
+
+  final double gap;
+  final double maxTrailingFraction;
+  final TextDirection textDirection;
+
+  @override
+  _RenderListItemTitleTrailingRow createRenderObject(BuildContext context) =>
+      _RenderListItemTitleTrailingRow(
+        gap: gap,
+        maxTrailingFraction: maxTrailingFraction,
+        textDirection: textDirection,
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderListItemTitleTrailingRow renderObject,
+  ) {
+    renderObject
+      ..gap = gap
+      ..maxTrailingFraction = maxTrailingFraction
+      ..textDirection = textDirection;
+  }
+}
+
+class _RenderListItemTitleTrailingRow extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _ListItemTitleTrailingParentData>,
+        RenderBoxContainerDefaultsMixin<
+          RenderBox,
+          _ListItemTitleTrailingParentData
+        > {
+  _RenderListItemTitleTrailingRow({
+    required this._gap,
+    required this._maxTrailingFraction,
+    required this._textDirection,
+  });
+
+  double _gap;
+  double get gap => _gap;
+  set gap(double value) {
+    if (_gap == value) return;
+    _gap = value;
+    markNeedsLayout();
+  }
+
+  double _maxTrailingFraction;
+  double get maxTrailingFraction => _maxTrailingFraction;
+  set maxTrailingFraction(double value) {
+    if (_maxTrailingFraction == value) return;
+    _maxTrailingFraction = value;
+    markNeedsLayout();
+  }
+
+  TextDirection _textDirection;
+  TextDirection get textDirection => _textDirection;
+  set textDirection(TextDirection value) {
+    if (_textDirection == value) return;
+    _textDirection = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _ListItemTitleTrailingParentData) {
+      child.parentData = _ListItemTitleTrailingParentData();
+    }
+  }
+
+  double _effectiveGap(double maxW) =>
+      maxW.isFinite ? math.min(_gap, maxW) : _gap;
+
+  double _maxTrailingWidth(double maxW, double effectiveGap) => maxW.isFinite
+      ? math.max(0.0, (maxW - effectiveGap) * _maxTrailingFraction)
+      : double.infinity;
+
+  @override
+  double computeMinIntrinsicWidth(double height) {
+    final title = firstChild;
+    final trailing = lastChild;
+    if (title == null || trailing == null || identical(title, trailing)) {
+      return 0;
+    }
+    return title.getMinIntrinsicWidth(height) +
+        _gap +
+        trailing.getMinIntrinsicWidth(height);
+  }
+
+  @override
+  double computeMaxIntrinsicWidth(double height) {
+    final title = firstChild;
+    final trailing = lastChild;
+    if (title == null || trailing == null || identical(title, trailing)) {
+      return 0;
+    }
+    return title.getMaxIntrinsicWidth(height) +
+        _gap +
+        trailing.getMaxIntrinsicWidth(height);
+  }
+
+  double _intrinsicHeight(
+    double width,
+    double Function(RenderBox box, double maxWidth) measure,
+  ) {
+    final title = firstChild;
+    final trailing = lastChild;
+    if (title == null || trailing == null || identical(title, trailing)) {
+      return 0;
+    }
+    final effectiveGap = _effectiveGap(width);
+    final maxTrailingW = _maxTrailingWidth(width, effectiveGap);
+    final trailingW = math.min(
+      maxTrailingW,
+      trailing.getMaxIntrinsicWidth(double.infinity),
+    );
+    final titleW = width.isFinite
+        ? math.max(0.0, width - trailingW - effectiveGap)
+        : double.infinity;
+    return math.max(measure(title, titleW), measure(trailing, maxTrailingW));
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      _intrinsicHeight(width, (box, maxW) => box.getMinIntrinsicHeight(maxW));
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      _intrinsicHeight(width, (box, maxW) => box.getMaxIntrinsicHeight(maxW));
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final title = firstChild;
+    final trailing = lastChild;
+    if (title == null || trailing == null || identical(title, trailing)) {
+      return constraints.smallest;
+    }
+    final maxW = constraints.maxWidth.isFinite
+        ? constraints.maxWidth
+        : double.infinity;
+    final effectiveGap = _effectiveGap(maxW);
+    final maxTrailingW = _maxTrailingWidth(maxW, effectiveGap);
+    final trailingSize = trailing.getDryLayout(
+      BoxConstraints(
+        minWidth: 0,
+        maxWidth: maxTrailingW,
+        minHeight: 0,
+        maxHeight: constraints.maxHeight,
+      ),
+    );
+    final titleW = maxW.isFinite
+        ? math.max(0.0, maxW - trailingSize.width - effectiveGap)
+        : double.infinity;
+    final titleSize = title.getDryLayout(
+      maxW.isFinite
+          ? BoxConstraints(
+              minWidth: titleW,
+              maxWidth: titleW,
+              minHeight: 0,
+              maxHeight: constraints.maxHeight,
+            )
+          : BoxConstraints(
+              minWidth: 0,
+              maxWidth: double.infinity,
+              minHeight: 0,
+              maxHeight: constraints.maxHeight,
+            ),
+    );
+    final rowH = constraints.constrainHeight(
+      math.max(titleSize.height, trailingSize.height),
+    );
+    final rowW = maxW.isFinite
+        ? constraints.constrainWidth(maxW)
+        : constraints.constrainWidth(
+            titleSize.width + effectiveGap + trailingSize.width,
+          );
+    return Size(rowW, rowH);
+  }
+
+  @override
+  void performLayout() {
+    final title = firstChild;
+    final trailing = lastChild;
+    if (title == null || trailing == null || identical(title, trailing)) {
+      size = constraints.smallest;
+      return;
+    }
+    final maxW = constraints.maxWidth.isFinite
+        ? constraints.maxWidth
+        : double.infinity;
+    final effectiveGap = _effectiveGap(maxW);
+    final maxTrailingW = _maxTrailingWidth(maxW, effectiveGap);
+    trailing.layout(
+      BoxConstraints(
+        minWidth: 0,
+        maxWidth: maxTrailingW,
+        minHeight: 0,
+        maxHeight: constraints.maxHeight,
+      ),
+      parentUsesSize: true,
+    );
+    final titleW = maxW.isFinite
+        ? math.max(0.0, maxW - trailing.size.width - effectiveGap)
+        : double.infinity;
+    title.layout(
+      maxW.isFinite
+          ? BoxConstraints(
+              minWidth: titleW,
+              maxWidth: titleW,
+              minHeight: 0,
+              maxHeight: constraints.maxHeight,
+            )
+          : BoxConstraints(
+              minWidth: 0,
+              maxWidth: double.infinity,
+              minHeight: 0,
+              maxHeight: constraints.maxHeight,
+            ),
+      parentUsesSize: true,
+    );
+    final rowH = constraints.constrainHeight(
+      math.max(title.size.height, trailing.size.height),
+    );
+    final rowW = maxW.isFinite
+        ? constraints.constrainWidth(maxW)
+        : constraints.constrainWidth(
+            title.size.width + effectiveGap + trailing.size.width,
+          );
+    size = Size(rowW, rowH);
+
+    final titleData = title.parentData! as _ListItemTitleTrailingParentData;
+    final trailingData =
+        trailing.parentData! as _ListItemTitleTrailingParentData;
+    final titleY = (rowH - title.size.height) * 0.5;
+    final trailingY = (rowH - trailing.size.height) * 0.5;
+    if (_textDirection == TextDirection.rtl) {
+      trailingData.offset = Offset(0, trailingY);
+      titleData.offset = Offset(math.max(0.0, rowW - title.size.width), titleY);
+    } else {
+      titleData.offset = Offset(0, titleY);
+      trailingData.offset = Offset(
+        math.max(0.0, rowW - trailing.size.width),
+        trailingY,
+      );
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
 }
 
 class AetherSettingRow extends StatelessWidget {

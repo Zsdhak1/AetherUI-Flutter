@@ -8,6 +8,8 @@ final componentChecks = <Type, bool Function(Object)>{
   AetherIcon: (o) => o is AetherIcon,
   AetherStateLayer: (o) => o is AetherStateLayer,
   AetherFocusRing: (o) => o is AetherFocusRing,
+  AetherInteractive: (o) => o is AetherInteractive,
+  AetherAdjustable: (o) => o is AetherAdjustable,
   AetherElevationShadow: (o) => o is AetherElevationShadow,
   AetherExpressiveShape: (o) => o is AetherExpressiveShape,
   AetherTouchHitArea: (o) => o is AetherTouchHitArea,
@@ -94,7 +96,7 @@ final componentChecks = <Type, bool Function(Object)>{
 
 void main() {
   test(
-    'Phase 1 public barrels expose 86 components and 28 infrastructure groups',
+    'Phase 1 public barrels expose 88 components and 28 infrastructure groups',
     () {
       const infrastructure = <List<Type>>[
         [AetherThemeData, AetherTheme],
@@ -126,7 +128,7 @@ void main() {
         [AetherToastQueue],
         [AetherShadowFallbackPainter],
       ];
-      expect(componentChecks, hasLength(86));
+      expect(componentChecks, hasLength(88));
       expect(infrastructure, hasLength(28));
       expect(infrastructure.expand((group) => group).toSet(), hasLength(32));
     },

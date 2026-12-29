@@ -23,6 +23,11 @@ class AetherTouchHitArea extends StatefulWidget {
     this.hapticStyle,
     this.haptics,
     this.showDebugBounds = false,
+    this.semanticLabel,
+    this.semanticHint,
+    this.semanticButton,
+    this.semanticEnabled,
+    this.excludeSemantics = false,
   });
   final Widget child;
   final double? minHitSize;
@@ -31,6 +36,9 @@ class AetherTouchHitArea extends StatefulWidget {
   final AetherHapticStyle? hapticStyle;
   final AetherHaptics? haptics;
   final bool showDebugBounds;
+  final String? semanticLabel, semanticHint;
+  final bool? semanticButton, semanticEnabled;
+  final bool excludeSemantics;
 
   @override
   State<AetherTouchHitArea> createState() => _HitState();
@@ -56,7 +64,14 @@ class _HitState extends State<AetherTouchHitArea> {
     final suppressed = AetherTheme.modalityOf(context).hoverSuppressed;
     final input = AetherTheme.inputOf(context);
     final style = widget.hapticStyle;
-    final enabled = widget.onTap != null || widget.onLongPress != null;
+    final hasCallbacks = widget.onTap != null || widget.onLongPress != null;
+    final enabled = hasCallbacks && (widget.semanticEnabled ?? true);
+    final hasSemantics =
+        widget.semanticLabel != null ||
+        widget.semanticHint != null ||
+        widget.semanticButton != null ||
+        widget.semanticEnabled != null ||
+        widget.excludeSemantics;
     if ((suppressed || !enabled) && _hovered) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _setHover(false);
@@ -67,6 +82,56 @@ class _HitState extends State<AetherTouchHitArea> {
         if (mounted) _setPressed(false);
       });
     }
+    Widget content = MouseRegion(
+      cursor: enabled && !suppressed
+          ? SystemMouseCursors.click
+          : MouseCursor.defer,
+      opaque: enabled,
+      onEnter: enabled ? (_) => _setHover(!input.hoverSuppressed) : null,
+      onHover: enabled
+          ? (e) {
+              input.handlePointer(e);
+              _setHover(!input.hoverSuppressed);
+            }
+          : null,
+      onExit: (_) => _setHover(false),
+      child: Listener(
+        onPointerDown: enabled
+            ? (_) {
+                _setPressed(true);
+                if (style != null) {
+                  unawaited(
+                    (widget.haptics ?? AetherHaptics.shared).trigger(style),
+                  );
+                }
+              }
+            : null,
+        onPointerUp: enabled ? (_) => _setPressed(false) : null,
+        onPointerCancel: enabled ? (_) => _setPressed(false) : null,
+        child: GestureDetector(
+          excludeFromSemantics: hasSemantics && hasCallbacks,
+          behavior: enabled
+              ? HitTestBehavior.opaque
+              : HitTestBehavior.deferToChild,
+          onTap: enabled ? widget.onTap : null,
+          onLongPress: enabled ? widget.onLongPress : null,
+          child: widget.child,
+        ),
+      ),
+    );
+    if (hasSemantics) {
+      final semEnabled = widget.semanticEnabled ?? (hasCallbacks ? true : null);
+      content = Semantics(
+        label: widget.semanticLabel,
+        hint: widget.semanticHint,
+        button: widget.semanticButton ?? (hasCallbacks ? true : null),
+        enabled: semEnabled,
+        onTap: enabled ? widget.onTap : null,
+        onLongPress: enabled ? widget.onLongPress : null,
+        excludeSemantics: widget.excludeSemantics,
+        child: content,
+      );
+    }
     return _Bounds(
       minimum: math.max(
         _kMinAccessibleHitSize,
@@ -75,42 +140,7 @@ class _HitState extends State<AetherTouchHitArea> {
       debugColor: widget.showDebugBounds
           ? AetherTheme.colorsOf(context).primary
           : null,
-      child: MouseRegion(
-        cursor: enabled && !suppressed
-            ? SystemMouseCursors.click
-            : MouseCursor.defer,
-        opaque: enabled,
-        onEnter: enabled ? (_) => _setHover(!input.hoverSuppressed) : null,
-        onHover: enabled
-            ? (e) {
-                input.handlePointer(e);
-                _setHover(!input.hoverSuppressed);
-              }
-            : null,
-        onExit: (_) => _setHover(false),
-        child: Listener(
-          onPointerDown: enabled
-              ? (_) {
-                  _setPressed(true);
-                  if (style != null) {
-                    unawaited(
-                      (widget.haptics ?? AetherHaptics.shared).trigger(style),
-                    );
-                  }
-                }
-              : null,
-          onPointerUp: enabled ? (_) => _setPressed(false) : null,
-          onPointerCancel: enabled ? (_) => _setPressed(false) : null,
-          child: GestureDetector(
-            behavior: enabled
-                ? HitTestBehavior.opaque
-                : HitTestBehavior.deferToChild,
-            onTap: widget.onTap,
-            onLongPress: widget.onLongPress,
-            child: widget.child,
-          ),
-        ),
-      ),
+      child: content,
     );
   }
 }

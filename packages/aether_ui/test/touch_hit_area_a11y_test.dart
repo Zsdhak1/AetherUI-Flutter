@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:aether_ui/aether_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -347,6 +349,77 @@ void main() {
       await tester.tapAt(upperCenter + const Offset(-11, -11));
       await tester.pump();
       expect(values.end, lessThan(80));
+      handle.dispose();
+    },
+  );
+
+  testWidgets(
+    'AetherTouchHitArea optional semantics expose >=24px bounds, actions, disabled state, and excludeSemantics',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      var taps = 0;
+
+      await tester.pumpWidget(
+        _host(
+          AetherTouchHitArea(
+            minHitSize: 12,
+            onTap: () => taps++,
+            semanticLabel: 'Inspect node',
+            semanticHint: 'Opens inspector',
+            semanticButton: true,
+            excludeSemantics: true,
+            child: const SizedBox.square(
+              dimension: 14,
+              child: Text('Ignored inner text'),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final semFinder = find.bySemanticsLabel('Inspect node');
+      final semNode = tester.getSemantics(semFinder);
+      expect(semNode.rect.width, greaterThanOrEqualTo(24.0));
+      expect(semNode.rect.height, greaterThanOrEqualTo(24.0));
+      final data = semNode.getSemanticsData();
+      expect(data.label, 'Inspect node');
+      expect(data.hint, 'Opens inspector');
+      expect(data.flagsCollection.isButton, isTrue);
+      expect(data.flagsCollection.isEnabled, Tristate.isTrue);
+      expect(data.hasAction(SemanticsAction.tap), isTrue);
+
+      // Semantic tap action invokes onTap.
+      tester.binding.renderViews.first.owner!.semanticsOwner!.performAction(
+        semNode.id,
+        SemanticsAction.tap,
+      );
+      await tester.pump();
+      expect(taps, 1);
+
+      // semanticEnabled: false disables pointer tap and semantic action/state.
+      await tester.pumpWidget(
+        _host(
+          AetherTouchHitArea(
+            minHitSize: 12,
+            onTap: () => taps++,
+            semanticLabel: 'Inspect node',
+            semanticButton: true,
+            semanticEnabled: false,
+            excludeSemantics: true,
+            child: const SizedBox.square(dimension: 14),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final disabledNode = tester.getSemantics(semFinder);
+      final disabledData = disabledNode.getSemanticsData();
+      expect(disabledData.flagsCollection.isEnabled, Tristate.isFalse);
+      expect(disabledData.hasAction(SemanticsAction.tap), isFalse);
+      await tester.tap(find.byType(AetherTouchHitArea));
+      await tester.pump();
+      expect(taps, 1);
+
       handle.dispose();
     },
   );

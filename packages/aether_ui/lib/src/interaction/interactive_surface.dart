@@ -32,6 +32,8 @@ class AetherInteractiveSurface extends StatefulWidget {
     this.haptic = AetherHapticStyle.light,
     this.triggerHaptics = true,
     this.cursor,
+    this.onHoverChanged,
+    this.onFocusChanged,
     this.dragStart,
     this.dragUpdate,
     this.dragEnd,
@@ -39,7 +41,6 @@ class AetherInteractiveSurface extends StatefulWidget {
   }) : _hoverOnly = false,
        hoverBuilder = null,
        child = null,
-       onHoverChanged = null,
        onPointerEnter = null,
        onPointerHover = null,
        onPointerExit = null,
@@ -76,6 +77,7 @@ class AetherInteractiveSurface extends StatefulWidget {
        canRequestFocus = false,
        haptic = AetherHapticStyle.light,
        triggerHaptics = false,
+       onFocusChanged = null,
        dragStart = null,
        dragUpdate = null,
        dragEnd = null,
@@ -101,6 +103,7 @@ class AetherInteractiveSurface extends StatefulWidget {
   final bool opaque;
   final bool enabled;
   final ValueChanged<bool>? onHoverChanged;
+  final ValueChanged<bool>? onFocusChanged;
   final PointerEnterEventListener? onPointerEnter;
   final PointerHoverEventListener? onPointerHover;
   final PointerExitEventListener? onPointerExit;
@@ -132,6 +135,12 @@ class _AetherInteractiveSurfaceState extends State<AetherInteractiveSurface> {
     } else {
       _hover = value;
     }
+    widget.onHoverChanged?.call(value);
+  }
+
+  void _setInteractiveHover(bool value) {
+    if (_hover == value) return;
+    setState(() => _hover = value);
     widget.onHoverChanged?.call(value);
   }
 
@@ -207,7 +216,14 @@ class _AetherInteractiveSurfaceState extends State<AetherInteractiveSurface> {
 
     final enabled = widget.activate != null;
     final suppressed = AetherTheme.modalityOf(context).hoverSuppressed;
-    if (suppressed) _hover = false;
+    if ((suppressed || !enabled) && _hover) {
+      _hover = false;
+      if (widget.onHoverChanged != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_hover) widget.onHoverChanged?.call(false);
+        });
+      }
+    }
     if (!enabled) _pressed = false;
     if (widget.focusNode != null &&
         _lastWrittenCanRequestFocus != null &&
@@ -234,6 +250,7 @@ class _AetherInteractiveSurfaceState extends State<AetherInteractiveSurface> {
             _focus = v;
             if (!v) _pressed = false;
           });
+          widget.onFocusChanged?.call(v);
         }
       },
       onKeyEvent: (node, event) {
@@ -271,12 +288,12 @@ class _AetherInteractiveSurfaceState extends State<AetherInteractiveSurface> {
             ? (widget.cursor ?? SystemMouseCursors.click)
             : MouseCursor.defer,
         onEnter: (_) {
-          if (!suppressed) setState(() => _hover = true);
+          if (enabled && !suppressed) _setInteractiveHover(true);
         },
         onHover: (_) {
-          if (!suppressed && !_hover) setState(() => _hover = true);
+          if (enabled && !suppressed && !_hover) _setInteractiveHover(true);
         },
-        onExit: (_) => setState(() => _hover = false),
+        onExit: (_) => _setInteractiveHover(false),
         child: Listener(
           behavior: behavior,
           onPointerDown: enabled
