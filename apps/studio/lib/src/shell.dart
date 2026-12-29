@@ -63,6 +63,49 @@ extension _Shell on _StudioState {
     scrollDirection: Axis.horizontal,
     child: Row(children: items),
   );
+  Widget zoomMenu() => ValueListenableBuilder<double>(
+    valueListenable: zoom,
+    builder: (_, scale, _) => AetherMenu(
+      width: 196,
+      trigger: (_, open) => AetherButton(
+        key: const ValueKey('zoom-menu'),
+        label: '${(scale * 100).round()}%',
+        trailingIcon: I.expandMore,
+        size: small,
+        variant: AetherButtonVariant.text,
+        onPressed: open,
+      ),
+      items: [
+        AetherMenuItem(
+          '适应画布',
+          icon: I.fitScreen,
+          shortcut: 'Ctrl+0',
+          onPressed: () => art.currentState?.reset(),
+        ),
+        AetherMenuItem(
+          '缩放到选区',
+          icon: I.centerFocusStrong,
+          shortcut: 'Ctrl+1',
+          enabled: e.selected.isNotEmpty,
+          onPressed: () => art.currentState?.zoomToSelection(),
+        ),
+        AetherMenuItem(
+          '居中选区（保持缩放）',
+          enabled: e.selected.isNotEmpty,
+          onPressed: () => art.currentState?.centerSelection(),
+        ),
+        const AetherMenuSeparator(),
+        for (final percent in [25, 50, 75, 100, 150, 200, 400])
+          AetherMenuItem(
+            '$percent%',
+            checked: (scale * 100).round() == percent,
+            shortcut: percent == 100 ? 'Ctrl+2' : null,
+            onPressed: () => art.currentState?.setScale(percent / 100),
+          ),
+      ],
+    ),
+  );
+
   Widget player() => Stack(
     children: [
       Positioned.fill(
@@ -135,6 +178,12 @@ extension _Shell on _StudioState {
                     style: TextStyle(color: c.onSurfaceVariant, fontSize: 13),
                   ),
                 ),
+                if (w > 560)
+                  tool(
+                    I.search,
+                    '命令面板  Ctrl+K',
+                    reviewing ? null : openPalette,
+                  ),
                 if (w > 940)
                   tool(I.history, '版本历史', reviewing ? null : history),
                 if (w > 770)
@@ -249,18 +298,7 @@ extension _Shell on _StudioState {
                         '缩小',
                         () => art.currentState?.scaleBy(.8),
                       ),
-                      ValueListenableBuilder<double>(
-                        valueListenable: zoom,
-                        builder: (_, s, _) => SizedBox(
-                          width: 54,
-                          child: Center(
-                            child: Text(
-                              '${(s * 100).round()}%',
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ),
-                        ),
-                      ),
+                      zoomMenu(),
                       tool(
                         I.zoomIn,
                         '放大',
@@ -303,9 +341,10 @@ extension _Shell on _StudioState {
                 Expanded(
                   child: Artboard(
                     key: art,
-                    onBounds:(r)=>liveBounds.value=r,
+                    onBounds: (r) => liveBounds.value = r,
                     editor: e,
                     captureKey: captureKey,
+                    pageCameras: pageCameras,
                     submit: submit,
                     insert: insert,
                     edit: editLayer,
@@ -341,43 +380,74 @@ extension _Shell on _StudioState {
   }
 
   List<String> differences() {
-    final a = e.current.doc.pages;
-    final b = e.pending!.doc.pages;
+    final pages = e.current.doc.pages;
+    final next = e.pending!.doc.pages;
     final notes = <String>[];
-    for (final p in b) {
-      final original = a.where((v) => v.id == p.id).firstOrNull;
-      if (original == null) {
-        notes.add('新页面 · ${p.name}（${p.layers.length} 层）');
+    String show(Object? value) {
+      if (value is bool) return value ? '开启' : '关闭';
+      if (value is num) return fmt(value);
+      if (value == '') return '默认';
+      final text = value.toString().replaceAll('\\n', ' ');
+      return text.length > 40
+          ? '${String.fromCharCodes(text.runes.take(40))}…'
+          : text;
+    }
+
+    String layout(FlowLayout? flow, Sheet p) {
+      if (flow == null) return '自由布局';
+      final names = {for (final l in p.layers) l.id: l.name};
+      final order = flow.members.map((id) => names[id]).join(' → ');
+      return '${flow.axis == 'row' ? '横向' : '纵向'} · 间距 ${fmt(flow.gap)} · ${chinese[flow.cross]} · $order';
+    }
+
+    for (final p in next) {
+      final old = pages.where((v) => v.id == p.id).firstOrNull;
+      if (old == null) {
+        notes.add('新增页面 · ${p.name}（${p.layers.length} 层）');
         continue;
       }
-      final old = {for (final l in original.layers) l.id: l};
-      final order = original.layers.map((l) => l.id).toList();
-      final after = p.layers.map((l) => l.id).toList();
+      final changes = <String>[];
+      for (final group in {...old.flows.keys, ...p.flows.keys}) {
+        final before = old.flows[group], after = p.flows[group];
+        if (!identical(before, after)) {
+          changes.add('自动布局   ${layout(before, old)}  →  ${layout(after, p)}');
+        }
+      }
+      final byId = {for (final l in old.layers) l.id: l};
+      final oldOrder = byId.keys.toList();
       for (final l in p.layers) {
-        final prev = old.remove(l.id);
+        final prev = byId.remove(l.id);
         if (prev == null) {
-          notes.add('新增 · ${l.name}');
+          changes.add('新增 · ${l.name}');
           continue;
         }
-        final changes = [
+        final props = [
           for (final k in l.p.keys)
-            if (l.p[k] != prev.p[k]) chinese[k] ?? k,
-          if (prev.group != l.group) '组合',
+            if (l.p[k] != prev.p[k])
+              k == 'asset'
+                  ? '图片已更换'
+                  : '${chinese[k] ?? k}  ${show(prev.p[k])} → ${show(l.p[k])}',
+          if (prev.group != l.group) '组合关系变更',
         ];
-        if (changes.isNotEmpty) {
-          notes.add('修改 · ${l.name}（${changes.join("、")}）');
-        }
+        if (props.isNotEmpty) changes.add('${l.name}\n${props.join('    ')}');
       }
-      for (final l in old.values) {
-        notes.add('删除 · ${l.name}');
+      for (final l in byId.values) {
+        changes.add('删除 · ${l.name}');
       }
-      if (order.length == after.length && order.join(',') != after.join(',')) {
-        notes.add('图层顺序变动');
+      if (oldOrder.length == p.layers.length &&
+          oldOrder.join(',') != p.layers.map((l) => l.id).join(',')) {
+        changes.add('图层顺序变动');
+      }
+      if (changes.isNotEmpty) {
+        notes.add(
+          '${p.name}  /  ${changes.length} 项变更\n\n${changes.join('\n\n')}',
+        );
       }
     }
-    for (final p in a) {
-      if (!b.any((v) => v.id == p.id)) notes.add('删除页面 · ${p.name}');
+    for (final p in pages) {
+      if (!next.any((v) => v.id == p.id)) notes.add('删除页面 · ${p.name}');
     }
+    if (notes.isEmpty) notes.add('没有实际变化');
     return notes;
   }
 
@@ -401,7 +471,13 @@ extension _Shell on _StudioState {
           child: strip([
             button(
               '变更清单',
-              () => unawaited(popup('变更清单', Text(differences().join('\n')))),
+              () => unawaited(
+                popup(
+                  '变更清单',
+                  SelectableText(differences().join('\n\n')),
+                  width: 610,
+                ),
+              ),
             ),
             const SizedBox(width: 8),
             button(
@@ -422,33 +498,84 @@ extension _Shell on _StudioState {
     child: Row(
       children: [
         const SizedBox(width: 10),
-        tool(I.add, '新增页面', () => pageAction('add')),
+        tool(
+          I.add,
+          '新增页面',
+          reviewing || e.busy ? null : () => pageAction('add'),
+        ),
+        tool(
+          I.chevronLeft,
+          '上一页 (Ctrl+PageUp)',
+          reviewing || e.busy || e.page.id == e.visible.doc.pages.first.id
+              ? null
+              : () => cyclePage(-1),
+        ),
+        tool(
+          I.chevronRight,
+          '下一页 (Ctrl+PageDown)',
+          reviewing || e.busy || e.page.id == e.visible.doc.pages.last.id
+              ? null
+              : () => cyclePage(1),
+        ),
         Expanded(
-          child: ListView.builder(
-            controller: tabs,
+          child: ReorderableListView.builder(
+            scrollController: tabs,
             scrollDirection: Axis.horizontal,
+            itemExtent: _StudioState.pageTabWidth,
+            buildDefaultDragHandles: false,
             itemCount: e.visible.doc.pages.length,
+            onReorderStart: (_) => pageDragToken = e.token,
+            onReorderItem: (oldIndex, newIndex) {
+              if (reviewing ||
+                  e.busy ||
+                  e.token != pageDragToken ||
+                  oldIndex == newIndex) {
+                return;
+              }
+              final id = e.current.doc.pages[oldIndex].id;
+              pageAction('move', {'pageId': id, 'index': newIndex});
+            },
             itemBuilder: (_, index) {
               final p = e.visible.doc.pages[index];
               final selected = e.page.id == p.id;
               return Padding(
+                key: ValueKey('page-tab-${p.id}'),
                 padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
                 child: Material(
                   color: selected ? c.primaryContainer : Colors.transparent,
                   borderRadius: BorderRadius.circular(8),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(8),
-                    onTap: () => guard(() => e.switchPage(p.id)),
+                    onTap: () => navigatePage(p.id),
                     onSecondaryTapDown: (d) {
-                      guard(() => e.switchPage(p.id));
-                      pageMenu(d.globalPosition);
+                      if (reviewing || e.busy) return;
+                      navigatePage(p.id);
+                      if (e.page.id == p.id) pageMenu(d.globalPosition);
                     },
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const SizedBox(width: 12),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 158),
+                        if (!reviewing && !e.busy)
+                          ReorderableDragStartListener(
+                            key: ValueKey('page-drag-${p.id}'),
+                            index: index,
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.grab,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                ),
+                                child: AetherIcon(
+                                  I.dragIndicator,
+                                  size: 14,
+                                  color: c.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          const SizedBox(width: 8),
+                        Expanded(
                           child: Text(
                             p.name,
                             overflow: TextOverflow.ellipsis,
@@ -462,7 +589,11 @@ extension _Shell on _StudioState {
                           ),
                         ),
                         if (selected)
-                          tool(I.expandMore, '页面选项', () => pageMenu(null))
+                          tool(
+                            I.expandMore,
+                            '页面选项',
+                            reviewing || e.busy ? null : () => pageMenu(null),
+                          )
                         else
                           const SizedBox(width: 12),
                       ],
@@ -515,6 +646,298 @@ extension _Shell on _StudioState {
     if (picked != null && mounted) guard(actions[picked]!);
   }
 
+  void openPalette() {
+    if (preview || reviewing || e.busy || loading) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          !preview &&
+          !reviewing &&
+          !e.busy &&
+          !loading &&
+          ModalRoute.of(context)?.isCurrent != false) {
+        palette.open();
+      }
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  AetherCommandModel commandModel() {
+    final version = e.token;
+    final selected = e.selected;
+    final hasSelection = selected.isNotEmpty;
+    final movable = hasSelection && selected.every((l) => !l.locked);
+    final completeGroups = setEquals(
+      e.visible.expanded(e.visible.selection),
+      e.visible.selection,
+    );
+    AetherCommandItem item(
+      String title,
+      String group,
+      I icon,
+      String keywords,
+      VoidCallback action, {
+      String? shortcut,
+      String subtitle = '',
+    }) => AetherCommandItem(
+      title,
+      group: group,
+      icon: icon,
+      keywords: keywords,
+      shortcut: shortcut,
+      subtitle: subtitle,
+      onPressed: () {
+        if (!mounted ||
+            reviewing ||
+            e.busy ||
+            loading ||
+            preview ||
+            e.token != version) {
+          if (mounted) tell('画布已更新，请重新打开命令面板');
+          return;
+        }
+        guard(action);
+      },
+    );
+    return AetherCommandModel([
+      item(
+        '新建设计',
+        '文件',
+        I.addBox,
+        'new document',
+        () => unawaited(replace('new')),
+        shortcut: 'Ctrl+N',
+      ),
+      item(
+        '打开文件',
+        '文件',
+        I.folderOpen,
+        'open import',
+        () => unawaited(replace('open')),
+        shortcut: 'Ctrl+O',
+      ),
+      item(
+        '保存设计',
+        '文件',
+        I.save,
+        'save',
+        () => unawaited(save()),
+        shortcut: 'Ctrl+S',
+      ),
+      item(
+        '另存为',
+        '文件',
+        I.save,
+        'save as',
+        () => unawaited(save('aether', true)),
+        shortcut: 'Ctrl+Shift+S',
+      ),
+      for (final (ext, label) in [
+        ('png', 'PNG 图片'),
+        ('json', 'JSON 文档'),
+        ('dart', 'Flutter Dart 页面'),
+      ])
+        item(
+          '导出 $label',
+          '文件',
+          I.download,
+          'export $ext',
+          () => unawaited(save(ext)),
+        ),
+      item(
+        '导出全部页面 PNG',
+        '文件',
+        I.download,
+        'export all pages png',
+        () => unawaited(exportAllPng(1)),
+      ),
+      if (e.canUndo)
+        item('撤销', '编辑', I.undo, 'undo', e.undo, shortcut: 'Ctrl+Z'),
+      if (e.canRedo)
+        item('重做', '编辑', I.redo, 'redo', e.redo, shortcut: 'Ctrl+Y'),
+      if (hasSelection)
+        item('复制选区', '编辑', I.contentCopy, 'copy', copy, shortcut: 'Ctrl+C'),
+      if (movable)
+        item(
+          '创建副本',
+          '编辑',
+          I.contentCopy,
+          'duplicate',
+          duplicate,
+          shortcut: 'Ctrl+D',
+        ),
+      item('粘贴', '编辑', I.contentPaste, 'paste', paste, shortcut: 'Ctrl+V'),
+      if (movable && completeGroups && selected.length > 1)
+        item(
+          '组合',
+          '编辑',
+          I.layers,
+          'group',
+          () => run('group'),
+          shortcut: 'Ctrl+G',
+        ),
+      if (movable && completeGroups && selected.any((l) => l.group.isNotEmpty))
+        item(
+          '取消组合',
+          '编辑',
+          I.layers,
+          'ungroup',
+          () => run('ungroup'),
+          shortcut: 'Ctrl+Shift+G',
+        ),
+      if (movable && completeGroups) ...[
+        item(
+          '置于顶层',
+          '编辑',
+          I.arrowUpward,
+          'bring front',
+          () => run('order', {'direction': 'front'}),
+        ),
+        item(
+          '置于底层',
+          '编辑',
+          I.arrowDownward,
+          'send back',
+          () => run('order', {'direction': 'back'}),
+        ),
+      ],
+      for (final entry in alignments.entries)
+        if (canAlign(entry.key))
+          item(
+            entry.value.$2,
+            '对齐与排列',
+            entry.value.$1,
+            'align ${entry.key}',
+            () => align(entry.key),
+          ),
+      for (final entry in layoutNames.entries)
+        if (entry.key != 'bounds' &&
+            entry.key != 'center' &&
+            canAlign(entry.key))
+          item(
+            entry.value,
+            '对齐与排列',
+            I.gridView,
+            'layout arrange ${entry.key}',
+            () => align(entry.key),
+          ),
+      if (movable &&
+          completeGroups &&
+          selected.length >= 2 &&
+          selected.every((l) => !l.flag('lockBounds')) &&
+          selected.map((l) => l.group).toSet().length == 1) ...[
+        item(
+          '横向自动布局',
+          '自动布局',
+          I.horizontalDistribute,
+          'auto layout horizontal row',
+          () => run('flow', {'action': 'set', 'axis': 'row'}),
+        ),
+        item(
+          '纵向自动布局',
+          '自动布局',
+          I.verticalDistribute,
+          'auto layout vertical column',
+          () => run('flow', {'action': 'set', 'axis': 'column'}),
+        ),
+        if (e.page.flows.containsKey(selected.first.group))
+          item(
+            '解除自动布局',
+            '自动布局',
+            I.layers,
+            'detach flow',
+            () => run('flow', {'action': 'detach'}),
+          ),
+      ],
+      item(
+        '适应画布',
+        '视图',
+        I.fitScreen,
+        'fit reset zoom',
+        () => art.currentState?.reset(),
+        shortcut: 'Ctrl+0',
+      ),
+      if (hasSelection)
+        item(
+          '缩放到选区',
+          '视图',
+          I.centerFocusStrong,
+          'zoom selection',
+          () => art.currentState?.zoomToSelection(),
+          shortcut: 'Ctrl+1',
+        ),
+      item(
+        '实际大小 100%',
+        '视图',
+        I.zoomIn,
+        'actual size 100 percent',
+        () => art.currentState?.setScale(1),
+        shortcut: 'Ctrl+2',
+      ),
+      if (hasSelection)
+        item(
+          '居中选区（保持缩放）',
+          '视图',
+          I.myLocation,
+          'center selection',
+          () => art.currentState?.centerSelection(),
+        ),
+      item(
+        grid ? '关闭网格' : '显示网格',
+        '视图',
+        I.gridView,
+        'grid',
+        () => update(() => grid = !grid),
+      ),
+      item(
+        snap ? '关闭智能吸附' : '启用智能吸附',
+        '视图',
+        I.centerFocusStrong,
+        'snap',
+        () => update(() => snap = !snap),
+      ),
+      item(
+        '交互预览',
+        '视图',
+        I.playArrow,
+        'preview play',
+        () => play(true),
+        shortcut: 'F5',
+      ),
+      item('检查布局', '视图', I.checkCircle, 'validate layout', validation),
+      item('查看快捷键', '视图', I.keyboard, 'shortcuts help', shortcuts),
+      item('切换深浅工作区', '视图', I.darkMode, 'theme dark light', widget.toggle),
+      item('新增页面', '页面', I.addBox, 'new page', () => pageAction('add')),
+      for (final p in e.current.doc.pages)
+        if (p.id != e.current.pageId)
+          item(
+            '切换页面 · ${p.name}',
+            '页面',
+            I.layers,
+            'page ${p.name}',
+            () => navigatePage(p.id),
+            subtitle: '${p.width.round()} × ${p.height.round()}',
+          ),
+      for (final entry in catalog.entries)
+        item(
+          '插入${entry.value.title}',
+          '插入组件',
+          entry.value.icon,
+          'insert add ${entry.key}',
+          () =>
+              entry.key == 'image' ? unawaited(pickImage()) : insert(entry.key),
+        ),
+      for (final block in StudioBlock.values)
+        item(
+          '插入组合块 · ${block.title}',
+          '组合块',
+          I.layers,
+          'insert block ${block.name}',
+          () => insert('block:${block.name}'),
+        ),
+    ]);
+  }
+
   void fileMenu() {
     if (reviewing) return;
     unawaited(
@@ -528,6 +951,7 @@ extension _Shell on _StudioState {
         '示例 · WOD 关节监测': () => unawaited(replace('telemetry')),
         '版本历史': history,
         '浅色 / 深色工作区': widget.toggle,
+        '命令面板      Ctrl+K': openPalette,
         '快捷键': shortcuts,
       }),
     );
@@ -535,21 +959,31 @@ extension _Shell on _StudioState {
 
   void exportMenu() => unawaited(
     menu({
-      '当前页面 · PNG': () => unawaited(save('png')),
+      '当前页面 · PNG 1×': () => unawaited(save('png')),
+      '当前页面 · PNG 2×': () => unawaited(save('png', false, 2)),
+      '当前页面 · PNG 0.5×': () => unawaited(save('png', false, .5)),
+      '全部页面 · PNG 1×': () => unawaited(exportAllPng(1)),
+      '全部页面 · PNG 2×': () => unawaited(exportAllPng(2)),
       '设计文档 · JSON': () => unawaited(save('json')),
       'Flutter 页面 · Dart': () => unawaited(save('dart')),
     }, Offset(MediaQuery.sizeOf(context).width - 320, 54)),
   );
   void canvasMenu(Offset pos, {Offset? at}) {
+    final version = e.token;
+    void pasteHere({Offset? point, bool inPlace = false}) {
+      if (e.token != version) {
+        tell('画布已更新，请重新打开菜单');
+        return;
+      }
+      paste(at: point, inPlace: inPlace);
+    }
+
     unawaited(
       menu({
         if (e.selected.isNotEmpty) ...{
           '复制       Ctrl+C': copy,
           '创建副本  Ctrl+D': duplicate,
-          '剪切       Ctrl+X': () {
-            copy();
-            run('delete');
-          },
+          '剪切       Ctrl+X': cut,
           if (e.selected.length > 1) '组合       Ctrl+G': () => run('group'),
           if (e.selected.any((l) => l.group != ''))
             '取消组合': () => run('ungroup'),
@@ -563,11 +997,9 @@ extension _Shell on _StudioState {
           },
           '删除       Delete': () => run('delete'),
         },
-        if (clipboard.isNotEmpty) ...{
-          if (at != null) '粘贴到这里': () => paste(at: at),
-          '粘贴       Ctrl+V': () => paste(),
-          '原位粘贴   Ctrl+Shift+V': () => paste(inPlace: true),
-        },
+        if (at != null) '粘贴到这里': () => pasteHere(point: at),
+        '粘贴       Ctrl+V': () => pasteHere(),
+        '原位粘贴   Ctrl+Shift+V': () => pasteHere(inPlace: true),
         if (e.selected.isNotEmpty)
           '缩放到选区   Ctrl+1': () => art.currentState?.zoomToSelection(),
         '适应画布': () => art.currentState?.reset(),
@@ -576,17 +1008,32 @@ extension _Shell on _StudioState {
   }
 
   void pageMenu(Offset? pos) {
-    final idx = e.current.doc.pages.indexOf(e.page);
+    if (reviewing || e.busy) return;
+    final version = e.token;
+    final page = e.page;
+    final idx = e.current.doc.pages.indexOf(page);
+    void safe(VoidCallback action) {
+      if (e.token == version &&
+          e.current.pageId == page.id &&
+          !reviewing &&
+          !e.busy) {
+        action();
+      }
+    }
+
+    final actions = <String, VoidCallback>{
+      '重命名': () => unawaited(
+        prompt('页面名称', e.page.name, (s) => pageAction('rename', {'name': s})),
+      ),
+      '复制页面': () => pageAction('duplicate'),
+      if (idx > 0) '向左移': () => pageAction('move', {'index': idx - 1}),
+      if (idx < e.current.doc.pages.length - 1)
+        '向右移': () => pageAction('move', {'index': idx + 1}),
+      if (e.current.doc.pages.length > 1) '删除页面': () => pageAction('delete'),
+    };
     unawaited(
       menu({
-        '重命名': () => unawaited(
-          prompt('页面名称', e.page.name, (s) => pageAction('rename', {'name': s})),
-        ),
-        '复制页面': () => pageAction('duplicate'),
-        if (idx > 0) '向左移': () => pageAction('move', {'index': idx - 1}),
-        if (idx < e.current.doc.pages.length - 1)
-          '向右移': () => pageAction('move', {'index': idx + 1}),
-        if (e.current.doc.pages.length > 1) '删除页面': () => pageAction('delete'),
+        for (final entry in actions.entries) entry.key: () => safe(entry.value),
       }, pos ?? Offset(110, MediaQuery.sizeOf(context).height - 40)),
     );
   }
@@ -680,7 +1127,7 @@ extension _Shell on _StudioState {
     popup(
       '快捷键',
       const Text(
-        '拖入或点击添加 · 双击改文字\nShift 多选 · Ctrl 拖动复制\n方向键微调 · Shift 加速 10 倍\nCtrl+C / X / V 复制、剪切、粘贴\nCtrl+D 重复上次复制位移 · Ctrl+G 组合\nCtrl+Shift+V 原位粘贴 · Ctrl+L 锁定\nCtrl+[ / ] 调整图层 · 同时按 Shift 置底或置顶\nTab 循环选中 · F2 改文字 · Ctrl+B 加粗\nShift 限制移动方向 / 等比缩放 · Esc 取消拖动\nCtrl+1 缩放到选区 · Ctrl+± 缩放\nCtrl+Shift+G 取消组合\nCtrl+Z / Y 撤销与重做\n滚轮缩放 · 空格拖动画布\nAlt 暂停吸附 · Ctrl+0 适应画布\nF5 交互预览 · Esc 返回\nCtrl+S 保存 · Ctrl+Shift+S 另存为',
+        'Ctrl+K 搜索并执行常用命令\nCtrl+PageUp / PageDown 切换页面\n拖入或点击添加 · 双击改文字\nShift 多选 · Ctrl 拖动复制\n方向键微调 · Shift 加速 10 倍\nCtrl+C / X / V 复制、剪切、粘贴\nCtrl+D 重复上次复制位移 · Ctrl+G 组合\nCtrl+Shift+V 原位粘贴 · Ctrl+L 锁定\nCtrl+[ / ] 调整图层 · 同时按 Shift 置底或置顶\nTab 循环选中 · F2 改文字 · Ctrl+B 加粗\nShift 限制移动方向 / 等比缩放 · Esc 取消拖动\nCtrl+1 缩放到选区 · Ctrl+2 实际大小 · Ctrl+± 缩放\nCtrl+Shift+G 取消组合\nCtrl+Z / Y 撤销与重做\n滚轮缩放 · 空格拖动画布\nAlt 暂停吸附 · Ctrl+0 适应画布\nF5 交互预览 · Esc 返回\nCtrl+S 保存 · Ctrl+Shift+S 另存为',
       ),
     ),
   );
@@ -822,7 +1269,7 @@ extension _Shell on _StudioState {
                 const SizedBox(height: 10),
                 if (!reviewing) ...[
                   toggle('应用前由我审阅', e.reviewAI, (b) => e.reviewAI = b),
-                  if (!e.reviewAI) const Text('直接编辑已启用。每批修改可一次撤销。'),
+                  if (!e.reviewAI) const Text('直接编辑已启用，自动布局提案仍需审阅。每批修改可一次撤销。'),
                   toggle('只允许修改当前选区', e.restrictAI, (b) => e.restrictAI = b),
                   if (bridge.active)
                     button('复制 Codex 提示', () async {

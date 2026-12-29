@@ -27,11 +27,60 @@ List<Directory> studioRoots({Map<String, String>? environment, String? temp}) {
   return result;
 }
 
-void atomicWrite(File file, List<int> bytes) {
+const maxDesignFileBytes = 40000000;
+
+/// An exact on-disk revision, including whitespace. The size limit is the
+/// same as the editor's import limit. Never infer safety from mtime alone.
+class DesignFileRevision {
+  DesignFileRevision(List<int> bytes)
+    : _bytes = Uint8List.fromList(bytes).asUnmodifiableView();
+  final Uint8List _bytes;
+
+  factory DesignFileRevision.read(File file) {
+    if (file.lengthSync() > maxDesignFileBytes) invalid('文件超过 40 MB');
+    final bytes = file.readAsBytesSync();
+    if (bytes.length > maxDesignFileBytes) invalid('文件超过 40 MB');
+    return DesignFileRevision(bytes);
+  }
+
+  Design decode() => Design.parse(jsonDecode(utf8.decode(_bytes)));
+
+  bool matches(File file) {
+    if (!file.existsSync() || file.lengthSync() != _bytes.length) return false;
+    final actual = file.readAsBytesSync();
+    if (actual.length != _bytes.length) return false;
+    for (var i = 0; i < actual.length; i++) {
+      if (actual[i] != _bytes[i]) return false;
+    }
+    return true;
+  }
+}
+
+bool sameDesignPath(String first, String second) {
+  String canonical(String value) {
+    final path = File(value).absolute.uri.normalizePath().toFilePath();
+    return Platform.isWindows ? path.toLowerCase() : path;
+  }
+
+  if (canonical(first) == canonical(second)) return true;
+  // Also recognize existing aliases/symlinks, without requiring them to exist.
+  try {
+    return FileSystemEntity.identicalSync(first, second);
+  } on FileSystemException {
+    return false;
+  }
+}
+
+void atomicWrite(File file, List<int> bytes, {DesignFileRevision? expected}) {
   if (!file.parent.existsSync()) file.parent.createSync(recursive: true);
   final temp = File('${file.path}.$pid.${uid()}.tmp');
   try {
     temp.writeAsBytesSync(bytes, flush: true);
+    // Check again after writing the temporary bytes, immediately before
+    // replacing the destination. Never overwrite a detected external edit.
+    if (expected != null && !expected.matches(file)) {
+      invalid('文件已被外部修改或删除，请另存为其他文件');
+    }
     temp.renameSync(file.path);
   } finally {
     if (temp.existsSync()) temp.deleteSync();
@@ -80,7 +129,7 @@ Directory chooseHome(List<Directory> roots) {
 /// Draft writes are coalesced by sequence number while explicit snapshots,
 /// manual saves, reads, and flushes execute in strict FIFO order.
 class StudioPersistenceWorker {
-  static const int maxDesignBytes = 40000000;
+  static const int maxDesignBytes = maxDesignFileBytes;
 
   ReceivePort? _responses;
   Isolate? _isolate;
@@ -232,12 +281,32 @@ class StudioPersistenceWorker {
   }
 
   /// Enqueues an explicit JSON file write in strict FIFO order (never skipped).
-  Future<void> writeJson(File file, Json json) async {
-    await _send({
+  /// When [expected] is provided, verifies the destination still matches before
+  /// renaming and returns the exact written [DesignFileRevision].
+  Future<DesignFileRevision> writeJson(
+    File file,
+    Json json, {
+    DesignFileRevision? expected,
+  }) async {
+    final res = await _send({
       'op': 'writeJson',
       'path': file.path,
       'json': json,
+      if (expected != null)
+        'expected': TransferableTypedData.fromList([expected._bytes]),
     }, isWrite: true);
+    final data = res! as TransferableTypedData;
+    return DesignFileRevision(data.materialize().asUint8List());
+  }
+
+  /// Checks whether [file] on disk still matches [expected] off the UI isolate.
+  Future<bool> matchesRevision(File file, DesignFileRevision expected) async {
+    final res = await _send({
+      'op': 'matchesRevision',
+      'path': file.path,
+      'expected': TransferableTypedData.fromList([expected._bytes]),
+    });
+    return res == true;
   }
 
   /// Enqueues an explicit UTF-8 string file write in strict FIFO order.
@@ -282,6 +351,24 @@ class StudioPersistenceWorker {
     });
     if (result == null && allowMissing) return null;
     return result! as Design;
+  }
+
+  /// Reads, JSON-decodes, and validates a design file on the worker isolate
+  /// while enforcing the 40 MB size cap, returning both the parsed [Design]
+  /// and its exact on-disk [DesignFileRevision].
+  Future<({Design design, DesignFileRevision revision})> readDesignWithRevision(
+    File file,
+  ) async {
+    final raw = await _send({
+      'op': 'readDesignWithRevision',
+      'path': file.path,
+    });
+    final map = (raw! as Map).cast<String, Object?>();
+    final design = map['design']! as Design;
+    final bytes = (map['bytes']! as TransferableTypedData)
+        .materialize()
+        .asUint8List();
+    return (design: design, revision: DesignFileRevision(bytes));
   }
 
   /// Copies [source] to [destinationPath] on the worker isolate.
@@ -434,11 +521,36 @@ bool _handleWorkerMessage(
         replyPort.send(<String, Object?>{'id': id, 'ok': true, 'result': true});
         return false;
       case 'writeSnapshot':
-      case 'writeJson':
         final path = msg['path']! as String;
         final bytes = utf8.encode(jsonEncode(msg['json']));
         atomicWrite(File(path), bytes);
         replyPort.send(<String, Object?>{'id': id, 'ok': true, 'result': null});
+        return false;
+      case 'writeJson':
+        final path = msg['path']! as String;
+        final expectedData = msg['expected'] as TransferableTypedData?;
+        final expected = expectedData == null
+            ? null
+            : DesignFileRevision(expectedData.materialize().asUint8List());
+        final bytes = utf8.encode(jsonEncode(msg['json']));
+        atomicWrite(File(path), bytes, expected: expected);
+        replyPort.send(<String, Object?>{
+          'id': id,
+          'ok': true,
+          'result': TransferableTypedData.fromList([Uint8List.fromList(bytes)]),
+        });
+        return false;
+      case 'matchesRevision':
+        final path = msg['path']! as String;
+        final expectedData = msg['expected']! as TransferableTypedData;
+        final expected = DesignFileRevision(
+          expectedData.materialize().asUint8List(),
+        );
+        replyPort.send(<String, Object?>{
+          'id': id,
+          'ok': true,
+          'result': expected.matches(File(path)),
+        });
         return false;
       case 'writeString':
         final path = msg['path']! as String;
@@ -478,6 +590,19 @@ bool _handleWorkerMessage(
           'id': id,
           'ok': true,
           'result': result,
+        });
+        return false;
+      case 'readDesignWithRevision':
+        final path = msg['path']! as String;
+        final revision = DesignFileRevision.read(File(path));
+        final design = revision.decode();
+        replyPort.send(<String, Object?>{
+          'id': id,
+          'ok': true,
+          'result': <String, Object?>{
+            'design': design,
+            'bytes': TransferableTypedData.fromList([revision._bytes]),
+          },
         });
         return false;
       case 'copyFile':

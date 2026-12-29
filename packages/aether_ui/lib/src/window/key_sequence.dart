@@ -283,7 +283,7 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
   Widget build(BuildContext context) {
     final c = AetherTheme.colorsOf(context);
     final dark = c.scheme.brightness == Brightness.dark;
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final lab = AetherSurfaceLab.maybeOf(context);
     final recording = _capture.recording;
     final focused = widget.enabled && (_focus.hasFocus || recording);

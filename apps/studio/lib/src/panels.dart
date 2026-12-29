@@ -71,9 +71,16 @@ String fmt(Object? v) => v is double
     : v.toString();
 
 class PropertyField extends StatefulWidget {
-  const PropertyField(this.value, this.commit, {super.key, this.hint});
+  const PropertyField(
+    this.value,
+    this.commit, {
+    super.key,
+    this.hint,
+    this.enabled = true,
+  });
   final String value;
   final String? hint;
+  final bool enabled;
   final ValueChanged<String> commit;
   @override
   State<PropertyField> createState() => _FieldState();
@@ -120,6 +127,7 @@ class _FieldState extends State<PropertyField> {
   @override
   Widget build(BuildContext context) => AetherTextField(
     controller: controller,
+    enabled: widget.enabled,
     hintText: widget.hint,
     size: small,
     focusNode: focus,
@@ -261,87 +269,10 @@ extension _Panels on _StudioState {
               leadingIcon: I.search,
               clearable: true,
               hintText: '搜索图层',
-              onChanged: (_) => update(() {}),
+              onChanged: (_) => update(() => layerRangeAnchor = null),
             ),
           ),
-          Expanded(
-            child: ListView(
-              children: [
-                for (final l in e.page.layers.reversed)
-                  if (layerFilter.text.trim().isEmpty ||
-                      l.name.toLowerCase().contains(
-                        layerFilter.text.trim().toLowerCase(),
-                      ) ||
-                      catalog[l.type]!.title.contains(layerFilter.text.trim()))
-                    Material(
-                      color: e.visible.selection.contains(l.id)
-                          ? c.primaryContainer
-                          : Colors.transparent,
-                      child: InkWell(
-                        onTap: () => guard(() {
-                          final prev = e.current.selection;
-                          e.select(
-                            HardwareKeyboard.instance.isShiftPressed
-                                ? (prev.contains(l.id)
-                                      ? prev.difference({l.id})
-                                      : {...prev, l.id})
-                                : {l.id},
-                            individual: true,
-                          );
-                        }),
-                        onSecondaryTapDown: (d) {
-                          guard(() => e.select([l.id]));
-                          canvasMenu(d.globalPosition);
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
-                          child: Row(
-                            children: [
-                              AetherIcon(
-                                l.group == ''
-                                    ? catalog[l.type]!.icon
-                                    : I.layers,
-                                size: 16,
-                                color: c.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: Text(
-                                  l.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: l.hidden ? c.outline : c.onSurface,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                              if (l.flag('aiLocked'))
-                                AetherIcon(
-                                  I.shield,
-                                  color: c.primary,
-                                  size: 13,
-                                ),
-                              tool(
-                                l.hidden ? I.visibilityOff : I.visibility,
-                                l.hidden ? '显示' : '隐藏',
-                                l.locked
-                                    ? null
-                                    : () => patch({'hidden': !l.hidden}, l),
-                              ),
-                              tool(
-                                l.locked ? I.lock : I.lockOpen,
-                                l.locked ? '解锁' : '锁定',
-                                () => patch({'locked': !l.locked}, l),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-              ],
-            ),
-          ),
+          Expanded(child: layersList()),
           if (e.selected.isNotEmpty)
             strip([
               tool(
@@ -359,6 +290,316 @@ extension _Panels on _StudioState {
             ]),
         ],
       ],
+    );
+  }
+
+  Widget layersList() {
+    final query = layerFilter.text.trim().toLowerCase();
+    final layers = e.page.layers.reversed
+        .where(
+          (l) =>
+              query.isEmpty ||
+              l.name.toLowerCase().contains(query) ||
+              l.type.toLowerCase().contains(query) ||
+              catalog[l.type]!.title.toLowerCase().contains(query) ||
+              (l.p.containsKey('text') &&
+                  l.s('text').toLowerCase().contains(query)),
+        )
+        .toList();
+    if (layers.isEmpty) {
+      return Center(
+        child: Text(
+          query.isEmpty ? '暂无图层' : '没有匹配的图层',
+          style: TextStyle(color: c.onSurfaceVariant, fontSize: 12),
+        ),
+      );
+    }
+    final all = e.page.layers.reversed.toList();
+    final indexById = {for (var i = 0; i < all.length; i++) all[i].id: i};
+    final groups = <String, List<Layer>>{};
+    for (final l in all) {
+      if (l.group.isNotEmpty) (groups[l.group] ??= []).add(l);
+    }
+    // Only combine contiguous groups into a tree entry. Noncontiguous
+    // group members remain in their true paint order instead of suggesting
+    // that unrelated layers are above/below them.
+    final contiguous = <String>{};
+    for (final entry in groups.entries) {
+      final members = entry.value;
+      if (members.length > 1 &&
+          indexById[members.last.id]! - indexById[members.first.id]! ==
+              members.length - 1) {
+        contiguous.add(entry.key);
+      }
+    }
+    final rows =
+        <
+          ({
+            String key,
+            Layer layer,
+            List<Layer> members,
+            bool header,
+            bool child,
+          })
+        >[];
+    for (final l in layers) {
+      final group = l.group;
+      if (query.isEmpty && contiguous.contains(group)) {
+        final members = groups[group]!;
+        if (l.id == members.first.id) {
+          rows.add((
+            key: 'layer-group-$group',
+            layer: l,
+            members: members,
+            header: true,
+            child: false,
+          ));
+        }
+        if (collapsedLayerGroups.contains((e.page.id, group))) continue;
+        rows.add((
+          key: 'layer-${l.id}',
+          layer: l,
+          members: [l],
+          header: false,
+          child: true,
+        ));
+      } else {
+        rows.add((
+          key: 'layer-${l.id}',
+          layer: l,
+          members: [l],
+          header: false,
+          child: false,
+        ));
+      }
+    }
+    final lockedGroups = <String>{
+      for (final l in all)
+        if (l.locked && l.group.isNotEmpty) l.group,
+    };
+    void selectRow(int index, bool range, bool additive) => guard(() {
+      final row = rows[index];
+      final prev = e.current.selection;
+      final ids = row.members.map((l) => l.id).toSet();
+      final anchor = layerRangeAnchor;
+      final from = anchor?.$1 == e.page.id
+          ? rows.indexWhere((r) => r.key == anchor!.$2)
+          : -1;
+      final validAnchor =
+          from >= 0 && rows[from].members.any((l) => prev.contains(l.id));
+      if (range && validAnchor) {
+        final low = from < index ? from : index;
+        final high = from > index ? from : index;
+        e.select({
+          if (additive) ...prev,
+          for (final r in rows.sublist(low, high + 1))
+            ...r.members.map((l) => l.id),
+        }, individual: true);
+      } else {
+        e.select(
+          additive
+              ? (prev.containsAll(ids)
+                    ? prev.difference(ids)
+                    : {...prev, ...ids})
+              : ids,
+          individual: true,
+        );
+        layerRangeAnchor = (e.page.id, row.key);
+      }
+    });
+    return ReorderableListView.builder(
+      buildDefaultDragHandles: false,
+      itemCount: rows.length,
+      onReorderStart: (_) => layerDragToken = e.token,
+      onReorderItem: (oldIndex, newIndex) {
+        if (layerDragToken != e.token ||
+            reviewing ||
+            e.busy ||
+            query.isNotEmpty) {
+          return;
+        }
+        if (newIndex == oldIndex) return;
+        final l = rows[oldIndex].layer;
+        final below = newIndex > oldIndex;
+        final target = rows[newIndex].layer;
+        if (l.group.isNotEmpty && l.group == target.group) return;
+        final ids = e.current.expanded([l.id]);
+        final targetIds = e.current.expanded([target.id]);
+        final stack = e.page.layers.map((l) => l.id).toList();
+        final moving = stack.where(ids.contains).toList();
+        final remaining = stack.where((id) => !ids.contains(id)).toList();
+        final insertion = below
+            ? remaining.indexWhere(targetIds.contains)
+            : remaining.lastIndexWhere(targetIds.contains) + 1;
+        remaining.insertAll(insertion, moving);
+        if (listEquals(stack, remaining)) return;
+        run('order', {
+          'ids': ids.toList(),
+          'direction': below ? 'below' : 'above',
+          'targetId': target.id,
+        }, '拖动图层排序');
+      },
+      itemBuilder: (_, index) {
+        final row = rows[index];
+        final l = row.layer;
+        final ids = row.members.map((l) => l.id).toSet();
+        final selected = e.visible.selection.containsAll(ids);
+        final partiallySelected =
+            !selected && ids.any(e.visible.selection.contains);
+        final canDrag =
+            query.isEmpty &&
+            !row.child &&
+            !reviewing &&
+            !e.busy &&
+            !l.locked &&
+            !lockedGroups.contains(l.group);
+        final collapsed = collapsedLayerGroups.contains((e.page.id, l.group));
+        // Capture modifiers at pointer-down, not at the delayed tap callback
+        // (double-click recognition can outlive the pressed modifier).
+        bool? rangeAtPress, additiveAtPress;
+        return Material(
+          key: ValueKey(row.key),
+          color: selected
+              ? c.primaryContainer
+              : partiallySelected
+              ? c.primaryContainer.withValues(alpha: 0.4)
+              : Colors.transparent,
+          child: Listener(
+            onPointerDown: (_) {
+              final keyboard = HardwareKeyboard.instance;
+              rangeAtPress = keyboard.isShiftPressed;
+              additiveAtPress =
+                  keyboard.isControlPressed || keyboard.isMetaPressed;
+            },
+            child: InkWell(
+              onTap: () {
+                final keyboard = HardwareKeyboard.instance;
+                selectRow(
+                  index,
+                  rangeAtPress ?? keyboard.isShiftPressed,
+                  additiveAtPress ??
+                      (keyboard.isControlPressed || keyboard.isMetaPressed),
+                );
+              },
+              onDoubleTap: row.header
+                  ? () => update(() {
+                      final key = (e.page.id, l.group);
+                      if (!collapsedLayerGroups.remove(key)) {
+                        collapsedLayerGroups.add(key);
+                      }
+                    })
+                  : l.locked
+                  ? null
+                  : () => unawaited(
+                      prompt('图层名称', l.name, (s) => patch({'name': s}, l)),
+                    ),
+              onSecondaryTapDown: (d) {
+                guard(() {
+                  if (!e.current.selection.containsAll(ids)) {
+                    e.select(ids, individual: true);
+                  }
+                });
+                canvasMenu(d.globalPosition);
+              },
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(row.child ? 30 : 12, 4, 4, 4),
+                child: Row(
+                  children: [
+                    if (canDrag)
+                      ReorderableDragStartListener(
+                        key: ValueKey(
+                          row.header
+                              ? 'reorder-group-${l.group}'
+                              : 'reorder-${l.id}',
+                        ),
+                        index: index,
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.grab,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 2,
+                              vertical: 6,
+                            ),
+                            child: AetherIcon(
+                              I.dragIndicator,
+                              size: 16,
+                              color: c.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (row.header)
+                      KeyedSubtree(
+                        key: ValueKey('collapse-${l.group}'),
+                        child: tool(
+                          collapsed ? I.chevronRight : I.expandMore,
+                          collapsed ? '展开组合' : '折叠组合',
+                          () => update(() {
+                            final key = (e.page.id, l.group);
+                            if (!collapsedLayerGroups.remove(key)) {
+                              collapsedLayerGroups.add(key);
+                            }
+                          }),
+                        ),
+                      ),
+                    AetherIcon(
+                      row.header || (!row.child && l.group.isNotEmpty)
+                          ? I.layers
+                          : catalog[l.type]!.icon,
+                      size: 16,
+                      color: c.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        row.header
+                            ? (e.page.flows.containsKey(l.group)
+                                  ? '自动布局'
+                                  : '组合')
+                            : l.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: !row.header && l.hidden
+                              ? c.outline
+                              : c.onSurface,
+                          fontSize: 12,
+                          fontWeight: row.header ? FontWeight.w600 : null,
+                        ),
+                      ),
+                    ),
+                    if (row.header) ...[
+                      Text(
+                        '${row.members.length}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: c.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (lockedGroups.contains(l.group))
+                        AetherIcon(I.lock, color: c.onSurfaceVariant, size: 14),
+                    ] else ...[
+                      if (l.flag('aiLocked'))
+                        AetherIcon(I.shield, color: c.primary, size: 13),
+                      tool(
+                        l.hidden ? I.visibilityOff : I.visibility,
+                        l.hidden ? '显示' : '隐藏',
+                        l.locked ? null : () => patch({'hidden': !l.hidden}, l),
+                      ),
+                      tool(
+                        l.locked ? I.lock : I.lockOpen,
+                        l.locked ? '解锁' : '锁定',
+                        () => patch({'locked': !l.locked}, l),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -493,12 +734,34 @@ extension _Panels on _StudioState {
           ],
         ),
       );
+  Widget batchToggle(String label, bool? value, ValueChanged<bool>? change) =>
+      SizedBox(
+        height: 38,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                value == null ? '$label · 混合' : label,
+                style: const TextStyle(fontSize: 13),
+              ),
+            ),
+            AetherCheckBox(
+              key: ValueKey('batch-$label'),
+              value: value,
+              tristate: true,
+              onChanged: change == null ? null : (_) => change(value != true),
+              size: small,
+            ),
+          ],
+        ),
+      );
   Widget option(
     String label,
-    String value,
+    String? value,
     List<String> items,
     ValueChanged<String> change, {
     Map<String, String>? labels,
+    bool enabled = true,
   }) {
     String display(String item) =>
         labels?[item] ?? chinese[item] ?? (item == '' ? '无' : item);
@@ -506,12 +769,14 @@ extension _Panels on _StudioState {
       label,
       AetherComboBox<String>(
         key: ValueKey('option-$label'),
+        enabled: enabled,
         items: items,
         value: value,
+        placeholder: value == null ? '多种值' : '选择',
         size: small,
         searchable: items.length > 8,
         searchHintText: '输入关键词',
-        leadingIcon: label == '图标' && value.isNotEmpty
+        leadingIcon: label == '图标' && value != null && value.isNotEmpty
             ? I.values.byName(value)
             : null,
         labelFor: display,
@@ -529,11 +794,11 @@ extension _Panels on _StudioState {
     size: small,
     onChanged: (_) {},
     onCommit: (color) => set(
-      '#' + color.toARGB32().toRadixString(16).substring(2).toUpperCase(),
+      '#${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
     ),
   );
   Widget swatches(
-    String value,
+    String? value,
     ValueChanged<String> change, {
     bool clearable = false,
   }) {
@@ -580,8 +845,9 @@ extension _Panels on _StudioState {
     String k2,
     num first,
     num second,
-    void Function(String, double) change,
-  ) {
+    void Function(String, double) change, {
+    bool enabled = true,
+  }) {
     Widget cell(String k, num n) => Expanded(
       child: Row(
         children: [
@@ -597,6 +863,7 @@ extension _Panels on _StudioState {
               fmt(n),
               (v) => guard(() => change(k, AetherNumericParser.parse(v))),
               key: ValueKey(k),
+              enabled: enabled,
             ),
           ),
         ],
@@ -610,22 +877,45 @@ extension _Panels on _StudioState {
     );
   }
 
-  Widget boundsFields(Rect initial,void Function(String,double) change){
-    return ValueListenableBuilder<Rect?>(valueListenable:liveBounds,builder:(_,live,_){
-      final r=live??initial;
-      return Column(children:[
-        pair('X','Y',r.left,r.top,change),
-        pair('W','H',r.width,r.height,change),
-      ]);
-    });
+  Widget boundsFields(
+    Rect initial,
+    void Function(String, double) change, {
+    bool positionEditable = true,
+  }) {
+    return ValueListenableBuilder<Rect?>(
+      valueListenable: liveBounds,
+      builder: (_, live, _) {
+        final r = live ?? initial;
+        return Column(
+          children: [
+            pair('X', 'Y', r.left, r.top, change, enabled: positionEditable),
+            pair('W', 'H', r.width, r.height, change),
+          ],
+        );
+      },
+    );
   }
 
   Widget inspector() {
     final page = e.page;
     final layers = e.selected;
     final l = layers.length == 1 ? layers.first : null;
+    final ids = layers.map((layer) => layer.id).toList();
+    final sortedIds = [...ids]..sort();
+    // Text controllers and sliders must not be recycled for a different batch.
+    void setProtection(String key, bool value) {
+      if (e.current.pageId != page.id ||
+          !setEquals(ids.toSet(), e.current.selection)) {
+        return;
+      }
+      run('patch', {
+        'ids': ids,
+        'props': {key: value},
+      }, '修改保护');
+    }
+
     return ListView(
-      key: ValueKey(l?.id ?? page.id),
+      key: ValueKey('${page.id}:${sortedIds.join(',')}'),
       controller: paneScroll,
       padding: const EdgeInsets.fromLTRB(16, 15, 16, 30),
       children: [
@@ -639,7 +929,9 @@ extension _Panels on _StudioState {
             Expanded(
               child: Text(
                 l == null
-                    ? (layers.isEmpty ? '画布设置' : '${unitCount} 对象 · ${layers.length} 层')
+                    ? (layers.isEmpty
+                          ? '画布设置'
+                          : '$unitCount 对象 · ${layers.length} 层')
                     : catalog[l.type]!.title,
                 style: const TextStyle(
                   fontSize: 15,
@@ -743,7 +1035,45 @@ extension _Panels on _StudioState {
             heading('图层名称'),
             PropertyField(l.name, (v) => patch({'name': v}, l)),
             heading('位置与尺寸'),
-            boundsFields(l.rect,(k,v)=>patch({k.toLowerCase():v},l)),
+            boundsFields(
+              l.rect,
+              (k, v) => patch({k.toLowerCase(): v}, l),
+              positionEditable: !page.flows.containsKey(l.group),
+            ),
+            if (page.flows[l.group] case final FlowLayout flow) ...[
+              Text(
+                '自动布局 · 第 ${flow.members.indexOf(l.id) + 1}/${flow.members.length} 项',
+                style: TextStyle(fontSize: 11, color: c.onSurfaceVariant),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: button(
+                      '成员前移',
+                      canReorderFlow(page, flow) &&
+                              flow.members.indexOf(l.id) > 0
+                          ? () => moveFlowChild(l.id, -1)
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: button(
+                      '成员后移',
+                      canReorderFlow(page, flow) &&
+                              flow.members.indexOf(l.id) <
+                                  flow.members.length - 1
+                          ? () => moveFlowChild(l.id, 1)
+                          : null,
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                '拖动子项或按布局方向键调整顺序。Alt+单击选中组内子项。',
+                style: TextStyle(fontSize: 11, color: c.onSurfaceVariant),
+              ),
+            ],
             const SizedBox(height: 10),
             line(),
             heading('组件属性'),
@@ -761,6 +1091,11 @@ extension _Panels on _StudioState {
               'color',
               'tone',
               'font',
+              'align',
+              'variant',
+              'border',
+              'stroke',
+              'strokeWidth',
               'radius',
               'pill',
               'bold',
@@ -770,6 +1105,8 @@ extension _Panels on _StudioState {
               'underline',
               'tracking',
               'lineHeight',
+              'anchorX',
+              'anchorY',
             ])
               if (layers.every((i) => i.p.containsKey(k)))
                 property(layers.first, k, multi: true),
@@ -778,11 +1115,26 @@ extension _Panels on _StudioState {
           line(),
           heading('保护'),
           for (final key in protections)
-            toggleRow(
-              chinese[key]!,
-              layers.every((l) => l.flag(key)),
-              (v) => patch({key: v}),
-            ),
+            if (layers.length > 1)
+              batchToggle(
+                chinese[key]!,
+                layers.every((l) => l.flag(key))
+                    ? true
+                    : layers.every((l) => !l.flag(key))
+                    ? false
+                    : null,
+                key != 'locked' && layers.any((l) => l.locked)
+                    ? null
+                    : (v) => setProtection(key, v),
+              )
+            else
+              toggleRow(
+                chinese[key]!,
+                layers.single.flag(key),
+                key != 'locked' && layers.single.locked
+                    ? null
+                    : (v) => setProtection(key, v),
+              ),
           const SizedBox(height: 12),
           button('取消选择', () => guard(() => e.select({}))),
         ],
@@ -793,8 +1145,23 @@ extension _Panels on _StudioState {
   Widget property(Layer l, String key, {bool multi = false}) {
     final label = chinese[key] ?? key;
     final value = l.p[key];
-    final mixed=multi&&e.selected.any((other)=>other.p[key]!=value);
-    void set(Object? v) => patch({key: v}, multi ? null : l);
+    final targets = multi ? e.selected : [l];
+    final targetIds = targets.map((l) => l.id).toList();
+    final pageId = e.page.id;
+    final mixed = multi && targets.any((other) => other.p[key] != value);
+    void set(Object? v) {
+      if (e.current.pageId != pageId ||
+          !setEquals(targetIds.toSet(), e.current.selection)) {
+        return;
+      }
+      // Explicit IDs prevent a pending field commit or picker from modifying
+      // whichever unrelated layers happen to be selected when it closes.
+      run('patch', {
+        'ids': targetIds,
+        'props': {key: v},
+      }, '修改属性');
+    }
+
     if (key == 'asset') {
       return button('选择图片', () => unawaited(pickImage(l)), icon: I.image);
     }
@@ -808,10 +1175,33 @@ extension _Panels on _StudioState {
       );
     }
     final items = choices(key, l.type);
-    if (items.isNotEmpty)return option(mixed?'$label · 混合':label,l.s(key),items,set);
-    if (value is bool) return toggleRow(mixed?'$label · 混合':label, value, set);
+    if (items.isNotEmpty) {
+      final common = items
+          .where(
+            (item) => targets.every(
+              (other) => choices(key, other.type).contains(item),
+            ),
+          )
+          .toList();
+      if (common.isEmpty) return const SizedBox.shrink();
+      return option(
+        label,
+        mixed || !common.contains(l.s(key)) ? null : l.s(key),
+        common,
+        set,
+      );
+    }
+    if (value is bool) {
+      return multi
+          ? batchToggle(
+              label,
+              mixed ? null : value,
+              targets.any((l) => l.locked) ? null : set,
+            )
+          : toggleRow(label, value, l.locked ? null : set);
+    }
     final field = PropertyField(
-      mixed?'':fmt(value),
+      mixed ? '' : fmt(value),
       (v) => guard(() {
         if (value is num) {
           final result = AetherNumericParser.parse(v);
@@ -821,7 +1211,11 @@ extension _Panels on _StudioState {
         }
       }),
       key: ValueKey('prop-$key'),
-      hint: mixed?'多种值':key == 'color' ? '#RRGGBB' : null,
+      hint: mixed
+          ? '多种值'
+          : key == 'color'
+          ? '#RRGGBB'
+          : null,
     );
     if (key == 'text') {
       return Column(
@@ -837,7 +1231,13 @@ extension _Panels on _StudioState {
       return Column(
         children: [
           setting(key == 'opacity' ? '不透明度' : '数值 0–1', field),
-          _Fraction(value: l.n(key), onChange: set),
+          if (!mixed)
+            _Fraction(value: l.n(key), onChange: set)
+          else
+            Text(
+              '输入数值以统一属性',
+              style: TextStyle(fontSize: 11, color: c.onSurfaceVariant),
+            ),
         ],
       );
     }
@@ -851,16 +1251,20 @@ extension _Panels on _StudioState {
               children: [
                 Expanded(child: field),
                 const SizedBox(width: 6),
-                well(value! as String, set),
+                Tooltip(
+                  message: mixed ? '多种颜色 · 选择新颜色统一' : '选择颜色',
+                  child: well(mixed ? '' : value! as String, set),
+                ),
               ],
             ),
           ),
           const SizedBox(height: 6),
           swatches(
-            value as String,
+            mixed ? null : value as String,
             set,
             clearable:
-                key == 'stroke' || !{'panel', 'ellipse'}.contains(l.type),
+                key == 'stroke' ||
+                targets.every((l) => !{'panel', 'ellipse'}.contains(l.type)),
           ),
           const SizedBox(height: 6),
         ],
@@ -891,12 +1295,18 @@ class _FractionState extends State<_Fraction> {
   }
 
   @override
-  Widget build(BuildContext context)=>AetherSlider(
-    value:temp??widget.value,divisions:100,decimals:2,
-    onChangeStart:(_)=>dragging=true,
-    onChanged:(v){
-     if(dragging){setState(()=>temp=v);}else{widget.onChange(v);}
+  Widget build(BuildContext context) => AetherSlider(
+    value: temp ?? widget.value,
+    divisions: 100,
+    decimals: 2,
+    onChangeStart: (_) => dragging = true,
+    onChanged: (v) {
+      if (dragging) {
+        setState(() => temp = v);
+      } else {
+        widget.onChange(v);
+      }
     },
-    onChangeEnd:(_)=>finish(),
+    onChangeEnd: (_) => finish(),
   );
 }
