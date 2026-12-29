@@ -34,6 +34,14 @@ class _SplitState extends State<AetherSplitButton>
   final pressed = <int>{}, hot = <int>{};
   bool _menuOpen = false;
   int _focusedSeg = -1;
+  double _restOuter = 0, _pressedOuter = 0;
+
+  double _outerR() {
+    final p = press.value.clamp(0.0, 1.2);
+    return math.max(2.0, _restOuter + (_pressedOuter - _restOuter) * p);
+  }
+
+  BorderRadius _resolveOuterRadius() => BorderRadius.circular(_outerR());
 
   void _syncSprings() {
     final anyPressed = pressed.isNotEmpty;
@@ -103,10 +111,8 @@ class _SplitState extends State<AetherSplitButton>
         ? 1
         : 0;
 
-    double outerR() {
-      final p = press.value.clamp(0.0, 1.2);
-      return math.max(2.0, restOuter + (pressedOuter - restOuter) * p);
-    }
+    _restOuter = restOuter;
+    _pressedOuter = pressedOuter;
 
     double innerR() {
       final p = press.value.clamp(0.0, 1.2);
@@ -137,13 +143,13 @@ class _SplitState extends State<AetherSplitButton>
         }
         final activeHover = interactive && (hover || (i == 1 && _menuOpen));
         final segRadius = BorderRadius.only(
-          topLeft: Radius.circular(i == 0 ? outerR() : (down ? innerR() : 0)),
+          topLeft: Radius.circular(i == 0 ? _outerR() : (down ? innerR() : 0)),
           bottomLeft: Radius.circular(
-            i == 0 ? outerR() : (down ? innerR() : 0),
+            i == 0 ? _outerR() : (down ? innerR() : 0),
           ),
-          topRight: Radius.circular(i == 1 ? outerR() : (down ? innerR() : 0)),
+          topRight: Radius.circular(i == 1 ? _outerR() : (down ? innerR() : 0)),
           bottomRight: Radius.circular(
-            i == 1 ? outerR() : (down ? innerR() : 0),
+            i == 1 ? _outerR() : (down ? innerR() : 0),
           ),
         );
         final hoverAlpha = down || !interactive || !activeHover
@@ -155,24 +161,28 @@ class _SplitState extends State<AetherSplitButton>
             ? 0.0
             : ((outlined || text) ? .12 : .18);
         return CustomPaint(
-          painter: _Paint([press], (canvas, size) {
-            final rect = Offset.zero & size;
-            final rr = segRadius.toRRect(rect);
-            if (hoverAlpha > 0) {
-              canvas.drawRRect(
-                rr,
-                Paint()
-                  ..color = ink.fg.withValues(alpha: ink.fg.a * hoverAlpha),
-              );
-            }
-            if (scrimAlpha > 0) {
-              canvas.drawRRect(
-                rr,
-                Paint()
-                  ..color = c.scrim.withValues(alpha: c.scrim.a * scrimAlpha),
-              );
-            }
-          }),
+          painter: _Paint(
+            [press],
+            key: (segRadius, hoverAlpha, scrimAlpha, ink.fg, c.scrim),
+            (canvas, size) {
+              final rect = Offset.zero & size;
+              final rr = segRadius.toRRect(rect);
+              if (hoverAlpha > 0) {
+                canvas.drawRRect(
+                  rr,
+                  Paint()
+                    ..color = ink.fg.withValues(alpha: ink.fg.a * hoverAlpha),
+                );
+              }
+              if (scrimAlpha > 0) {
+                canvas.drawRRect(
+                  rr,
+                  Paint()
+                    ..color = c.scrim.withValues(alpha: c.scrim.a * scrimAlpha),
+                );
+              }
+            },
+          ),
           child: Container(
             height: h,
             padding: EdgeInsets.symmetric(horizontal: i == 0 ? pad : 9),
@@ -253,12 +263,13 @@ class _SplitState extends State<AetherSplitButton>
           child: AetherFocusRing(
             focused: _focusedSeg >= 0,
             invalid: w.tone == AetherTone.danger,
+            borderRadius: BorderRadius.circular(restOuter),
             radiusListenable: press,
-            radiusResolver: () => BorderRadius.circular(outerR()),
+            radiusResolver: _resolveOuterRadius,
             child: ListenableBuilder(
               listenable: press,
               builder: (_, child) {
-                final curBorder = BorderRadius.circular(outerR());
+                final curBorder = BorderRadius.circular(_outerR());
                 return AetherSurfaceBox(
                   lab: lab,
                   borderRadius: curBorder,
@@ -381,6 +392,8 @@ class _FabState extends State<_FabBody> with _Springs<_FabBody> {
   final _bg = AetherTimedColor(Colors.transparent);
   final _radius = AetherTimedScalar(0);
   bool _primed = false;
+
+  BorderRadius _resolveRadius() => BorderRadius.circular(_radius.value);
 
   @override
   void didChangeDependencies() {
@@ -511,7 +524,7 @@ class _FabState extends State<_FabBody> with _Springs<_FabBody> {
               focused: focus,
               borderRadius: BorderRadius.circular(cornerR),
               radiusListenable: _radius,
-              radiusResolver: () => BorderRadius.circular(_radius.value),
+              radiusResolver: _resolveRadius,
               child: ListenableBuilder(
                 listenable: Listenable.merge([_bg, _radius]),
                 child: bodyRow,
