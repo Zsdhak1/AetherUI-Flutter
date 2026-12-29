@@ -115,7 +115,7 @@ class _TagState extends State<AetherTag> with _Springs<AetherTag> {
     check.drive(AetherMotionTokens.tagCheck, showAutoCheck && w.checked);
     final hairline = AetherTheme.layoutOf(context).hairline;
     final rowGap = i == 0 ? 4.0 : 5.0;
-    return _Action(
+    final tagBody = _Action(
       focusNode: w.focusNode,
       excludeFromSemantics: true,
       activate: activate,
@@ -138,7 +138,7 @@ class _TagState extends State<AetherTag> with _Springs<AetherTag> {
             height: h,
             padding: EdgeInsets.only(
               left: pad,
-              right: w.onClose == null ? pad : 3,
+              right: w.onClose == null ? pad : 0,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -219,69 +219,73 @@ class _TagState extends State<AetherTag> with _Springs<AetherTag> {
                 ),
                 if (w.onClose != null) ...[
                   SizedBox(width: rowGap),
-                  Semantics(
-                    container: true,
-                    button: true,
-                    label: 'Remove ${w.label}',
-                    enabled: w.enabled,
-                    child: MouseRegion(
-                      onEnter: (_) {
-                        if (!_closeHover) setState(() => _closeHover = true);
-                      },
-                      onExit: (_) {
-                        if (_closeHover) setState(() => _closeHover = false);
-                      },
-                      child: Listener(
-                        onPointerDown: close == null
-                            ? null
-                            : (e) {
-                                if (e.buttons == kPrimaryButton &&
-                                    !_closePressed) {
-                                  setState(() => _closePressed = true);
-                                }
-                              },
-                        onPointerUp: (_) {
-                          if (_closePressed) {
-                            setState(() => _closePressed = false);
-                          }
+                  AetherTouchHitArea(
+                    minHitSize: 24,
+                    child: Semantics(
+                      button: true,
+                      label: 'Remove ${w.label}',
+                      enabled: w.enabled,
+                      child: MouseRegion(
+                        onEnter: (_) {
+                          if (!_closeHover) setState(() => _closeHover = true);
                         },
-                        onPointerCancel: (_) {
-                          if (_closePressed) {
-                            setState(() => _closePressed = false);
-                          }
+                        onExit: (_) {
+                          if (_closeHover) setState(() => _closeHover = false);
                         },
-                        child: _Action(
-                          activate: close,
-                          onDelete: close,
-                          haptic: AetherHapticStyle.selection,
-                          builder: (over, pressed, focused) => AetherFocusRing(
-                            focused: focused,
-                            invalid: w.tone == AetherTone.danger,
-                            borderRadius: BorderRadius.circular(h),
-                            child: AetherStateLayer(
-                              hovered: over,
-                              pressed: pressed,
-                              color: fg,
-                              borderRadius: BorderRadius.circular(h),
-                              child: SizedBox.square(
-                                dimension: h - 4,
-                                child: Center(
-                                  child: Transform.scale(
-                                    scale: pressed ? .86 : 1.0,
-                                    child: AetherIcon(
-                                      AetherIcons.close,
-                                      size: glyph,
-                                      color: fg,
+                        child: Listener(
+                          onPointerDown: close == null
+                              ? null
+                              : (e) {
+                                  if (e.buttons == kPrimaryButton &&
+                                      !_closePressed) {
+                                    setState(() => _closePressed = true);
+                                  }
+                                },
+                          onPointerUp: (_) {
+                            if (_closePressed) {
+                              setState(() => _closePressed = false);
+                            }
+                          },
+                          onPointerCancel: (_) {
+                            if (_closePressed) {
+                              setState(() => _closePressed = false);
+                            }
+                          },
+                          child: _Action(
+                            activate: close,
+                            onDelete: close,
+                            haptic: AetherHapticStyle.selection,
+                            builder: (over, pressed, focused) =>
+                                AetherFocusRing(
+                                  focused: focused,
+                                  invalid: w.tone == AetherTone.danger,
+                                  borderRadius: BorderRadius.circular(h),
+                                  child: AetherStateLayer(
+                                    hovered: over,
+                                    pressed: pressed,
+                                    color: fg,
+                                    borderRadius: BorderRadius.circular(h),
+                                    child: SizedBox.square(
+                                      dimension: h - 4,
+                                      child: Center(
+                                        child: Transform.scale(
+                                          scale: pressed ? .86 : 1.0,
+                                          child: AetherIcon(
+                                            AetherIcons.close,
+                                            size: glyph,
+                                            color: fg,
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
+                  SizedBox(width: h < 24 ? 4 : 3),
                 ],
               ],
             ),
@@ -314,5 +318,7 @@ class _TagState extends State<AetherTag> with _Springs<AetherTag> {
         );
       },
     );
+    if (activate == null && close == null) return tagBody;
+    return AetherTouchHitArea(minHitSize: 24, child: tagBody);
   }
 }

@@ -9,6 +9,7 @@ import '../theme/theme.dart';
 import '../tokens/typography.dart';
 import 'icon.dart';
 import 'state_layer.dart';
+import 'touch_hit_area.dart';
 
 class AetherText extends StatefulWidget {
   const AetherText(
@@ -88,34 +89,28 @@ class _AetherTextState extends State<AetherText> {
             maxLines: w.maxLines,
           );
     if (!w.copyable) return textWidget;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Flexible(
-          child: Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: textWidget,
+    return AetherTouchHitArea(
+      minHitSize: 24,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: textWidget,
+            ),
           ),
-        ),
-        SizedBox.square(
-          dimension: 20,
-          child: Semantics(
-            button: true,
-            label: _copiedRecently ? 'Copied' : 'Copy',
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              onEnter: (_) => setState(() => _hovered = true),
-              onExit: (_) => setState(() {
-                _hovered = false;
-                _pressed = false;
-              }),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapDown: (_) => setState(() => _pressed = true),
-                onTapUp: (_) => setState(() => _pressed = false),
-                onTapCancel: () => setState(() => _pressed = false),
-                onTap: _copy,
+          AetherTouchHitArea(
+            minHitSize: 24,
+            onTap: _copy,
+            onHover: (hovered) => setState(() => _hovered = hovered),
+            onPressedChanged: (pressed) => setState(() => _pressed = pressed),
+            child: Semantics(
+              button: true,
+              label: _copiedRecently ? 'Copied' : 'Copy',
+              child: SizedBox.square(
+                dimension: 20,
                 child: AetherStateLayer(
                   hovered: _hovered,
                   pressed: _pressed,
@@ -136,8 +131,9 @@ class _AetherTextState extends State<AetherText> {
               ),
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: 2),
+        ],
+      ),
     );
   }
 }

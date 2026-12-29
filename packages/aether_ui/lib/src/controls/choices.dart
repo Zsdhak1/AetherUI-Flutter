@@ -225,7 +225,7 @@ class _ChoiceState extends State<_Choice> with _Springs<_Choice> {
       w.radio ? AetherMotionTokens.radioDot : AetherMotionTokens.checkboxCheck,
       active,
     );
-    return MergeSemantics(
+    final choice = MergeSemantics(
       child: Semantics(
         enabled: enabled,
         checked: w.value == true,
@@ -410,6 +410,8 @@ class _ChoiceState extends State<_Choice> with _Springs<_Choice> {
         ),
       ),
     );
+    if (w.label != null || w.description != null) return choice;
+    return AetherTouchHitArea(minHitSize: 24, child: choice);
   }
 }
 
