@@ -9,6 +9,14 @@ import 'package:material_ui/material_ui.dart';
 import 'snapping.dart';
 
 typedef Submit = void Function(List<Json>, String);
+
+bool canReorderFlow(Sheet page, FlowLayout flow) {
+  final ids = flow.members.toSet();
+  final members = page.layers.where((l) => ids.contains(l.id));
+  return members.length == flow.members.length &&
+      members.every((l) => !l.locked && !l.flag('lockBounds') && !l.hidden);
+}
+
 List<Offset> handles(Rect r) => [
   r.topLeft,
   r.topCenter,
@@ -34,6 +42,7 @@ class Artboard extends StatefulWidget {
     required this.snap,
     required this.hand,
     this.referenceId,
+    this.pageCameras,
     this.onBounds,
   });
   final Editor editor;
@@ -45,6 +54,7 @@ class Artboard extends StatefulWidget {
   final ValueChanged<double> onZoom;
   final bool grid, snap, hand;
   final String? referenceId;
+  final Map<String, ({double? scale, Offset pan})>? pageCameras;
   final ValueChanged<Rect?>? onBounds;
   @override
   State<Artboard> createState() => ArtboardState();
@@ -54,6 +64,10 @@ class ArtboardState extends State<Artboard> {
   Editor get e => widget.editor;
   Offset pan = Offset.zero, origin = Offset.zero;
   double zoom = 1, fit = 1;
+  // Null means responsive fit-to-page; a manual zoom is absolute so changing
+  // the inspector/window width does not silently change the design magnification.
+  double? absoluteScale;
+  double? trackpadStartScale;
   Size viewport = Size.zero;
   Offset? down, last, marqueeEnd;
   Offset? contextPoint;
@@ -61,6 +75,10 @@ class ArtboardState extends State<Artboard> {
   Set<String> initialSelection = {};
   bool pressedSelected = false;
   String? pressId;
+  String? flowDragMember;
+  FlowLayout? flowDrag;
+  List<String>? flowOrder;
+  bool flowDragMoved = false, individualPress = false;
   List<GapMark> measurements = [];
   SnapEngine? guides;
   Rect? dragBox;
@@ -139,6 +157,11 @@ class ArtboardState extends State<Artboard> {
       initialSelection = {};
       pressedSelected = false;
       pressId = null;
+      flowDragMember = null;
+      flowDrag = null;
+      flowOrder = null;
+      flowDragMoved = false;
+      individualPress = false;
     });
   }
 
@@ -153,9 +176,18 @@ class ArtboardState extends State<Artboard> {
         .clamp(.05, 5.0)
         .toDouble();
     setState(() {
+      absoluteScale = z;
       zoom = z / fit;
       pan = (e.page.size.center(Offset.zero) - r.center) * z;
     });
+  }
+
+  void centerSelection() {
+    final r = selection;
+    if (r == null) return;
+    setState(
+      () => pan = (e.page.size.center(Offset.zero) - r.center) * zoom * fit,
+    );
   }
 
   int? pointer;
@@ -170,24 +202,36 @@ class ArtboardState extends State<Artboard> {
     setState(() {
       pan = Offset.zero;
       zoom = 1;
+      absoluteScale = null;
     });
   }
 
-  void scaleBy(double factor, [Offset? position]) {
+  void scaleBy(double factor, [Offset? position]) =>
+      setScale(zoom * fit * factor, position: position);
+
+  void setScale(
+    double scale, {
+    Offset? position,
+    Offset translation = Offset.zero,
+  }) {
+    if (dragging || !scale.isFinite || scale <= 0) return;
     final page = e.page.size;
     final old = zoom * fit;
-    final next = (old * factor)
-        .clamp(math.min(.1, fit), math.max(5.0, fit))
-        .toDouble();
+    final next = scale.clamp(math.min(.05, fit), math.max(5.0, fit)).toDouble();
     final center = position ?? viewport.center(Offset.zero);
+    final viewportCenter = viewport.center(Offset.zero);
+    final pageCenter = page.center(Offset.zero);
+    final oldOrigin = viewportCenter - pageCenter * old + pan;
+    final anchor = (center - oldOrigin) / old;
     setState(() {
-      final anchor = (center - origin) / old;
+      absoluteScale = next;
       zoom = next / fit;
       pan =
-          center -
+          center +
+          translation -
           anchor * next -
-          viewport.center(Offset.zero) +
-          page.center(Offset.zero) * next;
+          viewportCenter +
+          pageCenter * next;
     });
   }
 
@@ -200,8 +244,22 @@ class ArtboardState extends State<Artboard> {
         .reduce((a, b) => a.expandToInclude(b));
   }
 
-  bool get frozen =>
-      e.selected.any((l) => l.locked || l.flag('lockBounds') || l.hidden);
+  bool get frozen {
+    final affected = e.current.expanded(e.visible.selection);
+    return e.page.layers.any(
+      (l) =>
+          affected.contains(l.id) &&
+          (e.visible.selection.contains(l.id) ||
+              e.page.flows.containsKey(l.group)) &&
+          (l.locked || l.flag('lockBounds') || l.hidden),
+    );
+  }
+
+  bool get partialFlow => e.page.flows.values.any(
+    (flow) =>
+        flow.members.any(e.visible.selection.contains) &&
+        !flow.members.every(e.visible.selection.contains),
+  );
   MouseCursor hover = SystemMouseCursors.basic;
   void hoverAt(PointerHoverEvent event) {
     final point = toPage(event.localPosition);
@@ -228,11 +286,12 @@ class ArtboardState extends State<Artboard> {
         .where((l) => !l.hidden && !l.locked && l.rect.contains(point))
         .firstOrNull;
     final id = e.visible.selection.contains(hit?.id) ? null : hit?.id;
-    if (next != hover || id != hoverId)
+    if (next != hover || id != hoverId) {
       setState(() {
         hover = next;
         hoverId = id;
       });
+    }
   }
 
   void start(PointerDownEvent event) {
@@ -242,6 +301,11 @@ class ArtboardState extends State<Artboard> {
     initialPan = pan;
     initialSelection = {...e.current.selection};
     pressedSelected = false;
+    individualPress = false;
+    flowDragMember = null;
+    flowDrag = null;
+    flowOrder = null;
+    flowDragMoved = false;
     shiftToggle = false;
     deferredDoubleClick = null;
     pressId = null;
@@ -275,16 +339,25 @@ class ArtboardState extends State<Artboard> {
       if (handle < 0) {
         if (hit != null) {
           final already = e.current.selection.contains(hit.id);
+          individualPress =
+              keys.isAltPressed &&
+              !additive &&
+              !ctrl &&
+              event.buttons == kPrimaryButton &&
+              e.page.flows.containsKey(hit.group);
           pressId = hit.id;
           pressedSelected = already;
           shiftToggle =
               already && additive && !ctrl && event.buttons == kPrimaryButton;
-          if (!already) {
+          if (individualPress) {
+            e.select([hit.id], individual: true);
+          } else if (!already) {
             e.select({if (additive) ...e.current.selection, hit.id});
           }
           final now = DateTime.now();
           if (!ctrl &&
               !additive &&
+              !individualPress &&
               clicked == hit.id &&
               lastClick != null &&
               lastClickPosition != null &&
@@ -294,7 +367,11 @@ class ArtboardState extends State<Artboard> {
               !hit.locked) {
             deferredDoubleClick = hit.id;
           }
-          clicked = ctrl || additive || event.buttons != kPrimaryButton
+          clicked =
+              ctrl ||
+                  additive ||
+                  individualPress ||
+                  event.buttons != kPrimaryButton
               ? null
               : hit.id;
           lastClick = now;
@@ -313,6 +390,20 @@ class ArtboardState extends State<Artboard> {
     }
     if (!boxing && !panning && e.selected.isNotEmpty) {
       dragBox = bounds(e.selected);
+      if (handle < 0 &&
+          !ctrl &&
+          !additive &&
+          event.buttons == kPrimaryButton &&
+          e.selected.length == 1 &&
+          e.selected.single.id == pressId) {
+        final layer = e.selected.single;
+        final flow = e.page.flows[layer.group];
+        if (flow != null && canReorderFlow(e.page, flow)) {
+          flowDrag = flow;
+          flowDragMember = layer.id;
+          flowOrder = flow.members;
+        }
+      }
       guides = SnapEngine(e.page.size, [
         for (final l in e.page.layers)
           if (!l.hidden &&
@@ -338,14 +429,49 @@ class ArtboardState extends State<Artboard> {
     }
     final pos = toPage(loc);
     var delta = pos - down!;
-    if (changes.isEmpty && delta.distance * fit * zoom < 2) return;
+    if (!flowDragMoved && changes.isEmpty && delta.distance * fit * zoom < 2) {
+      return;
+    }
     clicked = null;
     vx = hy = null;
     if (boxing) {
       setState(() => marqueeEnd = pos);
       return;
     }
-    if (frozen || e.selected.isEmpty) return;
+    if (flowDrag != null && flowDragMember != null) {
+      final flow = flowDrag!;
+      final member = flowDragMember!;
+      final byId = {for (final l in e.page.layers) l.id: l.rect};
+      final row = flow.axis == 'row';
+      final movedCenter = byId[member]!.center + delta;
+      final position = row ? movedCenter.dx : movedCenter.dy;
+      final order = flow.members.where((id) => id != member).toList();
+      var index = 0;
+      for (final id in order) {
+        final center = byId[id]!.center;
+        if (position > (row ? center.dx : center.dy)) index++;
+      }
+      order.insert(index, member);
+      final changed = order.indexed.any(
+        (item) => item.$2 != flow.members[item.$1],
+      );
+      final previewFlow = FlowLayout(
+        axis: flow.axis,
+        gap: flow.gap,
+        cross: flow.cross,
+        members: order,
+      );
+      setState(() {
+        flowDragMoved = true;
+        flowOrder = order;
+        changes = changed ? flowRects(e.page, previewFlow) : {};
+      });
+      widget.onBounds?.call(selection);
+      return;
+    }
+    if (frozen || e.selected.isEmpty || (partialFlow && handle < 0 && !ctrl)) {
+      return;
+    }
     final box = dragBox!;
     final keyboard = HardwareKeyboard.instance;
     final snapping = widget.snap && !keyboard.isAltPressed;
@@ -410,12 +536,8 @@ class ArtboardState extends State<Artboard> {
         );
       }
     }
-    final minW = e.selected
-        .map((l) => box.width * 4 / l.rect.width)
-        .reduce(math.max);
-    final minH = e.selected
-        .map((l) => box.height * 4 / l.rect.height)
-        .reduce(math.max);
+    final minimum = minimumBounds(e.selected, box, e.page.flows);
+    final minW = minimum.width, minH = minimum.height;
     if (dest.width < minW || dest.height < minH) {
       final w = math.max(minW, dest.width), h = math.max(minH, dest.height);
       dest = Rect.fromLTWH(
@@ -426,8 +548,32 @@ class ArtboardState extends State<Artboard> {
       );
       vx = hy = null;
     }
-    setState(() => changes = transformBounds(e.selected, box, dest));
-    widget.onBounds?.call(dest);
+    final proposed = transformBounds(
+      e.selected,
+      box,
+      dest,
+      flows: e.page.flows,
+    );
+    if (!(ctrl && handle < 0) && e.page.flows.isNotEmpty) {
+      final byId = {for (final l in e.page.layers) l.id: l.rect};
+      for (final flow in e.page.flows.values) {
+        final count = flow.members
+            .where((id) => proposed.containsKey(id) && proposed[id] != byId[id])
+            .length;
+        if (count == 0) continue;
+        final origin = count < flow.members.length
+            ? flow.members
+                  .map((id) => byId[id]!)
+                  .reduce((a, b) => a.expandToInclude(b))
+                  .topLeft
+            : null;
+        proposed.addAll(
+          flowRects(e.page, flow, origin: origin, overrides: proposed),
+        );
+      }
+    }
+    setState(() => changes = proposed);
+    widget.onBounds?.call(selection ?? dest);
   }
 
   void finish(PointerEvent event) {
@@ -444,6 +590,19 @@ class ArtboardState extends State<Artboard> {
         for (final l in e.page.layers)
           if (!l.hidden && !l.locked && rect.overlaps(l.rect)) l.id,
       });
+    } else if (flowDragMoved && flowDrag != null) {
+      final flow = flowDrag!;
+      final order = flowOrder!;
+      if (order.indexed.any((item) => item.$2 != flow.members[item.$1])) {
+        widget.submit([
+          {
+            'op': 'flow',
+            'action': 'set',
+            'ids': flow.members,
+            'members': order,
+          },
+        ], '自动布局排序');
+      }
     } else if (changes.isNotEmpty) {
       final moved =
           changes[e.selected.first.id]!.topLeft - e.selected.first.rect.topLeft;
@@ -461,8 +620,9 @@ class ArtboardState extends State<Artboard> {
                 'props': geometry(changes[l.id]!),
               },
         ];
-        if (commands.isNotEmpty)
+        if (commands.isNotEmpty) {
           widget.submit(commands, handle < 0 ? '移动' : '缩放');
+        }
       }
     } else if (handle < 0 && pressId != null && !panning) {
       if (deferredDoubleClick == pressId) {
@@ -478,7 +638,11 @@ class ArtboardState extends State<Artboard> {
               ? initialSelection.difference(e.current.expanded([pressId!]))
               : {...initialSelection, pressId!},
         );
-      } else if (pressedSelected && !additive) {
+      } else if (pressedSelected &&
+          !additive &&
+          !individualPress &&
+          !(e.selected.length == 1 &&
+              e.page.flows.containsKey(e.selected.single.group))) {
         e.select([pressId!]);
       }
     }
@@ -496,8 +660,20 @@ class ArtboardState extends State<Artboard> {
     builder: (context, limits) {
       final page = e.page;
       if (activePage != page.id) {
+        final remembered = widget.pageCameras?[page.id];
         zoom = 1;
-        pan = Offset.zero;
+        absoluteScale = remembered?.scale;
+        trackpadStartScale = null;
+        pan = remembered?.pan ?? Offset.zero;
+        // Pointer/click history is local to one page.
+        lastClick = null;
+        clicked = null;
+        hoverId = null;
+        deferredDoubleClick = null;
+        lastClickPosition = null;
+        dropRect = null;
+        dropAt = null;
+        contextPoint = null;
         activePage = page.id;
       }
       viewport = limits.biggest;
@@ -508,7 +684,11 @@ class ArtboardState extends State<Artboard> {
           (viewport.height - 80) / page.height,
         ),
       );
+      if (absoluteScale != null) zoom = absoluteScale! / fit;
       final s = fit * zoom;
+      if (e.pending == null) {
+        widget.pageCameras?[page.id] = (scale: absoluteScale, pan: pan);
+      }
       origin =
           viewport.center(Offset.zero) -
           page.size.center(Offset.zero) * s +
@@ -570,16 +750,29 @@ class ArtboardState extends State<Artboard> {
             onPointerMove: drag,
             onPointerUp: finish,
             onPointerCancel: finish,
+            onPointerPanZoomStart: (_) {
+              if (!dragging) trackpadStartScale = zoom * fit;
+            },
+            onPointerPanZoomUpdate: (event) {
+              final start = trackpadStartScale;
+              if (start == null || dragging) return;
+              setScale(
+                start * event.scale,
+                position: event.localPosition,
+                translation: event.panDelta,
+              );
+            },
+            onPointerPanZoomEnd: (_) => trackpadStartScale = null,
             onPointerSignal: (event) {
               if (dragging) return;
               if (event is PointerScrollEvent) {
+                final dx = event.scrollDelta.dx, dy = event.scrollDelta.dy;
                 if (HardwareKeyboard.instance.isShiftPressed) {
-                  setState(() => pan -= Offset(event.scrollDelta.dy, 0));
+                  setState(() => pan -= Offset(dx + dy, 0));
+                } else if (dy == 0) {
+                  if (dx != 0) setState(() => pan -= Offset(dx, 0));
                 } else {
-                  scaleBy(
-                    event.scrollDelta.dy > 0 ? .9 : 1 / .9,
-                    event.localPosition,
-                  );
+                  scaleBy(dy > 0 ? .9 : 1 / .9, event.localPosition);
                 }
               }
             },
@@ -644,6 +837,9 @@ class ArtboardState extends State<Artboard> {
                         measure: measurements,
                         dragging: changes.isNotEmpty,
                         copying: copying,
+                        flowPosition: flowDragMoved && flowOrder != null
+                            ? '排列 ${flowOrder!.indexOf(flowDragMember!) + 1} / ${flowOrder!.length}'
+                            : null,
                         refBox: referenceBox == null
                             ? null
                             : project(referenceBox),
@@ -676,6 +872,7 @@ class _Guides extends CustomPainter {
     required this.measure,
     required this.dragging,
     required this.copying,
+    this.flowPosition,
     required this.refBox,
     required this.hover,
     required this.ghost,
@@ -688,6 +885,7 @@ class _Guides extends CustomPainter {
   final Color color;
   final List<GapMark> measure;
   final bool dragging, copying;
+  final String? flowPosition;
   final Rect? refBox, hover, ghost;
   String display(double n) =>
       n.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
@@ -779,7 +977,7 @@ class _Guides extends CustomPainter {
       canvas.drawRect(r, p..color = color.withValues(alpha: .62));
     }
     p.color = color;
-    if (refBox != null && !dragging)
+    if (refBox != null && !dragging) {
       canvas.drawRect(
         refBox!,
         Paint()
@@ -787,6 +985,7 @@ class _Guides extends CustomPainter {
           ..strokeWidth = 2
           ..style = PaintingStyle.stroke,
       );
+    }
     if (box case final Rect b) {
       canvas.drawRect(b, p);
       if (!locked) {
@@ -803,18 +1002,20 @@ class _Guides extends CustomPainter {
     }
     p.color = const Color(0xffff4a9b);
     p.strokeWidth = 1;
-    if (x != null)
+    if (x != null) {
       canvas.drawLine(
         Offset(x!, math.max(0, page.top)),
         Offset(x!, math.min(size.height, page.bottom)),
         p,
       );
-    if (y != null)
+    }
+    if (y != null) {
       canvas.drawLine(
         Offset(math.max(0, page.left), y!),
         Offset(math.min(size.width, page.right), y!),
         p,
       );
+    }
     for (final m in measure) {
       final a = page.topLeft + m.from * scale, b = page.topLeft + m.to * scale;
       final horizontal = a.dy == b.dy;
@@ -833,6 +1034,7 @@ class _Guides extends CustomPainter {
     if (dragging && box != null) {
       final b = box!;
       final label =
+          flowPosition ??
           '${copying ? "＋  " : ""}X ${display((b.left - page.left) / scale)}   Y ${display((b.top - page.top) / scale)}    ${display(b.width / scale)} × ${display(b.height / scale)}';
       chip(
         canvas,

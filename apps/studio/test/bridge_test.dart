@@ -95,6 +95,42 @@ void main() {
         e.undo();
         await t.pumpAndSettle();
         expect(e.current.doc.encode(), original);
+        e.select(e.page.layers.take(2).map((l) => l.id));
+        await t.pumpAndSettle();
+        await t.runAsync(() async {
+          final server = StudioBridge(
+            e,
+            () async => throw StateError('no image requested'),
+            home: home,
+          );
+          await server.start();
+          try {
+            e.reviewAI = false;
+            final r = await Process.run(
+              'node',
+              ['../../tools/aether_mcp/test.mjs'],
+              environment: {...env, 'STUDIO_FLOW_TEST': '1'},
+              stdoutEncoding: utf8,
+              stderrEncoding: utf8,
+            );
+            expect(r.exitCode, 0, reason: '${r.stderr}');
+            expect(r.stdout, contains('flow review OK'));
+          } finally {
+            await server.stop();
+          }
+        });
+        await t.pumpAndSettle();
+        expect(e.pending!.page.flows.values.single.gap, 24);
+        expect(e.current.doc.encode(), original);
+        await t.tap(find.text('变更清单'));
+        await t.pumpAndSettle();
+        expect(find.textContaining('间距 24'), findsWidgets);
+        await t.tap(find.text('完成'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('放弃'));
+        await t.pumpAndSettle();
+        expect(e.pending, isNull);
+        expect(e.current.doc.encode(), original);
         draft.deleteSync();
         home.deleteSync();
         if (fallback) File(roots.first.path).deleteSync();

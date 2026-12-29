@@ -119,6 +119,14 @@ const edit=z.discriminatedUnion('op',[
  z.object({op:z.literal('patch'),ids,props}),
  z.object({op:z.literal('move'),ids,dx:z.number(),dy:z.number()}),
  z.object({op:z.literal('align'),...layout}),
+ z.object({
+   op:z.literal('flow'),ids,
+   action:z.enum(['set','detach']),
+   axis:z.enum(['row','column']).optional(),
+   cross:z.enum(['start','center','end']).optional(),
+   gap:z.number().min(0).max(4096).optional(),
+   members:z.array(id).min(2).optional().describe('Complete ordered IDs. Does not change paint order.')
+ }),
  z.object({op:z.enum(['delete','group','ungroup']),ids}),
  z.object({op:z.literal('duplicate'),ids,dx:z.number().optional(),dy:z.number().optional()}),
  z.object({op:z.literal('order'),ids,direction:z.enum(['front','back','up','down'])}),
@@ -132,7 +140,7 @@ const tools={
  get_canvas_preview:['Render active page without editor guides as a PNG image.',{}],
  validate_layout:['Check active page for overflow or overlaps.',{}],
  export_flutter:['Return Flutter source using package:aether_designer. Writes no files.',{}],
- apply_edits:['Atomic batch. Requires a fresh revision. Coordinates in page dp. A pending status means the human must accept inside Studio; never report it as applied.',{...batch,edits:z.array(edit).min(1).max(200)}],
+ apply_edits:['Atomic batch. Requires a fresh revision. Coordinates in page dp. For persistent auto-layout use flow set on one full group or multiple ungrouped layers. Flow edits always require review. A pending status means the human must accept inside Studio; never report it as applied.',{...batch,edits:z.array(edit).min(1).max(200)}],
  create_component:['Insert one component.',{...batch,...create}],
  update_properties:['Change properties of current selection or supplied IDs.',{...batch,ids,props}],
  move_resize:['Change absolute x,y,w,h of layers in dp.',{...batch,ids,x:z.number().optional(),y:z.number().optional(),w:z.number().optional(),h:z.number().optional()}],
@@ -168,7 +176,7 @@ if (isMainModule()) {
       console.log(JSON.stringify(await run(process.argv[3],JSON.parse(text)),null,2));
     }catch(err){console.error(err.message);process.exitCode=1;}
   }else{
-   const server=new McpServer({name:'aether-studio',version:'0.2.0'});
+   const server=new McpServer({name:'aether-studio',version:'0.2.1'});
    for (const [name,[description,shape]] of Object.entries(tools)){
      server.registerTool(name,{description,inputSchema:{instance:z.number().int().optional(),...shape},
        annotations:{readOnlyHint:!shape.revision,openWorldHint:false}},async args=>{

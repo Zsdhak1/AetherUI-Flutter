@@ -483,7 +483,7 @@ class AetherFloatingBar extends StatelessWidget {
     final c = AetherTheme.colorsOf(context);
     final m = AetherTheme.metricsOf(context);
     final shapes = AetherTheme.shapesOf(context);
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final dark = c.scheme.brightness == Brightness.dark;
     final h = height ?? defaultHeight(m.density);
     final radius = pill
@@ -629,10 +629,10 @@ class AetherToolBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: dark ? c.surfaceContainerHigh : c.surfaceContainer,
         borderRadius: BorderRadius.circular(shapes.md),
-        border: AetherTheme.of(context).contrastLevel >= 0.8
+        border: AetherTheme.contrastOf(context) >= 0.8
             ? Border.all(
                 color: c.outlineVariant,
-                width: AetherTheme.layoutOf(context).hairline,
+                width: AetherTheme.hairlineOf(context),
               )
             : null,
       ),

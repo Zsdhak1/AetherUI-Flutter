@@ -150,6 +150,19 @@ try{
  const list=await c.listTools();
  assert.equal(list.tools.length,13);
  const state=await call('get_document');
+ if(process.env.STUDIO_FLOW_TEST==='1'){
+   assert.equal(state.flowRequiresReview,true);
+   assert.equal(state.review,false);
+   assert.equal(state.selectedIds.length,2);
+   const request={op:'flow',action:'set',axis:'row',gap:24,cross:'center',members:state.selectedIds};
+   const reply=await call('apply_edits',{revision:state.revision,label:'提案 · 横向自动布局',edits:[request]});
+   assert.equal(reply.status,'waiting_for_user_review');
+   const proposal=await call('get_selection');
+   const flow=Object.values(proposal.flows)[0];
+   assert.equal(flow.gap,24);assert.deepEqual(flow.members,state.selectedIds);
+   assert.equal(proposal.layers[1].props.x,proposal.layers[0].props.x+proposal.layers[0].props.w+24);
+   console.log('flow review OK');
+ }else{
  assert.equal(state.review,true);
  assert.equal(state.scope,'selection');
  assert.equal(state.selectedIds.length,1);
@@ -183,5 +196,6 @@ try{
  assert.equal(pending.layers[0].props.x,selection.layers[0].props.x+6);
  await call('undo_transaction',{revision:pending.revision},true);
  console.log('13 tools, CLI, preview, authorization, scope, stale writes, review OK');
+ }
 } finally {await c.close();}
 

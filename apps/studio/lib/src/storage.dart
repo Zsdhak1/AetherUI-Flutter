@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:aether_designer/aether_designer.dart';
 
@@ -152,7 +154,51 @@ List<Directory> studioRoots({
   return result;
 }
 
-void atomicWrite(File file, List<int> bytes) {
+const maxDesignFileBytes = 40000000;
+
+/// An exact on-disk revision, including whitespace. The size limit is the
+/// same as the editor's import limit. Never infer safety from mtime alone.
+class DesignFileRevision {
+  DesignFileRevision(List<int> bytes)
+    : _bytes = Uint8List.fromList(bytes).asUnmodifiableView();
+  final Uint8List _bytes;
+
+  factory DesignFileRevision.read(File file) {
+    if (file.lengthSync() > maxDesignFileBytes) invalid('文件超过 40 MB');
+    final bytes = file.readAsBytesSync();
+    if (bytes.length > maxDesignFileBytes) invalid('文件超过 40 MB');
+    return DesignFileRevision(bytes);
+  }
+
+  Design decode() => Design.parse(jsonDecode(utf8.decode(_bytes)));
+
+  bool matches(File file) {
+    if (!file.existsSync() || file.lengthSync() != _bytes.length) return false;
+    final actual = file.readAsBytesSync();
+    if (actual.length != _bytes.length) return false;
+    for (var i = 0; i < actual.length; i++) {
+      if (actual[i] != _bytes[i]) return false;
+    }
+    return true;
+  }
+}
+
+bool sameDesignPath(String first, String second) {
+  String canonical(String value) {
+    final path = File(value).absolute.uri.normalizePath().toFilePath();
+    return Platform.isWindows ? path.toLowerCase() : path;
+  }
+
+  if (canonical(first) == canonical(second)) return true;
+  // Also recognize existing aliases/symlinks, without requiring them to exist.
+  try {
+    return FileSystemEntity.identicalSync(first, second);
+  } on FileSystemException {
+    return false;
+  }
+}
+
+void atomicWrite(File file, List<int> bytes, {DesignFileRevision? expected}) {
   _ensurePrivateDirectory(file.parent);
   if (FileSystemEntity.typeSync(file.path, followLinks: false) ==
       FileSystemEntityType.link) {
@@ -165,6 +211,11 @@ void atomicWrite(File file, List<int> bytes) {
       _chmodPosix(temp.path, '600');
     }
     temp.writeAsBytesSync(bytes, flush: true);
+    // Check again after writing the temporary bytes, immediately before
+    // replacing the destination. Never overwrite a detected external edit.
+    if (expected != null && !expected.matches(file)) {
+      invalid('文件已被外部修改或删除，请另存为其他文件');
+    }
     temp.renameSync(file.path);
   } finally {
     if (FileSystemEntity.typeSync(temp.path, followLinks: false) !=

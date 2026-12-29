@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:aether_ui/aether_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'layout.dart';
 import 'model.dart';
 
 /// The editor, PNG capture and exported screens use this same component registry.
@@ -18,6 +19,7 @@ class DesignSurface extends StatefulWidget {
     this.overrides = const {},
     this.copyPreview = false,
     this.viewport,
+    this.preloadedImages = const {},
   });
   final Design design;
   final Sheet page;
@@ -26,6 +28,7 @@ class DesignSurface extends StatefulWidget {
   final Map<String, Rect> overrides;
   final bool copyPreview;
   final Size? viewport;
+  final Map<String, ImageProvider> preloadedImages;
   @override
   State<DesignSurface> createState() => _DesignSurfaceState();
 }
@@ -55,8 +58,10 @@ class _DesignSurfaceState extends State<DesignSurface> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.page != widget.page ||
         oldWidget.design != widget.design ||
-        oldWidget.interactive != widget.interactive)
+        oldWidget.interactive != widget.interactive ||
+        oldWidget.preloadedImages != widget.preloadedImages) {
       rebuild();
+    }
   }
 
   Widget content(Layer l) => ClipRect(
@@ -68,10 +73,12 @@ class _DesignSurfaceState extends State<DesignSurface> {
           opacity: l.n('opacity'),
           child: Component(
             layer: l,
+            imageProvider: widget.preloadedImages[l.id],
             interactive: widget.interactive,
             onTap: () {
-              if (l.p.containsKey('target') && l.s('target') != '')
+              if (l.p.containsKey('target') && l.s('target') != '') {
                 widget.onNavigate?.call(l.s('target'));
+              }
               widget.onAction?.call(l.id);
             },
           ),
@@ -86,6 +93,9 @@ class _DesignSurfaceState extends State<DesignSurface> {
     final overrides = widget.overrides;
     final copyPreview = widget.copyPreview;
     final delta = Size(size.width - page.width, size.height - page.height);
+    final responsive = page.flows.isNotEmpty && size != page.size
+        ? responsiveRects(page, size)
+        : const <String, Rect>{};
     return SizedBox.fromSize(
       size: size,
       child: Theme(
@@ -106,6 +116,7 @@ class _DesignSurfaceState extends State<DesignSurface> {
                         key: ValueKey(l.id),
                         rect:
                             (copyPreview ? null : overrides[l.id]) ??
+                            responsive[l.id] ??
                             anchored(l, delta),
                         child: children[index],
                       ),
@@ -133,10 +144,12 @@ class Component extends StatefulWidget {
     required this.layer,
     this.onTap,
     this.interactive = false,
+    this.imageProvider,
   });
   final Layer layer;
   final bool interactive;
   final VoidCallback? onTap;
+  final ImageProvider? imageProvider;
   @override
   State<Component> createState() => _ComponentState();
 }
@@ -202,18 +215,33 @@ class _ComponentState extends State<Component> {
           ),
         );
       case 'ellipse':
-        final stroke=l.flag('border')?l.n('strokeWidth'):0.0;
-        return ClipOval(child:ColoredBox(color:stroke==0?color!:l.s('stroke').isEmpty?palette.outlineVariant:colorOf(l.s('stroke')),
-          child:Padding(padding:EdgeInsets.all(stroke),child:ClipOval(child:ColoredBox(color:color!)))));
+        final stroke = l.flag('border') ? l.n('strokeWidth') : 0.0;
+        return ClipOval(
+          child: ColoredBox(
+            color: stroke == 0
+                ? color!
+                : l.s('stroke').isEmpty
+                ? palette.outlineVariant
+                : colorOf(l.s('stroke')),
+            child: Padding(
+              padding: EdgeInsets.all(stroke),
+              child: ClipOval(child: ColoredBox(color: color!)),
+            ),
+          ),
+        );
       case 'panel':
         return DecoratedBox(
           decoration: BoxDecoration(
-            color:color,
+            color: color,
             borderRadius: BorderRadius.circular(l.n('radius')),
-            border:l.flag('border')?Border.all(
-              color:l.s('stroke').isEmpty?palette.outlineVariant:colorOf(l.s('stroke')),
-              width:l.n('strokeWidth'),
-            ):null,
+            border: l.flag('border')
+                ? Border.all(
+                    color: l.s('stroke').isEmpty
+                        ? palette.outlineVariant
+                        : colorOf(l.s('stroke')),
+                    width: l.n('strokeWidth'),
+                  )
+                : null,
           ),
         );
       case 'card':
@@ -234,7 +262,7 @@ class _ComponentState extends State<Component> {
           ),
         );
       case 'image':
-        if (_encoded != l.s('asset')) {
+        if (widget.imageProvider == null && _encoded != l.s('asset')) {
           _encoded = l.s('asset');
           _image = null;
           if (_encoded!.isNotEmpty) {
@@ -255,10 +283,11 @@ class _ComponentState extends State<Component> {
             ),
           ),
         );
-        return _image == null
+        final image = widget.imageProvider ?? _image;
+        return image == null
             ? placeholder
             : Image(
-                image: _image!,
+                image: image,
                 fit: BoxFit.values.byName(l.s('fit')),
                 errorBuilder: (_, _, _) => placeholder,
               );
