@@ -110,6 +110,22 @@ void main() {
               if (ratio < target) unresolved++;
               expect(ratio, greaterThanOrEqualTo(target), reason: '$fg/$bg');
             }
+            final outlineVariantMin = 3.0 + 1.5 * c;
+            for (final (role, fg, target) in [
+              ('outline', p.outline, min),
+              ('outlineVariant', p.outlineVariant, outlineVariantMin),
+            ]) {
+              for (final (bgName, bg) in [
+                ('surface', p.surface),
+                ('surfaceContainerHigh', p.surfaceContainerHigh),
+              ]) {
+                expect(
+                  AetherColorMath.contrastRatio(fg, bg),
+                  greaterThanOrEqualTo(target),
+                  reason: '$role/$bgName',
+                );
+              }
+            }
             final m = ColorScheme.fromSeed(
               seedColor: seed,
               brightness: mode,
@@ -117,7 +133,22 @@ void main() {
               contrastLevel: c,
             );
             expect(p.surface, m.surface);
-            expect(p.outline, m.outline);
+            expect(
+              p.outline,
+              AetherColorMath.ensureContrast(
+                m.outline,
+                p.surfaceContainerHigh,
+                min,
+              ),
+            );
+            expect(
+              p.outlineVariant,
+              AetherColorMath.ensureContrast(
+                m.outlineVariant,
+                p.surfaceContainerHigh,
+                outlineVariantMin,
+              ),
+            );
             expect(
               p.danger,
               AetherColorMath.ensureContrast(m.error, m.surface, min),
