@@ -252,6 +252,126 @@ void main() {
     expect(full, 1);
     expect(t.getTopLeft(row).dx, 0);
   });
+  testWidgets(
+    'swipe list item triggers metadata actions via single-pointer AetherMenu',
+    (t) async {
+      var pinned = 0;
+      var deleted = 0;
+      await t.pumpWidget(
+        app(
+          ListView(
+            children: [
+              AetherSwipeListItem(
+                leadingActions: const [Text('Pin')],
+                trailingActions: const [Text('Delete')],
+                actionsButtonLabel: 'Row actions',
+                actions: [
+                  AetherSwipeAction(
+                    label: 'Pin item',
+                    icon: AetherIcons.bookmark,
+                    leading: true,
+                    onPressed: () => pinned++,
+                  ),
+                  AetherSwipeAction(
+                    label: 'Delete item',
+                    icon: AetherIcons.delete,
+                    destructive: true,
+                    onPressed: () => deleted++,
+                  ),
+                ],
+                child: const SizedBox(height: 64, child: Text('Inbox item')),
+              ),
+            ],
+          ),
+        ),
+      );
+      final overflowBtn = find.byKey(
+        const ValueKey('aether_swipe_actions_button'),
+      );
+      expect(overflowBtn, findsOneWidget);
+      final btnSize = t.getSize(overflowBtn);
+      expect(btnSize.width, greaterThanOrEqualTo(24));
+      expect(btnSize.height, greaterThanOrEqualTo(24));
+      expect(find.bySemanticsLabel('Row actions'), findsOneWidget);
+
+      await t.tap(overflowBtn);
+      await t.pumpAndSettle();
+      expect(find.text('Pin item'), findsOneWidget);
+      expect(find.text('Delete item'), findsOneWidget);
+
+      await t.tap(find.text('Pin item'));
+      await t.pumpAndSettle();
+      expect(pinned, 1);
+      expect(deleted, 0);
+
+      await t.tap(overflowBtn);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Delete item'));
+      await t.pumpAndSettle();
+      expect(deleted, 1);
+    },
+  );
+  testWidgets(
+    'swipe list item reveals opaque leading and trailing trays via single tap',
+    (t) async {
+      await t.pumpWidget(
+        app(
+          ListView(
+            children: [
+              AetherSwipeListItem(
+                leadingActions: const [Text('Archive')],
+                trailingActions: const [Text('Remove')],
+                child: const SizedBox(height: 64, child: Text('Legacy row')),
+              ),
+            ],
+          ),
+        ),
+      );
+      final overflowBtn = find.byKey(
+        const ValueKey('aether_swipe_actions_button'),
+      );
+      await t.tap(overflowBtn);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Show trailing actions'));
+      await t.pumpAndSettle();
+      expect(find.text('Remove'), findsOneWidget);
+      expect(t.getTopLeft(find.text('Legacy row')).dx, -74);
+
+      await t.tap(overflowBtn);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Show leading actions'));
+      await t.pumpAndSettle();
+      expect(find.text('Archive'), findsOneWidget);
+      expect(t.getTopLeft(find.text('Legacy row')).dx, 74);
+    },
+  );
+  testWidgets('swipe list item toggles single-side opaque tray with one tap', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      app(
+        ListView(
+          children: [
+            AetherSwipeListItem(
+              trailingActions: const [Text('Trash')],
+              child: const SizedBox(height: 64, child: Text('Single side')),
+            ),
+          ],
+        ),
+      ),
+    );
+    final overflowBtn = find.byKey(
+      const ValueKey('aether_swipe_actions_button'),
+    );
+    await t.tap(overflowBtn);
+    await t.pumpAndSettle();
+    expect(find.text('Trash'), findsOneWidget);
+    expect(t.getTopLeft(find.text('Single side')).dx, -74);
+
+    await t.tap(overflowBtn);
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(find.text('Single side')).dx, 0);
+  });
   testWidgets('refresh arms once and settles on completion', (t) async {
     final done = Completer<void>();
     int calls = 0;
