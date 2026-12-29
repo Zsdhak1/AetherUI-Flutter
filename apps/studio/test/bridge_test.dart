@@ -140,4 +140,141 @@ void main() {
       root.deleteSync();
     },
   );
+  test('studioRoots prefers per-user POSIX roots and avoids shared /tmp/AetherStudio', () {
+    final sep = Platform.pathSeparator;
+    final linuxRoots = studioRoots(
+      environment: {
+        'XDG_RUNTIME_DIR': '/run/user/1001',
+        'XDG_STATE_HOME': '/home/alice/.state',
+        'HOME': '/home/alice',
+      },
+      temp: '/tmp',
+      operatingSystem: 'linux',
+      uid: 1001,
+    );
+    expect(linuxRoots.map((d) => d.path).toList(), [
+      '${Directory('/run/user/1001').absolute.path}${sep}AetherStudio',
+      '${Directory('/home/alice/.state').absolute.path}${sep}AetherStudio',
+      '${Directory('/home/alice').absolute.path}$sep.local${sep}state${sep}AetherStudio',
+      '${Directory('/tmp').absolute.path}${sep}AetherStudio-1001',
+    ]);
+    expect(
+      linuxRoots.any(
+        (d) => d.path == '${Directory('/tmp').absolute.path}${sep}AetherStudio',
+      ),
+      isFalse,
+    );
+
+    final linuxHomeOnly = studioRoots(
+      environment: {'HOME': '/home/alice'},
+      temp: '/tmp',
+      operatingSystem: 'linux',
+      uid: 1001,
+    );
+    expect(
+      linuxHomeOnly.first.path,
+      '${Directory('/home/alice').absolute.path}$sep.local${sep}state${sep}AetherStudio',
+    );
+    expect(
+      linuxHomeOnly.last.path,
+      '${Directory('/tmp').absolute.path}${sep}AetherStudio-1001',
+    );
+
+    final macRoots = studioRoots(
+      environment: {'HOME': '/Users/alice'},
+      temp: '/tmp',
+      operatingSystem: 'macos',
+      uid: 501,
+    );
+    expect(macRoots.map((d) => d.path).toList(), [
+      '${Directory('/Users/alice').absolute.path}${sep}Library${sep}Application Support${sep}AetherStudio',
+      '${Directory('/tmp').absolute.path}${sep}AetherStudio-501',
+    ]);
+
+    final winRoots = studioRoots(
+      environment: {'LOCALAPPDATA': '/win/local', 'APPDATA': '/win/roaming'},
+      temp: '/win/temp',
+      operatingSystem: 'windows',
+    );
+    expect(winRoots.map((d) => d.path).toList(), [
+      '${Directory('/win/local').absolute.path}${sep}AetherStudio',
+      '${Directory('/win/roaming').absolute.path}${sep}AetherStudio',
+      '${Directory('/win/temp').absolute.path}${sep}AetherStudio',
+    ]);
+  });
+  test(
+    'POSIX atomicWrite enforces 0700 dirs, 0600 files, ownership, and rejects symlinks',
+    () async {
+      final root = Directory.systemTemp.createTempSync('studio-posix-perms');
+      addTearDown(() {
+        if (root.existsSync()) root.deleteSync(recursive: true);
+      });
+
+      // Fresh directory and file should have 0700 / 0600 permissions.
+      final privateDir = Directory('${root.path}/private');
+      final secretFile = File('${privateDir.path}/bridge-$pid.json');
+      atomicWrite(secretFile, utf8.encode('{"ok":true}'));
+
+      final dirMode = privateDir.statSync().mode & 0x1ff;
+      final fileMode = secretFile.statSync().mode & 0x1ff;
+      expect(dirMode, 0x1c0); // 0700
+      expect(dirMode & 0x3f, 0); // mode & 0o077 == 0
+      expect(fileMode, 0x180); // 0600
+      expect(fileMode & 0x3f, 0); // mode & 0o077 == 0
+
+      // Symlinked directory must be rejected by atomicWrite and skipped by chooseHome & StudioBridge.
+      final realTarget = Directory('${root.path}/target')..createSync();
+      final linkedDir = Link('${root.path}/linked-dir')
+        ..createSync(realTarget.path);
+      expect(
+        () => atomicWrite(File('${linkedDir.path}/draft.aether'), [1, 2, 3]),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      final safeFallback = Directory('${root.path}/safe-fallback');
+      final chosen = chooseHome([Directory(linkedDir.path), safeFallback]);
+      expect(chosen.path, safeFallback.path);
+
+      final server = StudioBridge(
+        Editor(example()),
+        () async => throw StateError('no screenshot requested'),
+        home: Directory(linkedDir.path),
+        fallback: [safeFallback],
+      );
+      await server.start();
+      try {
+        expect(server.descriptor.parent.path, safeFallback.path);
+        expect(server.descriptor.parent.statSync().mode & 0x3f, 0);
+        expect(server.descriptor.statSync().mode & 0x3f, 0);
+        expect(server.descriptor.statSync().mode & 0x1ff, 0x180);
+      } finally {
+        await server.stop();
+      }
+
+      // Symlinked target file must be rejected.
+      final otherFile = File('${root.path}/other.txt')..writeAsStringSync('x');
+      final linkedFile = Link('${privateDir.path}/linked.json')
+        ..createSync(otherFile.path);
+      expect(
+        () => atomicWrite(File(linkedFile.path), utf8.encode('overwrite')),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(otherFile.readAsStringSync(), 'x');
+
+      // Foreign-owned directory (e.g. /tmp owned by root) must be rejected when non-root.
+      final idResult = Process.runSync('id', ['-u']);
+      if (idResult.exitCode == 0 && (idResult.stdout as String).trim() != '0') {
+        expect(
+          () => atomicWrite(
+            File('${Directory.systemTemp.path}/aether-foreign-test-$pid'),
+            [1],
+          ),
+          throwsA(isA<FileSystemException>()),
+        );
+      }
+    },
+    skip: Platform.isWindows
+        ? 'POSIX-only permissions and ownership test'
+        : null,
+  );
 }
