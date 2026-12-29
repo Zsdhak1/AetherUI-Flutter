@@ -235,6 +235,8 @@ class _Anchor extends State<AetherOverlayAnchor>
   // Toast slots own their enter and exit transitions and never take focus.
   bool get isToast =>
       widget.layer == AetherOverlayLayer.toast && widget.passive;
+  bool get isTooltip =>
+      widget.layer == AetherOverlayLayer.tooltip && widget.passive;
   @override
   void initState() {
     super.initState();
@@ -494,7 +496,7 @@ class _Anchor extends State<AetherOverlayAnchor>
           : point! & Size.zero;
       final content = widget.builder(context, rect, info.overlaySize, control);
       if (widget.passive) {
-        return isToast ? content : IgnorePointer(child: content);
+        return (isToast || isTooltip) ? content : IgnorePointer(child: content);
       }
       final input = AetherTheme.inputOf(context);
       final colors = AetherTheme.colorsOf(context);

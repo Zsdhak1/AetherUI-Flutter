@@ -674,6 +674,7 @@ void main() {
       greaterThan(t.getCenter(find.text('Target')).dy),
     );
     await mouse.removePointer();
+    await t.pump(const Duration(milliseconds: 150));
     await t.pumpAndSettle();
     expect(find.text('Hint'), findsNothing);
   });
@@ -1299,6 +1300,7 @@ void main() {
         expect(find.text('Inside native dialog'), findsOneWidget);
 
         await mouse.moveTo(const Offset(5, 5));
+        await t.pump(const Duration(milliseconds: 150));
         await t.pumpAndSettle();
         expect(find.text('Inside native dialog'), findsNothing);
         expect(t.takeException(), isNull);
@@ -1807,6 +1809,8 @@ void main() {
     await t.pump(const Duration(milliseconds: 200));
     expect(find.text('Quick tip'), findsOneWidget);
     await mouse.removePointer();
+    await t.pump(const Duration(milliseconds: 150));
+    await t.pumpAndSettle();
   });
 
   testWidgets(
@@ -2053,4 +2057,319 @@ void main() {
       expect(triggerFocus.hasFocus, isTrue);
     },
   );
+
+  group('AetherTooltip WCAG 2.2 SC 1.4.13', () {
+    testWidgets(
+      'persists past 5 seconds on hover and keyboard focus by default, while explicit timeout and showTemporarily still auto-close',
+      (t) async {
+        final focus = FocusNode();
+        final controller = AetherTooltipController();
+        addTearDown(focus.dispose);
+        await t.pumpWidget(
+          app(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 24,
+              children: [
+                AetherTooltip(
+                  message: 'Persistent tip',
+                  controller: controller,
+                  child: AetherButton(
+                    focusNode: focus,
+                    label: 'Primary',
+                    onPressed: () {},
+                  ),
+                ),
+                const AetherTooltip(
+                  message: 'Timed tip',
+                  timeout: Duration(milliseconds: 600),
+                  child: SizedBox(width: 80, height: 32, child: Text('Timed')),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(t.getCenter(find.text('Primary')));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.pumpAndSettle();
+        expect(find.text('Persistent tip'), findsOneWidget);
+        await t.pump(const Duration(seconds: 6));
+        expect(find.text('Persistent tip'), findsOneWidget);
+
+        await mouse.moveTo(Offset.zero);
+        await t.pump(const Duration(milliseconds: 150));
+        await t.pumpAndSettle();
+        expect(find.text('Persistent tip'), findsNothing);
+
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        focus.requestFocus();
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+        await t.pumpAndSettle();
+        expect(find.text('Persistent tip'), findsOneWidget);
+        await t.pump(const Duration(seconds: 6));
+        expect(find.text('Persistent tip'), findsOneWidget);
+
+        focus.unfocus();
+        await t.pumpAndSettle();
+        expect(find.text('Persistent tip'), findsNothing);
+
+        controller.showTemporarily(const Duration(milliseconds: 500));
+        await t.pump();
+        await t.pumpAndSettle();
+        expect(find.text('Persistent tip'), findsOneWidget);
+        await t.pump(const Duration(milliseconds: 550));
+        await t.pumpAndSettle();
+        expect(find.text('Persistent tip'), findsNothing);
+
+        await mouse.moveTo(t.getCenter(find.text('Timed')));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.pumpAndSettle();
+        expect(find.text('Timed tip'), findsOneWidget);
+        await t.pump(const Duration(milliseconds: 650));
+        await t.pumpAndSettle();
+        expect(find.text('Timed tip'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'stays open on tooltip hover, wraps non-interactive body in IgnorePointer, closes after grace, and leaves adjacent clicks unblocked',
+      (t) async {
+        var outsideClicks = 0;
+        await t.pumpWidget(
+          app(
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 48,
+              children: [
+                const AetherTooltip(
+                  message: 'Hoverable tooltip card',
+                  child: SizedBox(
+                    width: 80,
+                    height: 32,
+                    child: Text('Trigger'),
+                  ),
+                ),
+                AetherButton(
+                  label: 'Adjacent',
+                  onPressed: () => outsideClicks++,
+                ),
+              ],
+            ),
+          ),
+        );
+
+        final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+
+        final triggerRect = t.getRect(find.text('Trigger'));
+        await mouse.moveTo(triggerRect.center);
+        await t.pump(const Duration(milliseconds: 300));
+        await t.pumpAndSettle();
+        expect(find.text('Hoverable tooltip card'), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.text('Hoverable tooltip card'),
+            matching: find.byType(IgnorePointer),
+          ),
+          findsWidgets,
+        );
+
+        final tipRect = t.getRect(find.text('Hoverable tooltip card'));
+        final gapPoint = Offset(
+          triggerRect.center.dx,
+          (triggerRect.top + tipRect.bottom) / 2,
+        );
+        await mouse.moveTo(gapPoint);
+        await t.pump(const Duration(milliseconds: 60));
+        expect(find.text('Hoverable tooltip card'), findsOneWidget);
+
+        await mouse.moveTo(tipRect.center);
+        await t.pump(const Duration(seconds: 6));
+        expect(find.text('Hoverable tooltip card'), findsOneWidget);
+
+        await t.tap(find.text('Adjacent'));
+        await t.pump();
+        expect(outsideClicks, 1);
+
+        await mouse.moveTo(const Offset(5, 5));
+        await t.pump(const Duration(milliseconds: 60));
+        expect(find.text('Hoverable tooltip card'), findsOneWidget);
+        await t.pump(const Duration(milliseconds: 80));
+        await t.pumpAndSettle();
+        expect(find.text('Hoverable tooltip card'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Escape dismisses hovered tooltip without AetherOverlayHost and stays hidden until hover clears',
+      (t) async {
+        final otherFocus = FocusNode();
+        addTearDown(otherFocus.dispose);
+        await t.pumpWidget(
+          MaterialApp(
+            home: AetherTheme(
+              data: AetherThemeData(),
+              child: Scaffold(
+                body: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 16,
+                    children: [
+                      const AetherTooltip(
+                        message: 'Standalone tip',
+                        child: SizedBox(
+                          width: 80,
+                          height: 32,
+                          child: Text('HoverMe'),
+                        ),
+                      ),
+                      AetherButton(
+                        focusNode: otherFocus,
+                        label: 'KeepFocus',
+                        onPressed: () {},
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        otherFocus.requestFocus();
+        await t.pump();
+        expect(otherFocus.hasFocus, isTrue);
+
+        final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(t.getCenter(find.text('HoverMe')));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.pumpAndSettle();
+        expect(find.text('Standalone tip'), findsOneWidget);
+
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pumpAndSettle();
+        expect(find.text('Standalone tip'), findsNothing);
+        expect(otherFocus.hasFocus, isTrue);
+
+        await t.pump(const Duration(milliseconds: 400));
+        expect(find.text('Standalone tip'), findsNothing);
+
+        await mouse.moveTo(const Offset(5, 5));
+        await t.pump(const Duration(milliseconds: 150));
+        await mouse.moveTo(t.getCenter(find.text('HoverMe')));
+        await t.pump(const Duration(milliseconds: 300));
+        await t.pumpAndSettle();
+        expect(find.text('Standalone tip'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Escape dismisses keyboard-focused tooltip without moving focus and stays hidden until blur',
+      (t) async {
+        final focus = FocusNode();
+        addTearDown(focus.dispose);
+        await t.pumpWidget(
+          MaterialApp(
+            home: AetherTheme(
+              data: AetherThemeData(),
+              child: Scaffold(
+                body: Center(
+                  child: AetherTooltip(
+                    message: 'Focused tip',
+                    child: AetherButton(
+                      focusNode: focus,
+                      label: 'Focusable',
+                      onPressed: () {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        focus.requestFocus();
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+        await t.pumpAndSettle();
+        expect(find.text('Focused tip'), findsOneWidget);
+        expect(focus.hasFocus, isTrue);
+
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pumpAndSettle();
+        expect(find.text('Focused tip'), findsNothing);
+        expect(focus.hasFocus, isTrue);
+
+        await t.pump(const Duration(milliseconds: 400));
+        expect(find.text('Focused tip'), findsNothing);
+
+        focus.unfocus();
+        await t.pump();
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        focus.requestFocus();
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+        await t.pumpAndSettle();
+        expect(find.text('Focused tip'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Escape on pushed route does not dismiss background route tooltip',
+      (t) async {
+        final navKey = GlobalKey<NavigatorState>();
+        final tipController = AetherTooltipController();
+        await t.pumpWidget(
+          MaterialApp(
+            navigatorKey: navKey,
+            builder: (_, child) =>
+                AetherTheme(data: AetherThemeData(), child: child!),
+            home: AetherOverlayHost(
+              child: Scaffold(
+                body: Center(
+                  child: AetherTooltip(
+                    controller: tipController,
+                    message: 'BgRouteTip',
+                    child: const SizedBox(
+                      width: 80,
+                      height: 32,
+                      child: Text('Bg'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        tipController.showTemporarily(const Duration(seconds: 10));
+        await t.pump();
+        await t.pumpAndSettle();
+        expect(find.text('BgRouteTip'), findsOneWidget);
+
+        unawaited(
+          navKey.currentState!.push<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: Center(child: Text('Top'))),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(find.text('BgRouteTip', skipOffstage: false), findsOneWidget);
+
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pump(const Duration(milliseconds: 200));
+        expect(find.text('BgRouteTip', skipOffstage: false), findsOneWidget);
+      },
+    );
+  });
 }
