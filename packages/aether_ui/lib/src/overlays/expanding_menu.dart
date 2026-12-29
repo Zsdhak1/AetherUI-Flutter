@@ -3,6 +3,7 @@ part of 'overlays.dart';
 /// A menu whose trigger becomes the heading of the revealed surface.
 /// Keep the trigger width stable when the selected command changes its label.
 class AetherExpandingMenu extends StatefulWidget {
+  /// Creates an [AetherExpandingMenu].
   const AetherExpandingMenu({
     super.key,
     required this.label,
@@ -17,12 +18,26 @@ class AetherExpandingMenu extends StatefulWidget {
     this.slowMotion = false,
     this.preferAbove = false,
   }) : assert(triggerWidth > 0 && width >= triggerWidth);
+
+  /// Visible text label.
   final String label;
+
+  /// Icon displayed by this widget.
   final AetherIconName icon;
+
+  /// The items configuration.
   final List<AetherMenuEntry> items;
+
+  /// Optional controller managing this widget.
   final AetherOverlayController? controller;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<bool>? onChanged;
+
+  /// The trigger width configuration.
   final double triggerWidth, width;
+
+  /// Whether enabled is enabled.
   final bool enabled, connected, slowMotion, preferAbove;
 
   @override

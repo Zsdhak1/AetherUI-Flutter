@@ -3,8 +3,11 @@ part of 'controls.dart';
 /// Compatible with the native editor. The shake command never changes the
 /// editing value, selection or IME composing range.
 class AetherTextFieldController extends TextEditingController {
+  /// Creates an [AetherTextFieldController].
   AetherTextFieldController({super.text});
   final _shake = ValueNotifier(0);
+
+  /// Performs shake.
   void shake() {
     _shake.value++;
   }
@@ -16,7 +19,9 @@ class AetherTextFieldController extends TextEditingController {
   }
 }
 
+/// An Aether text field widget.
 class AetherTextField extends StatefulWidget {
+  /// Creates an [AetherTextField].
   const AetherTextField({
     super.key,
     this.controller,
@@ -65,44 +70,148 @@ class AetherTextField extends StatefulWidget {
     this._inputOverlay,
   }) : assert(controller == null || initialValue == null),
        assert(maxLength == null || maxLength > 0);
+
+  /// The prefix widget configuration.
   final Widget? prefixWidget, suffixWidget, _inputOverlay;
+
+  /// Whether tabular figures is enabled.
   final bool tabularFigures,
+      /// The autofocus configuration.
       autofocus,
+      /// The monospace configuration.
       monospace,
       _expandOnReadOnlyFocus,
       _centerText;
+
+  /// The style configuration.
   final TextStyle? style;
+
+  /// The min lines configuration.
   final int minLines, maxLines;
+
+  /// The value offset configuration.
   final AetherSpringController? valueOffset, _valueScale;
+
+  /// Optional underlight spill configuration.
   final AetherBacklightStyle? backlight;
+
+  /// Optional controller managing this widget.
   final TextEditingController? controller;
+
+  /// Optional focus node managing keyboard focus.
   final FocusNode? focusNode;
+
+  /// The initial value configuration.
   final String? initialValue,
+      /// Visible text label.
       label,
+      /// The helper text configuration.
       helperText,
+      /// The error text configuration.
       errorText,
+      /// The hint text configuration.
       hintText,
+      /// Accessibility label for screen readers.
       semanticLabel,
+      /// The prefix configuration.
       prefix,
+      /// The suffix configuration.
       suffix;
+
+  /// The leading icon configuration.
   final AetherIconName? leadingIcon, trailingIcon;
+
+  /// Whether clearable is enabled.
   final bool clearable,
+      /// The password configuration.
       password,
+      /// The show counter configuration.
       showCounter,
+      /// The enabled configuration.
       enabled,
+      /// The read only configuration.
       readOnly,
+      /// The invalid configuration.
       invalid,
+      /// The pill configuration.
       pill,
+      /// The clear on escape configuration.
       clearOnEscape;
+
+  /// The max length configuration.
   final int? maxLength;
+
+  /// Sizing configuration for this widget.
   final AetherControlSize size;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<String>? onChanged, onSubmitted;
+
+  /// The keyboard type configuration.
   final TextInputType? keyboardType;
+
+  /// The text input action configuration.
   final TextInputAction? textInputAction;
+
+  /// The text capitalization configuration.
   final TextCapitalization textCapitalization;
+
+  /// The autofill hints configuration.
   final Iterable<String>? autofillHints;
+
+  /// The scroll padding configuration.
   final EdgeInsets scrollPadding;
+
+  /// The input formatters configuration.
   final List<TextInputFormatter>? inputFormatters;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(StringProperty('label', label, defaultValue: null));
+    properties.add(StringProperty('hintText', hintText, defaultValue: null));
+    properties.add(
+      EnumProperty<AetherControlSize>(
+        'size',
+        size,
+        defaultValue: AetherControlSize.standard,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: enabled,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'readOnly',
+        value: readOnly,
+        ifTrue: 'readOnly',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'invalid',
+        value: invalid || errorText != null,
+        ifTrue: 'invalid',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'password',
+        value: password,
+        ifTrue: 'obscured',
+        defaultValue: false,
+      ),
+    );
+    properties.add(IntProperty('maxLength', maxLength, defaultValue: null));
+  }
+
   @override
   State<AetherTextField> createState() => _FieldState();
 }

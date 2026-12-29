@@ -1,15 +1,24 @@
 part of 'mobile.dart';
 
+/// Controller managing page stack controller state.
 class AetherPageStackController extends ChangeNotifier {
+  /// Creates an [AetherPageStackController].
   AetherPageStackController(Widget root) : _pages = [root];
   final List<Widget> _pages;
+
+  /// The pages value.
   List<Widget> get pages => List.unmodifiable(_pages);
+
+  /// The depth value.
   int get depth => _pages.length;
+
+  /// Performs push.
   void push(Widget page) {
     _pages.add(page);
     notifyListeners();
   }
 
+  /// Performs pop.
   bool pop() {
     if (depth == 1) return false;
     _pages.removeLast();
@@ -20,6 +29,7 @@ class AetherPageStackController extends ChangeNotifier {
 
 /// In declarative mode the owner removes the last page in [onPop].
 class AetherPageStack extends StatefulWidget {
+  /// Creates an [AetherPageStack].
   const AetherPageStack({
     super.key,
     this.controller,
@@ -32,11 +42,23 @@ class AetherPageStack extends StatefulWidget {
     this.popThreshold = 0.35,
     this.underOpacityDrop = 0.0,
   }) : assert((controller == null) != (pages == null));
+
+  /// Optional controller managing this widget.
   final AetherPageStackController? controller;
+
+  /// The pages configuration.
   final List<Widget>? pages;
+
+  /// Callback invoked when pop occurs.
   final VoidCallback? onPop;
+
+  /// The background color configuration.
   final Color? backgroundColor;
+
+  /// Whether swipe back is enabled.
   final bool swipeBackEnabled, keyboardBackEnabled;
+
+  /// The edge swipe width configuration.
   final double edgeSwipeWidth, popThreshold, underOpacityDrop;
   @override
   State<AetherPageStack> createState() => _PageStack();
@@ -299,7 +321,9 @@ class _PageStack extends State<AetherPageStack> {
   }
 }
 
+/// An Aether list detail pane widget.
 class AetherListDetailPane extends StatefulWidget {
+  /// Creates an [AetherListDetailPane].
   const AetherListDetailPane({
     super.key,
     required this.list,
@@ -313,10 +337,20 @@ class AetherListDetailPane extends StatefulWidget {
     this.resizable = true,
     this.backgroundColor,
   });
+
+  /// The list configuration.
   final Widget list, detail;
+
+  /// Whether show detail is enabled.
   final bool showDetail, resizable;
+
+  /// Callback invoked when back occurs.
   final VoidCallback onBack;
+
+  /// The list width configuration.
   final double listWidth, minListWidth, maxListWidth, paneSpacing;
+
+  /// The background color configuration.
   final Color? backgroundColor;
   @override
   State<AetherListDetailPane> createState() => _ListDetailPaneState();

@@ -1,10 +1,24 @@
 part of 'navigation.dart';
 
-enum AetherDrawerEdge { left, right, top, bottom }
+/// Defines the available drawer edge options.
+enum AetherDrawerEdge {
+  /// The left option.
+  left,
+
+  /// The right option.
+  right,
+
+  /// The top option.
+  top,
+
+  /// The bottom option.
+  bottom,
+}
 
 /// Wraps the trigger or workspace. The overlay anchor clips the sliding
 /// panel and scrim together to the route bounds, independent of trigger size.
 class AetherDrawer extends StatefulWidget {
+  /// Creates an [AetherDrawer].
   const AetherDrawer({
     super.key,
     required this.child,
@@ -32,25 +46,54 @@ class AetherDrawer extends StatefulWidget {
     this.footer,
   }) : assert(width > 0),
        assert(height > 0);
+
+  /// The child widget below this widget in the tree.
   final Widget child, drawer;
+
+  /// The header extra configuration.
   final Widget? headerExtra, footer;
+
+  /// Optional controller managing this widget.
   final AetherOverlayController? controller;
+
+  /// Whether right is enabled.
   final bool right,
+      /// The edge swipe configuration.
       edgeSwipe,
+      /// The swipe to close configuration.
       swipeToClose,
+      /// The dismiss on outside click configuration.
       dismissOnOutsideClick,
+      /// The floating configuration.
       floating,
+      /// The resizable configuration.
       resizable,
+      /// The show close button configuration.
       showCloseButton;
+
+  /// The edge configuration.
   final AetherDrawerEdge? edge;
+
+  /// The width configuration.
   final double width,
+      /// The height configuration.
       height,
+      /// The min drawer width configuration.
       minDrawerWidth,
+      /// The max drawer width configuration.
       maxDrawerWidth,
+      /// The min drawer height configuration.
       minDrawerHeight,
+      /// The max drawer height configuration.
       maxDrawerHeight;
+
+  /// The title configuration.
   final String? title, subtitle;
+
+  /// Icon displayed by this widget.
   final AetherIconName? icon;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
   @override
   State<AetherDrawer> createState() => _DrawerState();
@@ -647,13 +690,21 @@ class _DrawerState extends State<AetherDrawer> {
   }
 }
 
-enum AetherSidePanelEdge { left, right }
+/// Defines the available side panel edge options.
+enum AetherSidePanelEdge {
+  /// The left option.
+  left,
+
+  /// The right option.
+  right,
+}
 
 /// Exposes live spring progress (`0..1`) and current width of an
 /// [AetherSidePanel] so adjacent canvases can translate on the GPU without
 /// triggering layout during open/close animations.
 class AetherSidePanelController extends ChangeNotifier
     implements ValueListenable<double> {
+  /// Creates an [AetherSidePanelController].
   AetherSidePanelController({
     double initialValue = 0,
     double initialWidth = 300,
@@ -668,7 +719,11 @@ class AetherSidePanelController extends ChangeNotifier
 
   @override
   double get value => _value;
+
+  /// The width value.
   double get width => _width;
+
+  /// Whether animating is active.
   bool get isAnimating => _animating;
 
   void _sync(
@@ -703,6 +758,7 @@ class AetherSidePanelController extends ChangeNotifier
 /// Non-modal inspector / side panel that slides in and out with
 /// [AetherMotionTokens.sheetSmooth] without dimming or blocking the canvas.
 class AetherSidePanel extends StatefulWidget {
+  /// Creates an [AetherSidePanel].
   const AetherSidePanel({
     super.key,
     required this.open,
@@ -723,15 +779,65 @@ class AetherSidePanel extends StatefulWidget {
     this.slideOnly = false,
   }) : assert(width > 0 && minWidth > 0 && maxWidth >= minWidth),
        assert(minContentHeight >= 0);
+
+  /// Whether open is enabled.
   final bool open, floating, maintainState, resizable, slideOnly;
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// The width configuration.
   final double width, minWidth, maxWidth, minContentHeight;
+
+  /// The edge configuration.
   final AetherSidePanelEdge edge;
+
+  /// The margin configuration.
   final EdgeInsetsGeometry margin;
+
+  /// The elevation configuration.
   final int elevation;
+
+  /// The surface color configuration.
   final Color? surfaceColor;
+
+  /// Optional controller managing this widget.
   final AetherSidePanelController? controller;
+
+  /// Callback invoked when width changed occurs.
   final ValueChanged<double>? onWidthChanged;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(
+      FlagProperty('open', value: open, ifTrue: 'open', ifFalse: 'closed'),
+    );
+    properties.add(DoubleProperty('width', width, defaultValue: 300));
+    properties.add(
+      EnumProperty<AetherSidePanelEdge>(
+        'edge',
+        edge,
+        defaultValue: AetherSidePanelEdge.right,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'floating',
+        value: floating,
+        ifTrue: 'floating',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'resizable',
+        value: resizable,
+        ifTrue: 'resizable',
+        defaultValue: false,
+      ),
+    );
+  }
 
   @override
   State<AetherSidePanel> createState() => _SidePanelState();
@@ -1026,6 +1132,7 @@ class _SidePanelState extends State<AetherSidePanel> {
 /// [canvas] using [Transform.translate] so complex canvases never relayout
 /// during panel open/close spring animations.
 class AetherWorkspaceSplit extends StatefulWidget {
+  /// Creates an [AetherWorkspaceSplit].
   const AetherWorkspaceSplit({
     super.key,
     required this.canvas,
@@ -1047,18 +1154,39 @@ class AetherWorkspaceSplit extends StatefulWidget {
     this.surfaceColor,
   }) : assert(canvasShiftFactor >= 0 && canvasShiftFactor <= 1);
 
+  /// The canvas configuration.
   final Widget canvas, panel;
+
+  /// Whether panel open is enabled.
   final bool panelOpen, floating, resizable, maintainState;
+
+  /// The panel width configuration.
   final double panelWidth,
+      /// The min panel width configuration.
       minPanelWidth,
+      /// The max panel width configuration.
       maxPanelWidth,
+      /// The canvas shift factor configuration.
       canvasShiftFactor,
+      /// The min content height configuration.
       minContentHeight;
+
+  /// The edge configuration.
   final AetherSidePanelEdge edge;
+
+  /// Callback invoked when panel width changed occurs.
   final ValueChanged<double>? onPanelWidthChanged;
+
+  /// Optional controller managing this widget.
   final AetherSidePanelController? controller;
+
+  /// The margin configuration.
   final EdgeInsetsGeometry margin;
+
+  /// The elevation configuration.
   final int elevation;
+
+  /// The surface color configuration.
   final Color? surfaceColor;
 
   @override
@@ -1130,7 +1258,9 @@ class _WorkspaceSplitState extends State<AetherWorkspaceSplit> {
   }
 }
 
+/// Configuration and model for split pane.
 class AetherSplitPane {
+  /// Creates an [AetherSplitPane].
   const AetherSplitPane({
     required this.child,
     this.ratio = 1,
@@ -1139,12 +1269,20 @@ class AetherSplitPane {
     this.visible = true,
   }) : assert(ratio > 0),
        assert(minExtent >= 0 && maxExtent >= minExtent);
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// The ratio configuration.
   final double ratio, minExtent, maxExtent;
+
+  /// Whether visible is enabled.
   final bool visible;
 }
 
+/// An Aether split view widget.
 class AetherSplitView extends StatefulWidget {
+  /// Creates an [AetherSplitView].
   const AetherSplitView({
     super.key,
     required this.panes,
@@ -1157,11 +1295,23 @@ class AetherSplitView extends StatefulWidget {
     this.onHandleDoubleTap,
   }) : assert(panes.length > 0),
        assert(handleSize > 0 && touchHandleSize > 0);
+
+  /// The panes configuration.
   final List<AetherSplitPane> panes;
+
+  /// The axis configuration.
   final Axis axis;
+
+  /// The handle size configuration.
   final double handleSize, touchHandleSize;
+
+  /// Whether show grip pill is enabled.
   final bool showGripPill, showHairline;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// Callback invoked when handle double tap occurs.
   final VoidCallback? onHandleDoubleTap;
   @override
   State<AetherSplitView> createState() => _SplitState();
@@ -1767,7 +1917,9 @@ class _SplitHandleState extends State<_SplitHandle> {
   }
 }
 
+/// An Aether responsive grid widget.
 class AetherResponsiveGrid extends StatelessWidget {
+  /// Creates an [AetherResponsiveGrid].
   const AetherResponsiveGrid({
     super.key,
     required this.children,
@@ -1776,8 +1928,14 @@ class AetherResponsiveGrid extends StatelessWidget {
     this.columns,
   }) : assert(columns == null || columns > 0),
        assert(gutter == null || gutter >= 0);
+
+  /// The child widgets laid out by this widget.
   final List<Widget> children;
+
+  /// The max content width configuration.
   final double? maxContentWidth, gutter;
+
+  /// The columns configuration.
   final int? columns;
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -1814,7 +1972,9 @@ class AetherResponsiveGrid extends StatelessWidget {
   );
 }
 
+/// An Aether app shell widget.
 class AetherAppShell extends StatefulWidget {
+  /// Creates an [AetherAppShell].
   const AetherAppShell({
     super.key,
     required this.items,
@@ -1847,24 +2007,88 @@ class AetherAppShell extends StatefulWidget {
     this.tone = AetherTone.primary,
     this.barVariant = AetherNavigationBarVariant.docked,
   });
+
+  /// The items configuration.
   final List<AetherNavigationItem> items;
+
+  /// The selected index configuration.
   final int selectedIndex;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<int> onChanged;
+
+  /// Callback invoked when rail expanded changed occurs.
   final ValueChanged<bool>? onRailExpandedChanged, onInspectorVisibleChanged;
+
+  /// The body configuration.
   final Widget body;
+
+  /// The top bar configuration.
   final Widget? topBar, statusBar, drawer, inspector, railHeader, railFooter;
+
+  /// The drawer controller configuration.
   final AetherOverlayController? drawerController;
+
+  /// The inspector width configuration.
   final double inspectorWidth, minInspectorWidth, maxInspectorWidth;
+
+  /// Whether inspector visible is enabled.
   final bool? inspectorVisible;
+
+  /// Whether rail expanded is enabled.
   final bool railExpanded,
+      /// The auto collapse rail on medium configuration.
       autoCollapseRailOnMedium,
+      /// The rail collapsible configuration.
       railCollapsible,
+      /// The show inspector toggle configuration.
       showInspectorToggle,
+      /// The inspector closable configuration.
       inspectorClosable;
+
+  /// The inspector title configuration.
   final String? inspectorTitle, inspectorSubtitle, railTitle, railSubtitle;
+
+  /// The rail brand icon configuration.
   final AetherIconName? railBrandIcon;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// The bar variant configuration.
   final AetherNavigationBarVariant barVariant;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(IntProperty('selectedIndex', selectedIndex));
+    properties.add(IntProperty('itemCount', items.length));
+    properties.add(
+      FlagProperty(
+        'railExpanded',
+        value: railExpanded,
+        ifTrue: 'rail expanded',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      DiagnosticsProperty<bool>(
+        'inspectorVisible',
+        inspectorVisible,
+        defaultValue: null,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.primary),
+    );
+    properties.add(
+      EnumProperty<AetherNavigationBarVariant>(
+        'barVariant',
+        barVariant,
+        defaultValue: AetherNavigationBarVariant.docked,
+      ),
+    );
+  }
 
   @override
   State<AetherAppShell> createState() => _AppShellState();

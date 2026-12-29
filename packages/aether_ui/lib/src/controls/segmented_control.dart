@@ -1,20 +1,32 @@
 part of 'controls.dart';
 
+/// Configuration and model for segment.
 @immutable
 class AetherSegment<T> {
+  /// Creates an [AetherSegment].
   const AetherSegment({
     required this.value,
     required this.label,
     this.icon,
     this.enabled = true,
   });
+
+  /// The value configuration.
   final T value;
+
+  /// Visible text label.
   final String label;
+
+  /// Whether enabled is enabled.
   final bool enabled;
+
+  /// Icon displayed by this widget.
   final AetherIconName? icon;
 }
 
+/// An Aether segmented control widget.
 class AetherSegmentedControl<T> extends StatefulWidget {
+  /// Creates an [AetherSegmentedControl].
   const AetherSegmentedControl({
     super.key,
     required this.segments,
@@ -25,10 +37,20 @@ class AetherSegmentedControl<T> extends StatefulWidget {
     this.dynamicLift,
     this.expand = true,
   });
+
+  /// The segments configuration.
   final List<AetherSegment<T>> segments;
+
+  /// The value configuration.
   final T value;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<T>? onChanged;
+
+  /// Sizing configuration for this widget.
   final AetherControlSize size;
+
+  /// Optional focus node managing keyboard focus.
   final FocusNode? focusNode;
 
   /// Vary shadow depth and surface illumination as the selection is lifted
@@ -38,6 +60,37 @@ class AetherSegmentedControl<T> extends StatefulWidget {
   /// Expand to fill available width when true; size tightly to segment
   /// contents when false.
   final bool expand;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(DiagnosticsProperty<T>('value', value));
+    properties.add(IntProperty('segmentCount', segments.length));
+    properties.add(
+      EnumProperty<AetherControlSize>(
+        'size',
+        size,
+        defaultValue: AetherControlSize.standard,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: onChanged != null,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'expand',
+        value: expand,
+        ifFalse: 'intrinsic width',
+        defaultValue: true,
+      ),
+    );
+  }
+
   @override
   State<AetherSegmentedControl<T>> createState() => _SegmentState<T>();
 }

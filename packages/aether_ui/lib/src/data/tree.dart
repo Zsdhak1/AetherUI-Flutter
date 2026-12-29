@@ -8,30 +8,45 @@ import '../../aether_ui.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
 
+/// Configuration and model for tree node.
 class AetherTreeNode<T> {
+  /// Creates an [AetherTreeNode].
   AetherTreeNode({
     required this.id,
     required this.value,
     Iterable<AetherTreeNode<T>> children = const [],
     this.loadChildren,
   }) : _children = List.of(children);
+
+  /// The id configuration.
   final Object id;
+
+  /// The value configuration.
   final T value;
+
+  /// Callback invoked for load children.
   final Iterable<AetherTreeNode<T>> Function()? loadChildren;
   final List<AetherTreeNode<T>> _children;
   bool _loaded = false;
+
+  /// Whether this instance has children.
   bool get hasChildren =>
       _children.isNotEmpty || (!_loaded && loadChildren != null);
+
+  /// The children value.
   List<AetherTreeNode<T>> get children => UnmodifiableListView(_children);
 }
 
+/// Type definition for tree row.
 typedef AetherTreeRow<T> = ({
   AetherTreeNode<T> node,
   int depth,
   Object? parent,
 });
 
+/// Controller managing tree model state.
 class AetherTreeModel<T> extends ChangeNotifier {
+  /// Creates an [AetherTreeModel].
   AetherTreeModel(Iterable<AetherTreeNode<T>> roots) : _roots = List.of(roots) {
     _register(_roots, null);
     _refresh();
@@ -41,8 +56,14 @@ class AetherTreeModel<T> extends ChangeNotifier {
   final _parents = <Object, Object?>{};
   final _open = <Object>{};
   final _visible = <AetherTreeRow<T>>[];
+
+  /// The visible configuration.
   late final List<AetherTreeRow<T>> visible = UnmodifiableListView(_visible);
+
+  /// Performs find.
   AetherTreeNode<T>? find(Object id) => _nodes[id];
+
+  /// Performs is expanded.
   bool isExpanded(Object id) => _open.contains(id);
   void _register(List<AetherTreeNode<T>> nodes, Object? parent) {
     final added = <Object, AetherTreeNode<T>>{}, parents = <Object, Object?>{};
@@ -79,6 +100,7 @@ class AetherTreeModel<T> extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Performs expand.
   void expand(Object id) {
     final n = find(id);
     if (n == null || isExpanded(id)) return;
@@ -92,11 +114,15 @@ class AetherTreeModel<T> extends ChangeNotifier {
     _refresh();
   }
 
+  /// Performs collapse.
   void collapse(Object id) {
     if (_open.remove(id)) _refresh();
   }
 
+  /// Performs toggle.
   void toggle(Object id) => isExpanded(id) ? collapse(id) : expand(id);
+
+  /// Performs add.
   void add(AetherTreeNode<T> node, {Object? parent}) {
     if (parent != null && !_nodes.containsKey(parent)) {
       throw ArgumentError.value(parent);
@@ -106,6 +132,7 @@ class AetherTreeModel<T> extends ChangeNotifier {
     _refresh();
   }
 
+  /// Performs remove.
   void remove(Object id) {
     final n = find(id);
     if (n == null) return;
@@ -124,7 +151,9 @@ class AetherTreeModel<T> extends ChangeNotifier {
   }
 }
 
+/// An Aether tree view delegate widget.
 class AetherTreeViewDelegate extends StatefulWidget {
+  /// Creates an [AetherTreeViewDelegate].
   const AetherTreeViewDelegate({
     super.key,
     required this.depth,
@@ -137,9 +166,17 @@ class AetherTreeViewDelegate extends StatefulWidget {
     this.enabled = true,
     this._showHoverState = true,
   });
+
+  /// The depth configuration.
   final int depth;
+
+  /// Whether expanded is enabled.
   final bool expanded, selected, enabled, _showHoverState;
+
+  /// Callback invoked when toggle occurs.
   final VoidCallback? onToggle, onTap, onDoubleTap;
+
+  /// The child widget below this widget in the tree.
   final Widget child;
   @override
   State<AetherTreeViewDelegate> createState() => _AetherTreeViewDelegateState();
@@ -406,7 +443,9 @@ class _TreePillPainter extends CustomPainter {
       old.radius != radius;
 }
 
+/// An Aether tree view widget.
 class AetherTreeView<T> extends StatefulWidget {
+  /// Creates an [AetherTreeView].
   const AetherTreeView({
     super.key,
     required this.model,
@@ -416,10 +455,20 @@ class AetherTreeView<T> extends StatefulWidget {
     this.rowHeight = 36,
     this.enabled = true,
   });
+
+  /// The model configuration.
   final AetherTreeModel<T> model;
+
+  /// Callback invoked for label.
   final Widget Function(T) label;
+
+  /// Whether multi select is enabled.
   final bool multiSelect, enabled;
+
+  /// Callback invoked when selection changed occurs.
   final ValueChanged<Set<Object>>? onSelectionChanged;
+
+  /// The row height configuration.
   final double rowHeight;
   @override
   State<AetherTreeView<T>> createState() => _Tree<T>();

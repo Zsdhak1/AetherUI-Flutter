@@ -2,6 +2,7 @@ part of 'controls.dart';
 
 /// Supply [onChanged] for a controlled filter and [onClose] for removal.
 class AetherTag extends StatefulWidget {
+  /// Creates an [AetherTag].
   const AetherTag({
     super.key,
     required this.label,
@@ -20,15 +21,74 @@ class AetherTag extends StatefulWidget {
     this.focusNode,
     this.backlight,
   });
+
+  /// Visible text label.
   final String label;
+
+  /// Whether checked is enabled.
   final bool checked, enabled, dot, pill, outlined, showCheckmark;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<bool>? onChanged;
+
+  /// Callback invoked when close occurs.
   final VoidCallback? onClose, onPressed;
+
+  /// The leading icon configuration.
   final AetherIconName? leadingIcon;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// Sizing configuration for this widget.
   final AetherControlSize size;
+
+  /// Optional focus node managing keyboard focus.
   final FocusNode? focusNode;
+
+  /// Optional underlight spill configuration.
   final AetherBacklightStyle? backlight;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(StringProperty('label', label));
+    properties.add(
+      FlagProperty(
+        'checked',
+        value: checked,
+        ifTrue: 'checked',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: enabled,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.neutral),
+    );
+    properties.add(
+      EnumProperty<AetherControlSize>(
+        'size',
+        size,
+        defaultValue: AetherControlSize.standard,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'outlined',
+        value: outlined,
+        ifTrue: 'outlined',
+        defaultValue: false,
+      ),
+    );
+  }
+
   @override
   State<AetherTag> createState() => _TagState();
 }

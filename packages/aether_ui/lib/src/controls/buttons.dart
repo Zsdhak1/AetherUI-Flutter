@@ -1,8 +1,40 @@
 part of 'controls.dart';
 
-enum AetherButtonVariant { filled, tonal, elevated, outlined, text }
+/// Visual emphasis variants for [AetherButton].
+enum AetherButtonVariant {
+  /// High-emphasis solid fill button.
+  filled,
 
-enum AetherIconButtonVariant { standard, filled, tonal, elevated, outlined }
+  /// Medium-emphasis tonal container fill button.
+  tonal,
+
+  /// Elevated surface button with shadow depth.
+  elevated,
+
+  /// Transparent fill button with a stroked outline.
+  outlined,
+
+  /// Low-emphasis borderless text button.
+  text,
+}
+
+/// Visual emphasis variants for [AetherIconButton].
+enum AetherIconButtonVariant {
+  /// Borderless standard icon button.
+  standard,
+
+  /// High-emphasis solid fill icon button.
+  filled,
+
+  /// Medium-emphasis tonal container icon button.
+  tonal,
+
+  /// Elevated surface icon button with shadow depth.
+  elevated,
+
+  /// Transparent fill icon button with a stroked outline.
+  outlined,
+}
 
 typedef _Ink = ({Color bg, Color fg, Color? border});
 _Ink _ink(
@@ -37,7 +69,10 @@ _Ink _ink(
   );
 }
 
+/// Primary push button supporting variants, tones, icons, loading state,
+/// magnetic hover, and optional [AetherBacklight] styling.
 class AetherButton extends StatelessWidget {
+  /// Creates an [AetherButton].
   const AetherButton({
     super.key,
     required this.label,
@@ -56,17 +91,102 @@ class AetherButton extends StatelessWidget {
     this.focusNode,
     this.backlight,
   });
+
+  /// Visible button label text.
   final String label;
+
+  /// Called when the button is activated; `null` disables the button.
   final VoidCallback? onPressed;
+
+  /// Visual emphasis variant of the button.
   final AetherButtonVariant variant;
+
+  /// Semantic color tone applied to the button.
   final AetherTone tone;
+
+  /// Sizing tier of the button.
   final AetherControlSize size;
-  final AetherIconName? leadingIcon, trailingIcon;
+
+  /// Optional leading icon rendered before [label].
+  final AetherIconName? leadingIcon;
+
+  /// Optional trailing icon rendered after [label].
+  final AetherIconName? trailingIcon;
+
+  /// Optional custom widget rendered in the leading icon slot.
   final Widget? iconWidget;
-  final bool loading, pill, magneticHover, canRequestFocus;
+
+  /// Whether the button displays a loading spinner and blocks activation.
+  final bool loading;
+
+  /// Whether the button uses fully rounded pill corners.
+  final bool pill;
+
+  /// Whether pointer hover applies subtle magnetic attraction.
+  final bool magneticHover;
+
+  /// Whether this button can receive keyboard focus.
+  final bool canRequestFocus;
+
+  /// Optional badge overlay attached to the button.
   final Widget? badge;
+
+  /// Optional focus node managing keyboard focus for this button.
   final FocusNode? focusNode;
+
+  /// Optional underlight spill configuration rendered beneath the button.
   final AetherBacklightStyle? backlight;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(StringProperty('label', label));
+    properties.add(
+      EnumProperty<AetherButtonVariant>(
+        'variant',
+        variant,
+        defaultValue: AetherButtonVariant.filled,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.primary),
+    );
+    properties.add(
+      EnumProperty<AetherControlSize>(
+        'size',
+        size,
+        defaultValue: AetherControlSize.standard,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'loading',
+        value: loading,
+        ifTrue: 'loading',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: onPressed != null && !loading,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      FlagProperty('pill', value: pill, ifFalse: 'rounded', defaultValue: true),
+    );
+    properties.add(
+      FlagProperty(
+        'magneticHover',
+        value: magneticHover,
+        ifFalse: 'static hover',
+        defaultValue: true,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => _ButtonSurface(
     label: label,
@@ -90,13 +210,17 @@ class AetherButton extends StatelessWidget {
 /// Opt-in scope that switches descendant [AetherIconButton]s to a flat,
 /// shadow-free concentric style suited to floating toolbars.
 class AetherToolbarButtonScope extends InheritedWidget {
+  /// Creates an [AetherToolbarButtonScope] wrapping [child].
   const AetherToolbarButtonScope({
     super.key,
     this.flat = true,
     required super.child,
   });
+
+  /// Whether descendant icon buttons default to the flat toolbar style.
   final bool flat;
 
+  /// Returns whether the nearest [AetherToolbarButtonScope] enables flat style.
   static bool isFlat(BuildContext context) =>
       context
           .dependOnInheritedWidgetOfExactType<AetherToolbarButtonScope>()
@@ -104,11 +228,22 @@ class AetherToolbarButtonScope extends InheritedWidget {
       false;
 
   @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(
+      FlagProperty('flat', value: flat, ifTrue: 'flat', defaultValue: true),
+    );
+  }
+
+  @override
   bool updateShouldNotify(AetherToolbarButtonScope oldWidget) =>
       flat != oldWidget.flat;
 }
 
+/// Icon-only button supporting toggle selection, tooltips, shortcuts, badges,
+/// and flat toolbar styling.
 class AetherIconButton extends StatelessWidget {
+  /// Creates an [AetherIconButton]. Either [icon] or [iconWidget] is required.
   const AetherIconButton({
     super.key,
     this.icon,
@@ -134,22 +269,108 @@ class AetherIconButton extends StatelessWidget {
          icon != null || iconWidget != null,
          'Provide either icon or iconWidget',
        );
+
+  /// Primary icon displayed by the button.
   final AetherIconName? icon;
+
+  /// Custom widget displayed instead of [icon].
   final Widget? iconWidget;
+
+  /// Alternate icon displayed when [selected] is `true`.
   final AetherIconName? selectedIcon;
+
+  /// Accessibility label describing the button action.
   final String semanticLabel;
-  final String? tooltip, shortcut;
-  final bool? selected, flat;
-  final bool circular, canRequestFocus;
+
+  /// Optional tooltip text shown on hover or long press.
+  final String? tooltip;
+
+  /// Optional keyboard shortcut hint shown in the tooltip.
+  final String? shortcut;
+
+  /// Optional toggle selection state.
+  final bool? selected;
+
+  /// Optional override for flat toolbar styling; inherits scope when `null`.
+  final bool? flat;
+
+  /// Whether the button uses a circular shape instead of rounded corners.
+  final bool circular;
+
+  /// Whether this button can receive keyboard focus.
+  final bool canRequestFocus;
+
+  /// Called with the toggled state when used as a toggle icon button.
   final ValueChanged<bool>? onChanged;
+
+  /// Called when the button is pressed; `null` disables the button unless
+  /// [onChanged] is provided.
   final VoidCallback? onPressed;
+
+  /// Visual emphasis variant of the icon button.
   final AetherIconButtonVariant variant;
+
+  /// Semantic color tone applied to the icon button.
   final AetherTone tone;
+
+  /// Sizing tier of the icon button.
   final AetherControlSize size;
+
+  /// Whether pointer hover applies subtle magnetic attraction.
   final bool magneticHover;
+
+  /// Optional badge overlay attached to the icon button.
   final Widget? badge;
+
+  /// Optional focus node managing keyboard focus.
   final FocusNode? focusNode;
+
+  /// Optional underlight spill configuration rendered beneath the button.
   final AetherBacklightStyle? backlight;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(StringProperty('semanticLabel', semanticLabel));
+    properties.add(
+      EnumProperty<AetherIconButtonVariant>(
+        'variant',
+        variant,
+        defaultValue: AetherIconButtonVariant.standard,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.neutral),
+    );
+    properties.add(
+      EnumProperty<AetherControlSize>(
+        'size',
+        size,
+        defaultValue: AetherControlSize.standard,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: onPressed != null || onChanged != null,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      DiagnosticsProperty<bool>('selected', selected, defaultValue: null),
+    );
+    properties.add(DiagnosticsProperty<bool>('flat', flat, defaultValue: null));
+    properties.add(
+      FlagProperty(
+        'circular',
+        value: circular,
+        ifFalse: 'rounded',
+        defaultValue: true,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final useFlat = flat ?? AetherToolbarButtonScope.isFlat(context);
@@ -873,7 +1094,10 @@ class _ButtonState extends State<_ButtonSurface> with _Springs<_ButtonSurface> {
   }
 }
 
+/// Animated expressive action button that morphs between geometric shapes
+/// with spring physics.
 class AetherExpressiveButton extends StatefulWidget {
+  /// Creates an [AetherExpressiveButton].
   const AetherExpressiveButton({
     super.key,
     required this.onPressed,
@@ -897,22 +1121,130 @@ class AetherExpressiveButton extends StatefulWidget {
     this.badge,
     this.focusNode,
   });
+
+  /// Called when the button is activated; `null` disables the button.
   final VoidCallback? onPressed;
+
+  /// Optional accessibility label for the button.
   final String? semanticLabel;
-  final AetherShapeType restShape, activeShape;
+
+  /// Shape rendered in the resting state.
+  final AetherShapeType restShape;
+
+  /// Shape rendered when [active] is `true`.
+  final AetherShapeType activeShape;
+
+  /// Optional shape rendered while pressed.
   final AetherShapeType? pressedShape;
-  final bool running, checked, pulse, spinWhenActive, loading, magneticHover;
+
+  /// Whether the button represents an ongoing running state.
+  final bool running;
+
+  /// Whether the button is in a checked/selected state.
+  final bool checked;
+
+  /// Whether to animate a subtle ambient pulse while active.
+  final bool pulse;
+
+  /// Whether to rotate the expressive shape while active.
+  final bool spinWhenActive;
+
+  /// Whether the button displays a loading indicator and blocks activation.
+  final bool loading;
+
+  /// Whether pointer hover applies subtle magnetic attraction.
+  final bool magneticHover;
 
   /// Opt into the original highlight and glow. Motion is independent of lighting.
   final bool illuminated;
-  final AetherIconName icon, activeIcon;
+
+  /// Icon displayed in the resting state.
+  final AetherIconName icon;
+
+  /// Icon displayed when [active] is `true`.
+  final AetherIconName activeIcon;
+
+  /// Sizing tier of the button when [heroSize] is not specified.
   final AetherControlSize size;
+
+  /// Optional explicit square dimension overriding [size].
   final double? heroSize;
+
+  /// Semantic color tone applied to the button.
   final AetherTone tone;
+
+  /// Visual emphasis variant of the button.
   final AetherButtonVariant variant;
+
+  /// Optional badge overlay attached to the button.
   final Widget? badge;
+
+  /// Optional focus node managing keyboard focus.
   final FocusNode? focusNode;
+
+  /// Whether either [running] or [checked] is currently active.
   bool get active => running || checked;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(
+      EnumProperty<AetherButtonVariant>(
+        'variant',
+        variant,
+        defaultValue: AetherButtonVariant.filled,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.primary),
+    );
+    properties.add(
+      EnumProperty<AetherControlSize>(
+        'size',
+        size,
+        defaultValue: AetherControlSize.large,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'active',
+        value: active,
+        ifTrue: 'active',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'loading',
+        value: loading,
+        ifTrue: 'loading',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: onPressed != null && !loading,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherShapeType>(
+        'restShape',
+        restShape,
+        defaultValue: AetherShapeType.circle,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherShapeType>(
+        'activeShape',
+        activeShape,
+        defaultValue: AetherShapeType.cookie9,
+      ),
+    );
+  }
+
   @override
   State<AetherExpressiveButton> createState() => _ExpressiveState();
 }
@@ -1267,6 +1599,7 @@ class _ExpressiveState extends State<AetherExpressiveButton>
 /// Item descriptor for [AetherToggleGroup].
 @immutable
 class AetherToggleItem {
+  /// Creates an [AetherToggleItem].
   const AetherToggleItem({
     required this.icon,
     required this.semanticLabel,
@@ -1276,10 +1609,26 @@ class AetherToggleItem {
     this.tooltip,
     this.enabled = true,
   });
+
+  /// Icon displayed in the toggle cell.
   final AetherIconName icon;
+
+  /// Accessibility label for the toggle cell.
   final String semanticLabel;
-  final String? label, tooltip;
-  final bool selected, enabled;
+
+  /// Optional short text label displayed alongside [icon].
+  final String? label;
+
+  /// Optional tooltip text shown on hover.
+  final String? tooltip;
+
+  /// Whether this toggle item is currently selected.
+  final bool selected;
+
+  /// Whether this toggle item accepts pointer and keyboard input.
+  final bool enabled;
+
+  /// Called with the next selection state when toggled.
   final ValueChanged<bool>? onChanged;
 }
 
@@ -1287,15 +1636,43 @@ class AetherToggleItem {
 /// hairline chrome and zero drop shadow — built for dense inspector panels
 /// and floating toolbars.
 class AetherToggleGroup extends StatefulWidget {
+  /// Creates an [AetherToggleGroup].
   const AetherToggleGroup({
     super.key,
     required this.items,
     this.size = AetherControlSize.small,
     this.expand = false,
   }) : assert(items.length > 0);
+
+  /// Toggle items rendered in horizontal sequence.
   final List<AetherToggleItem> items;
+
+  /// Sizing tier for the toggle cells.
   final AetherControlSize size;
+
+  /// Whether the group expands to fill available horizontal width.
   final bool expand;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(IntProperty('itemCount', items.length));
+    properties.add(
+      EnumProperty<AetherControlSize>(
+        'size',
+        size,
+        defaultValue: AetherControlSize.small,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'expand',
+        value: expand,
+        ifTrue: 'expanded',
+        defaultValue: false,
+      ),
+    );
+  }
 
   @override
   State<AetherToggleGroup> createState() => _ToggleGroupState();

@@ -11,13 +11,18 @@ import '../tokens/motion.dart';
 /// A paint-only transform. Child layout, dispatch and coordinate conversions
 /// intentionally stay in the original local coordinate system.
 class MotionTransform extends SingleChildRenderObjectWidget {
+  /// Creates an [MotionTransform].
   const MotionTransform({
     super.key,
     required this.motion,
     required this.matrix,
     required super.child,
   });
+
+  /// The motion configuration.
   final Listenable motion;
+
+  /// Callback invoked for matrix.
   final Matrix4 Function(Size) matrix;
   @override
   RenderObject createRenderObject(BuildContext context) =>
@@ -31,7 +36,9 @@ class MotionTransform extends SingleChildRenderObjectWidget {
   }
 }
 
+/// Configuration and model for motion transform box.
 class MotionTransformBox extends RenderProxyBox {
+  /// Creates an [MotionTransformBox].
   MotionTransformBox(this._config);
   MotionTransform _config;
   set configuration(MotionTransform next) {
@@ -65,6 +72,7 @@ class MotionTransformBox extends RenderProxyBox {
   }
 }
 
+/// Performs centered matrix.
 Matrix4 centeredMatrix(Size size, double scale, [Offset shift = Offset.zero]) =>
     Matrix4.identity()
       ..translateByDouble(
@@ -75,7 +83,9 @@ Matrix4 centeredMatrix(Size size, double scale, [Offset shift = Offset.zero]) =>
       )
       ..scaleByDouble(scale, scale, 1, 1);
 
+/// Controller managing magnetic controller state.
 class AetherMagneticController extends ChangeNotifier {
+  /// Creates an [AetherMagneticController].
   AetherMagneticController({
     this.maxOffsetX = 4,
     this.maxOffsetY = 2.8,
@@ -87,16 +97,30 @@ class AetherMagneticController extends ChangeNotifier {
     _x.addListener(notifyListeners);
     _y.addListener(notifyListeners);
   }
+
+  /// The max offset x configuration.
   final double maxOffsetX, maxOffsetY, pressedRetention;
+
+  /// The enter spec configuration.
   final AetherSpringSpec enterSpec, exitSpec;
   final _x = AetherSpringController(), _y = AetherSpringController();
+
+  /// The offset value.
   Offset get offset => Offset(_x.value, _y.value);
+
+  /// The target value.
   Offset get target => Offset(_x.target, _y.target);
   Offset _normal = Offset.zero;
   Offset _localPos = Offset.zero;
+
+  /// The local position value.
   Offset get localPosition => _localPos;
   bool _inside = false, _pressed = false, _reduce = false, _suppressed = false;
+
+  /// Whether pressed is active.
   bool get pressed => _pressed;
+
+  /// Sets the pressed value.
   set pressed(bool value) {
     if (value != _pressed) {
       _pressed = value;
@@ -105,6 +129,8 @@ class AetherMagneticController extends ChangeNotifier {
   }
 
   AetherDepth? _depth;
+
+  /// Performs configure.
   void configure({
     required bool reduceMotion,
     required bool hoverSuppressed,
@@ -123,6 +149,7 @@ class AetherMagneticController extends ChangeNotifier {
     _sync();
   }
 
+  /// Performs track.
   void track(Offset point, Size bounds) {
     if (_reduce || _suppressed || bounds.isEmpty) return;
     _inside = true;
@@ -134,6 +161,7 @@ class AetherMagneticController extends ChangeNotifier {
     _sync();
   }
 
+  /// Performs exit.
   void exit() {
     _inside = false;
     _sync();
@@ -165,7 +193,9 @@ class AetherMagneticController extends ChangeNotifier {
   }
 }
 
+/// An Aether magnetic region widget.
 class AetherMagneticRegion extends StatefulWidget {
+  /// Creates an [AetherMagneticRegion].
   const AetherMagneticRegion({
     super.key,
     required this.child,
@@ -186,17 +216,29 @@ class AetherMagneticRegion extends StatefulWidget {
     this.limitWidePress = false,
     this.suppressHoverOnReduceMotion = false,
   });
+
+  /// The child widget below this widget in the tree.
   final Widget child;
 
   /// When supplied, the controller owns range, retention and spring settings.
   final AetherMagneticController? controller;
+
+  /// Whether enabled is enabled.
   final bool enabled, deferToChild, limitWidePress, suppressHoverOnReduceMotion;
+
+  /// Whether pressed is enabled.
   final bool? pressed;
+
+  /// The max offset x configuration.
   final double maxOffsetX, maxOffsetY, pressedRetention;
+
+  /// The enter spec configuration.
   final AetherSpringSpec? enterSpec, exitSpec;
 
   /// Signed progress: -1 pressed, 0 idle, 1 hovered.
   final AetherSpringController? scale;
+
+  /// The hover scale configuration.
   final double hoverScale, pressScale, hoverTravel, pressTravel;
   @override
   State<AetherMagneticRegion> createState() => _MagneticState();

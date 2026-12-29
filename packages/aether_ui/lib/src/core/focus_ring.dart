@@ -6,6 +6,7 @@ import '../theme/theme.dart';
 /// Tracks keyboard focus in the child subtree. Supply [focused] when
 /// painting as a sibling overlay instead.
 class AetherFocusRing extends StatefulWidget {
+  /// Creates an [AetherFocusRing].
   const AetherFocusRing({
     super.key,
     this.child,
@@ -20,14 +21,58 @@ class AetherFocusRing extends StatefulWidget {
     this.radiusResolver,
     this.superellipse = false,
   });
+
+  /// The child widget below this widget in the tree.
   final Widget? child;
+
+  /// Whether focused is enabled.
   final bool? focused, keyboardHighlight;
+
+  /// Whether invalid is enabled.
   final bool invalid, superellipse;
+
+  /// Optional color override.
   final Color? color;
+
+  /// The width configuration.
   final double? width, gap;
+
+  /// Corner radius geometry.
   final BorderRadius borderRadius;
+
+  /// The radius listenable configuration.
   final Listenable? radiusListenable;
+
+  /// Callback invoked for radius resolver.
   final BorderRadius Function()? radiusResolver;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(
+      DiagnosticsProperty<bool>('focused', focused, defaultValue: null),
+    );
+    properties.add(
+      FlagProperty(
+        'invalid',
+        value: invalid,
+        ifTrue: 'invalid',
+        defaultValue: false,
+      ),
+    );
+    properties.add(ColorProperty('color', color, defaultValue: null));
+    properties.add(DoubleProperty('width', width, defaultValue: null));
+    properties.add(DoubleProperty('gap', gap, defaultValue: null));
+    properties.add(
+      FlagProperty(
+        'superellipse',
+        value: superellipse,
+        ifTrue: 'superellipse',
+        defaultValue: false,
+      ),
+    );
+  }
+
   @override
   State<AetherFocusRing> createState() => _FocusRingState();
 }

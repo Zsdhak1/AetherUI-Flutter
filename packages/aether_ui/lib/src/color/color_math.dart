@@ -3,9 +3,12 @@ import 'dart:ui';
 
 import 'package:material_color_utilities/material_color_utilities.dart';
 
+/// Configuration and model for color math.
 abstract final class AetherColorMath {
+  /// The black configuration.
   static const black = Color(0xff000000), white = Color(0xffffffff);
 
+  /// Computes or performs composite.
   static Color composite(Color foreground, Color background) =>
       Color.alphaBlend(foreground, background);
 
@@ -18,6 +21,7 @@ abstract final class AetherColorMath {
     return (math.max(a, b) + .05) / (math.min(a, b) + .05);
   }
 
+  /// Computes or performs maximum contrast.
   static double maximumContrast(Color background) => math.max(
     contrastRatio(white, background),
     contrastRatio(black, background),

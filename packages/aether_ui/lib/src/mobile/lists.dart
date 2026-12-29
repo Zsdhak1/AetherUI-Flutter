@@ -1,6 +1,8 @@
 part of 'mobile.dart';
 
+/// An Aether swipe list item widget.
 class AetherSwipeListItem extends StatefulWidget {
+  /// Creates an [AetherSwipeListItem].
   const AetherSwipeListItem({
     super.key,
     required this.child,
@@ -11,10 +13,20 @@ class AetherSwipeListItem extends StatefulWidget {
     this.actionWidth = 74,
     this.fullSwipeEnabled = true,
   }) : assert(actionWidth > 0);
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// The leading actions configuration.
   final List<Widget> leadingActions, trailingActions;
+
+  /// Callback invoked when full leading occurs.
   final VoidCallback? onFullLeading, onFullTrailing;
+
+  /// The action width configuration.
   final double actionWidth;
+
+  /// Whether full swipe is enabled.
   final bool fullSwipeEnabled;
   @override
   State<AetherSwipeListItem> createState() => _Swipe();
@@ -240,7 +252,9 @@ class _SwipeActionSlotState extends State<_SwipeActionSlot> {
   }
 }
 
+/// An Aether pull to refresh widget.
 class AetherPullToRefresh extends StatefulWidget {
+  /// Creates an [AetherPullToRefresh].
   const AetherPullToRefresh({
     super.key,
     required this.child,
@@ -249,8 +263,14 @@ class AetherPullToRefresh extends StatefulWidget {
     this.maxPull = 112,
     this.topMargin = 10,
   }) : assert(threshold > 0);
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// Callback invoked when refresh occurs.
   final Future<void> Function() onRefresh;
+
+  /// The threshold configuration.
   final double threshold, maxPull, topMargin;
   @override
   State<AetherPullToRefresh> createState() => _Refresh();
@@ -462,7 +482,9 @@ class _Refresh extends State<AetherPullToRefresh> {
   }
 }
 
+/// An Aether wheel picker widget.
 class AetherWheelPicker extends StatefulWidget {
+  /// Creates an [AetherWheelPicker].
   const AetherWheelPicker({
     super.key,
     required this.items,
@@ -472,10 +494,20 @@ class AetherWheelPicker extends StatefulWidget {
     this.visibleRows = 5,
     this.focusNode,
   }) : assert(rowHeight > 0 && visibleRows > 0);
+
+  /// The items configuration.
   final List<String> items;
+
+  /// The initial index configuration.
   final int initialIndex, visibleRows;
+
+  /// The row height configuration.
   final double rowHeight;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<int>? onChanged;
+
+  /// Optional focus node managing keyboard focus.
   final FocusNode? focusNode;
   @override
   State<AetherWheelPicker> createState() => _Wheel();

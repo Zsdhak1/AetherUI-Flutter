@@ -1,6 +1,8 @@
 part of 'controls.dart';
 
+/// An Aether range slider widget.
 class AetherRangeSlider extends StatefulWidget {
+  /// Creates an [AetherRangeSlider].
   const AetherRangeSlider({
     super.key,
     required this.values,
@@ -22,16 +24,38 @@ class AetherRangeSlider extends StatefulWidget {
   }) : assert(max > min && minSpan >= 0 && minSpan <= max - min),
        assert(divisions == null || divisions > 0),
        assert(decimals >= 0 && decimals <= 20);
+
+  /// The values configuration.
   final RangeValues values;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<RangeValues>? onChanged;
+
+  /// The min configuration.
   final double min, max, minSpan;
+
+  /// The divisions configuration.
   final int? divisions;
+
+  /// The decimals configuration.
   final int decimals;
+
+  /// Whether show ticks is enabled.
   final bool showTicks, showValueBubble, alwaysShowBubble;
+
+  /// The prefix configuration.
   final String prefix, suffix;
+
+  /// Accessibility label for screen readers.
   final String? semanticLabel;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// Sizing configuration for this widget.
   final AetherControlSize size;
+
+  /// Optional focus node managing keyboard focus.
   final FocusNode? focusNode;
   @override
   State<AetherRangeSlider> createState() => _RangeState();

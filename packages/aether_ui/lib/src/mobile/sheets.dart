@@ -1,6 +1,16 @@
 part of 'mobile.dart';
 
-enum AetherSheetDetent { peek, half, full }
+/// Defines the available sheet detent options.
+enum AetherSheetDetent {
+  /// The peek option.
+  peek,
+
+  /// The half option.
+  half,
+
+  /// The full option.
+  full,
+}
 
 AetherSpringSpec _mobileSpec(double k, double z) =>
     AetherSpringSpec.withStiffnessAndDampingRatio(
@@ -110,11 +120,13 @@ class _MobileTimedLayerPainter extends CustomPainter {
   bool? hitTest(Offset position) => false;
 }
 
+/// Type definition for sheet detent ratios.
 typedef AetherSheetDetentRatios = ({double peek, double half, double full});
 
 /// Programmatic controller for [AetherBottomSheet], [AetherPersistentBottomSheet],
 /// and [showAetherBottomSheet].
 class AetherSheetController extends ChangeNotifier {
+  /// Creates an [AetherSheetController].
   AetherSheetController({
     AetherSheetDetent initialDetent = AetherSheetDetent.half,
   }) : _currentDetent = initialDetent;
@@ -123,7 +135,10 @@ class AetherSheetController extends ChangeNotifier {
   void Function(AetherSheetDetent detent, bool animate)? _onMove;
   VoidCallback? _onClose;
 
+  /// The current detent value.
   AetherSheetDetent get currentDetent => _currentDetent;
+
+  /// Whether attached is active.
   bool get isAttached => _onMove != null;
 
   void _attach({
@@ -145,6 +160,7 @@ class AetherSheetController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Performs animate to.
   void animateTo(AetherSheetDetent detent) {
     final changed = _currentDetent != detent;
     _currentDetent = detent;
@@ -152,6 +168,7 @@ class AetherSheetController extends ChangeNotifier {
     if (changed) notifyListeners();
   }
 
+  /// Performs jump to.
   void jumpTo(AetherSheetDetent detent) {
     final changed = _currentDetent != detent;
     _currentDetent = detent;
@@ -159,10 +176,13 @@ class AetherSheetController extends ChangeNotifier {
     if (changed) notifyListeners();
   }
 
+  /// Performs close.
   void close() => _onClose?.call();
 }
 
+/// An Aether bottom sheet widget.
 class AetherBottomSheet extends StatefulWidget {
+  /// Creates an [AetherBottomSheet].
   const AetherBottomSheet({
     super.key,
     required this.trigger,
@@ -178,14 +198,32 @@ class AetherBottomSheet extends StatefulWidget {
     this.dismissible = true,
     this.nestedScroll = true,
   });
+
+  /// The trigger configuration.
   final AetherTriggerBuilder trigger;
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// The header configuration.
   final Widget? header, footer;
+
+  /// Optional controller managing this widget.
   final AetherOverlayController? controller;
+
+  /// The sheet controller configuration.
   final AetherSheetController? sheetController;
+
+  /// The initial detent configuration.
   final AetherSheetDetent initialDetent;
+
+  /// The detent ratios configuration.
   final AetherSheetDetentRatios? detentRatios;
+
+  /// Callback invoked when detent changed occurs.
   final ValueChanged<AetherSheetDetent>? onDetentChanged;
+
+  /// Whether modal is enabled.
   final bool modal, dismissible, nestedScroll;
   @override
   State<AetherBottomSheet> createState() => _AetherBottomSheetState();
@@ -239,6 +277,7 @@ class _AetherBottomSheetState extends State<AetherBottomSheet> {
 /// Inline non-modal persistent bottom sheet suitable for placing inside a
 /// [Stack] over a canvas without blocking background pointer interaction.
 class AetherPersistentBottomSheet extends StatefulWidget {
+  /// Creates an [AetherPersistentBottomSheet].
   const AetherPersistentBottomSheet({
     super.key,
     required this.visible,
@@ -254,13 +293,28 @@ class AetherPersistentBottomSheet extends StatefulWidget {
     this.nestedScroll = true,
   });
 
+  /// Whether visible is enabled.
   final bool visible, dismissible, nestedScroll;
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// The header configuration.
   final Widget? header, footer;
+
+  /// Optional controller managing this widget.
   final AetherSheetController? controller;
+
+  /// The initial detent configuration.
   final AetherSheetDetent initialDetent;
+
+  /// The detent ratios configuration.
   final AetherSheetDetentRatios? detentRatios;
+
+  /// Callback invoked when detent changed occurs.
   final ValueChanged<AetherSheetDetent>? onDetentChanged;
+
+  /// Callback invoked when dismissed occurs.
   final VoidCallback? onDismissed;
 
   @override
@@ -325,7 +379,9 @@ class _AetherPersistentBottomSheetState
   );
 }
 
+/// Configuration and model for action sheet item.
 class AetherActionSheetItem {
+  /// Creates an [AetherActionSheetItem].
   const AetherActionSheetItem(
     this.label, {
     this.value,
@@ -335,15 +391,29 @@ class AetherActionSheetItem {
     this.disabled = false,
     this.onPressed,
   });
+
+  /// Visible text label.
   final String label;
+
+  /// The value configuration.
   final Object? value;
+
+  /// The subtitle configuration.
   final String? subtitle;
+
+  /// Icon displayed by this widget.
   final AetherIconName? icon;
+
+  /// Whether destructive is enabled.
   final bool destructive, disabled;
+
+  /// Callback invoked when pressed occurs.
   final VoidCallback? onPressed;
 }
 
+/// An Aether action sheet widget.
 class AetherActionSheet extends StatefulWidget {
+  /// Creates an [AetherActionSheet].
   const AetherActionSheet({
     super.key,
     required this.trigger,
@@ -355,12 +425,26 @@ class AetherActionSheet extends StatefulWidget {
     this.onCancel,
     this.showCancel = true,
   });
+
+  /// The trigger configuration.
   final AetherTriggerBuilder trigger;
+
+  /// The items configuration.
   final List<AetherActionSheetItem> items;
+
+  /// The title configuration.
   final String? title, message;
+
+  /// Optional controller managing this widget.
   final AetherOverlayController? controller;
+
+  /// The cancel label configuration.
   final String cancelLabel;
+
+  /// Callback invoked when cancel occurs.
   final VoidCallback? onCancel;
+
+  /// Whether show cancel is enabled.
   final bool showCancel;
   @override
   State<AetherActionSheet> createState() => _AetherActionSheetState();

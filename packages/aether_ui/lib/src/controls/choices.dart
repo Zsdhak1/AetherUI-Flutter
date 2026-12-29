@@ -48,7 +48,9 @@ Widget _labeled(
   );
 }
 
+/// An Aether check box widget.
 class AetherCheckBox extends StatelessWidget {
+  /// Creates an [AetherCheckBox].
   const AetherCheckBox({
     super.key,
     required this.value,
@@ -61,13 +63,71 @@ class AetherCheckBox extends StatelessWidget {
     this.invalid = false,
     this.focusNode,
   }) : assert(tristate || value != null);
+
+  /// Whether value is enabled.
   final bool? value;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<bool?>? onChanged;
+
+  /// Whether tristate is enabled.
   final bool tristate, invalid;
+
+  /// Visible text label.
   final String? label, description;
+
+  /// Sizing configuration for this widget.
   final AetherControlSize size;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// Optional focus node managing keyboard focus.
   final FocusNode? focusNode;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(
+      DiagnosticsProperty<bool>('value', value, defaultValue: null),
+    );
+    properties.add(
+      FlagProperty(
+        'tristate',
+        value: tristate,
+        ifTrue: 'tristate',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: onChanged != null,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'invalid',
+        value: invalid,
+        ifTrue: 'invalid',
+        defaultValue: false,
+      ),
+    );
+    properties.add(StringProperty('label', label, defaultValue: null));
+    properties.add(
+      EnumProperty<AetherControlSize>(
+        'size',
+        size,
+        defaultValue: AetherControlSize.standard,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.primary),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => _Choice(
     value: value,
@@ -87,6 +147,7 @@ class AetherCheckBox extends StatelessWidget {
 
 /// Use a native `RadioGroup<T>` for roving focus or supply groupValue/onChanged.
 class AetherRadioButton<T> extends StatefulWidget {
+  /// Creates an [AetherRadioButton].
   const AetherRadioButton({
     super.key,
     required this.value,
@@ -100,13 +161,29 @@ class AetherRadioButton<T> extends StatefulWidget {
     this.enabled = true,
     this.focusNode,
   });
+
+  /// The value configuration.
   final T value;
+
+  /// The group value configuration.
   final T? groupValue;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<T>? onChanged;
+
+  /// Whether invalid is enabled.
   final bool invalid, enabled;
+
+  /// Visible text label.
   final String? label, description;
+
+  /// Sizing configuration for this widget.
   final AetherControlSize size;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// Optional focus node managing keyboard focus.
   final FocusNode? focusNode;
   @override
   State<AetherRadioButton<T>> createState() => _RadioState<T>();
@@ -413,7 +490,9 @@ class _ChoiceState extends State<_Choice> with _Springs<_Choice> {
   }
 }
 
+/// An Aether switch widget.
 class AetherSwitch extends StatefulWidget {
+  /// Creates an [AetherSwitch].
   const AetherSwitch({
     super.key,
     required this.value,
@@ -427,13 +506,63 @@ class AetherSwitch extends StatefulWidget {
     this.size = AetherControlSize.standard,
     this.focusNode,
   });
+
+  /// Whether value is enabled.
   final bool value, loading;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<bool>? onChanged;
+
+  /// Visible text label.
   final String? label, description;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// Sizing configuration for this widget.
   final AetherControlSize size;
+
+  /// The checked icon configuration.
   final AetherIconName? checkedIcon, uncheckedIcon;
+
+  /// Optional focus node managing keyboard focus.
   final FocusNode? focusNode;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(
+      FlagProperty('value', value: value, ifTrue: 'on', ifFalse: 'off'),
+    );
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: onChanged != null && !loading,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'loading',
+        value: loading,
+        ifTrue: 'loading',
+        defaultValue: false,
+      ),
+    );
+    properties.add(StringProperty('label', label, defaultValue: null));
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.primary),
+    );
+    properties.add(
+      EnumProperty<AetherControlSize>(
+        'size',
+        size,
+        defaultValue: AetherControlSize.standard,
+      ),
+    );
+  }
+
   @override
   State<AetherSwitch> createState() => _SwitchState();
 }

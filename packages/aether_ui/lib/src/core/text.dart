@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,7 +11,9 @@ import '../tokens/typography.dart';
 import 'icon.dart';
 import 'state_layer.dart';
 
+/// An Aether text widget.
 class AetherText extends StatefulWidget {
+  /// Creates an [AetherText].
   const AetherText(
     this.data, {
     super.key,
@@ -26,14 +29,68 @@ class AetherText extends StatefulWidget {
     this.maxLines,
   });
 
+  /// The data configuration.
   final String data;
+
+  /// The role configuration.
   final AetherTypeRole role;
+
+  /// Whether emphasized is enabled.
   final bool emphasized, tabularFigures, selectable, copyable;
+
+  /// Callback invoked when copied occurs.
   final VoidCallback? onCopied;
+
+  /// Optional color override.
   final Color? color;
+
+  /// Callback invoked for color role.
   final Color Function(AetherColorPalette colors)? colorRole;
+
+  /// The text align configuration.
   final TextAlign? textAlign;
+
+  /// The max lines configuration.
   final int? maxLines;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(StringProperty('data', data));
+    properties.add(
+      EnumProperty<AetherTypeRole>(
+        'role',
+        role,
+        defaultValue: AetherTypeRole.bodyMedium,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'emphasized',
+        value: emphasized,
+        ifTrue: 'emphasized',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'selectable',
+        value: selectable,
+        ifTrue: 'selectable',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'copyable',
+        value: copyable,
+        ifTrue: 'copyable',
+        defaultValue: false,
+      ),
+    );
+    properties.add(ColorProperty('color', color, defaultValue: null));
+    properties.add(IntProperty('maxLines', maxLines, defaultValue: null));
+  }
 
   @override
   State<AetherText> createState() => _AetherTextState();

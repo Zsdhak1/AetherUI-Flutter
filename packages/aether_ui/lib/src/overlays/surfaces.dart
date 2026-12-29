@@ -1,6 +1,8 @@
 part of 'overlays.dart';
 
+/// An Aether popover widget.
 class AetherPopover extends StatelessWidget {
+  /// Creates an [AetherPopover].
   const AetherPopover({
     super.key,
     required this.trigger,
@@ -19,19 +21,70 @@ class AetherPopover extends StatelessWidget {
     this.dismissible = true,
     this.elevation = 2,
   });
+
+  /// The trigger configuration.
   final AetherTriggerBuilder trigger;
+
+  /// The title configuration.
   final String? title;
+
+  /// The content configuration.
   final Widget? content;
+
+  /// Optional controller managing this widget.
   final AetherOverlayController? controller;
+
+  /// The width configuration.
   final double width;
+
+  /// The max height configuration.
   final double maxHeight;
+
+  /// The offset configuration.
   final double offset;
+
+  /// The elevation configuration.
   final int elevation;
+
+  /// Callback invoked for content builder.
   final WidgetBuilder? contentBuilder;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<bool>? onChanged;
+
+  /// Callback invoked when cancel occurs.
   final VoidCallback? onCancel;
+
+  /// The preferred edge configuration.
   final AetherPopoverEdge preferredEdge;
+
+  /// Whether show arrow is enabled.
   final bool showArrow, morphEnabled, dismissible;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(StringProperty('title', title, defaultValue: null));
+    properties.add(DoubleProperty('width', width, defaultValue: 288));
+    properties.add(DoubleProperty('maxHeight', maxHeight, defaultValue: 320));
+    properties.add(
+      EnumProperty<AetherPopoverEdge>(
+        'preferredEdge',
+        preferredEdge,
+        defaultValue: AetherPopoverEdge.auto,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'dismissible',
+        value: dismissible,
+        ifFalse: 'non-dismissible',
+        defaultValue: true,
+      ),
+    );
+    properties.add(IntProperty('elevation', elevation, defaultValue: 2));
+  }
+
   @override
   Widget build(BuildContext context) => AetherOverlayAnchor(
     controller: controller,
@@ -148,7 +201,9 @@ class _ActionsState extends State<_Actions> {
   }
 }
 
+/// An Aether popconfirm widget.
 class AetherPopconfirm extends StatefulWidget {
+  /// Creates an [AetherPopconfirm].
   const AetherPopconfirm({
     super.key,
     required this.trigger,
@@ -167,15 +222,35 @@ class AetherPopconfirm extends StatefulWidget {
     this.offset = 8,
     this.morphEnabled = true,
   });
+
+  /// The trigger configuration.
   final AetherTriggerBuilder trigger;
+
+  /// The title configuration.
   final String title, confirmText, cancelText;
+
+  /// The description configuration.
   final String? description;
+
+  /// Icon displayed by this widget.
   final AetherIconName icon;
+
+  /// Whether destructive is enabled.
   final bool destructive, confirmLoading, showArrow, morphEnabled;
+
+  /// Callback invoked when confirm occurs.
   final FutureOr<void> Function()? onConfirm;
+
+  /// Callback invoked when cancel occurs.
   final VoidCallback? onCancel;
+
+  /// Optional controller managing this widget.
   final AetherOverlayController? controller;
+
+  /// The preferred edge configuration.
   final AetherPopoverEdge preferredEdge;
+
+  /// The offset configuration.
   final double offset;
 
   @override
@@ -444,7 +519,9 @@ Widget _buildDialogSurface({
         );
 }
 
+/// An Aether dialog widget.
 class AetherDialog extends StatefulWidget {
+  /// Creates an [AetherDialog].
   const AetherDialog({
     super.key,
     required this.trigger,
@@ -465,19 +542,76 @@ class AetherDialog extends StatefulWidget {
     this.tone = AetherTone.primary,
     this.showCloseButton = false,
   });
+
+  /// The trigger configuration.
   final AetherTriggerBuilder trigger;
+
+  /// The body configuration.
   final Widget body;
+
+  /// The header configuration.
   final Widget? header, footer;
+
+  /// The width configuration.
   final double width;
+
+  /// The accept text configuration.
   final String acceptText, cancelText;
+
+  /// The subtitle configuration.
   final String? subtitle;
+
+  /// Icon displayed by this widget.
   final AetherIconName? icon;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// Whether destructive is enabled.
   final bool destructive, acceptLoading, showCloseButton;
+
+  /// Whether dismiss on outside click is enabled.
   final bool? dismissOnOutsideClick;
+
+  /// Callback invoked when accept occurs.
   final FutureOr<void> Function()? onAccept;
+
+  /// Callback invoked when cancel occurs.
   final VoidCallback? onCancel;
+
+  /// Optional controller managing this widget.
   final AetherOverlayController? controller;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(DoubleProperty('width', width, defaultValue: 420));
+    properties.add(
+      StringProperty('acceptText', acceptText, defaultValue: 'OK'),
+    );
+    properties.add(
+      StringProperty('cancelText', cancelText, defaultValue: 'Cancel'),
+    );
+    properties.add(
+      FlagProperty(
+        'destructive',
+        value: destructive,
+        ifTrue: 'destructive',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'acceptLoading',
+        value: acceptLoading,
+        ifTrue: 'loading',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.primary),
+    );
+  }
 
   @override
   State<AetherDialog> createState() => _AetherDialogState();
@@ -992,23 +1126,41 @@ class _ConfirmDialogActionsState extends State<_ConfirmDialogActions> {
   );
 }
 
-enum AetherTooltipPlacement { top, bottom, start, end }
+/// Defines the available tooltip placement options.
+enum AetherTooltipPlacement {
+  /// The top option.
+  top,
 
+  /// The bottom option.
+  bottom,
+
+  /// The start option.
+  start,
+
+  /// The end option.
+  end,
+}
+
+/// Configuration and model for tooltip controller.
 class AetherTooltipController {
   _TooltipState? _state;
 
+  /// Performs show temporarily.
   void showTemporarily([
     Duration duration = const Duration(milliseconds: 2000),
   ]) {
     _state?.showTemporarily(duration);
   }
 
+  /// Performs hide.
   void hide() {
     _state?._hideNow();
   }
 }
 
+/// An Aether tooltip widget.
 class AetherTooltip extends StatefulWidget {
+  /// Creates an [AetherTooltip].
   const AetherTooltip({
     super.key,
     required this.child,
@@ -1030,18 +1182,67 @@ class AetherTooltip extends StatefulWidget {
        ),
        assert(maxWidth > 0),
        assert(maxLines == null || maxLines > 0);
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// The message configuration.
   final String? message;
+
+  /// The rich message configuration.
   final InlineSpan? richMessage;
+
+  /// The content configuration.
   final Widget? content;
+
+  /// The shortcut configuration.
   final String? shortcut;
+
+  /// Whether prefer above is enabled.
   final bool preferAbove, showArrow;
+
+  /// The placement configuration.
   final AetherTooltipPlacement? placement;
+
+  /// The max width configuration.
   final double maxWidth;
+
+  /// The max lines configuration.
   final int? maxLines;
+
+  /// The delay configuration.
   final Duration delay;
+
+  /// The timeout configuration.
   final Duration? timeout;
+
+  /// Optional controller managing this widget.
   final AetherTooltipController? controller;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(StringProperty('message', message, defaultValue: null));
+    properties.add(StringProperty('shortcut', shortcut, defaultValue: null));
+    properties.add(
+      EnumProperty<AetherTooltipPlacement>(
+        'placement',
+        placement,
+        defaultValue: null,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'preferAbove',
+        value: preferAbove,
+        ifFalse: 'preferBelow',
+        defaultValue: true,
+      ),
+    );
+    properties.add(DoubleProperty('maxWidth', maxWidth, defaultValue: 280));
+    properties.add(IntProperty('maxLines', maxLines, defaultValue: 2));
+  }
+
   @override
   State<AetherTooltip> createState() => _TooltipState();
 }

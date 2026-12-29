@@ -2,6 +2,7 @@ part of 'overlays.dart';
 
 /// Controlled selection. Pass selectedValues and onSelectionChanged for chips.
 class AetherComboBox<T> extends StatefulWidget {
+  /// Creates an [AetherComboBox].
   const AetherComboBox({
     super.key,
     required this.items,
@@ -24,24 +25,93 @@ class AetherComboBox<T> extends StatefulWidget {
     this.controller,
     this.popupMaxHeight = 260,
   });
+
+  /// The items configuration.
   final List<T> items;
+
+  /// The value configuration.
   final T? value;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<T?>? onChanged;
+
+  /// The selected values configuration.
   final List<T>? selectedValues;
+
+  /// Callback invoked when selection changed occurs.
   final ValueChanged<List<T>>? onSelectionChanged;
+
+  /// Callback invoked for label for.
   final String Function(T)? labelFor;
+
+  /// The placeholder configuration.
   final String placeholder, searchHintText;
+
+  /// Whether searchable is enabled.
   final bool searchable,
+      /// The clearable configuration.
       clearable,
+      /// The pill configuration.
       pill,
+      /// The invalid configuration.
       invalid,
+      /// The enabled configuration.
       enabled,
+      /// The morph enabled configuration.
       morphEnabled,
+      /// The adapt to mobile sheet configuration.
       adaptToMobileSheet;
+
+  /// The leading icon configuration.
   final AetherIconName? leadingIcon;
+
+  /// Sizing configuration for this widget.
   final AetherControlSize size;
+
+  /// Optional controller managing this widget.
   final AetherOverlayController? controller;
+
+  /// The popup max height configuration.
   final double popupMaxHeight;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(DiagnosticsProperty<T>('value', value, defaultValue: null));
+    properties.add(IntProperty('itemCount', items.length));
+    properties.add(
+      EnumProperty<AetherControlSize>(
+        'size',
+        size,
+        defaultValue: AetherControlSize.standard,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: enabled,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'searchable',
+        value: searchable,
+        ifTrue: 'searchable',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'invalid',
+        value: invalid,
+        ifTrue: 'invalid',
+        defaultValue: false,
+      ),
+    );
+  }
+
   @override
   State<AetherComboBox<T>> createState() => _ComboState<T>();
 }

@@ -1,8 +1,20 @@
 part of 'controls.dart';
 
-enum AetherCardVariant { elevated, filled, outlined }
+/// Defines the available card variant options.
+enum AetherCardVariant {
+  /// The elevated option.
+  elevated,
 
+  /// The filled option.
+  filled,
+
+  /// The outlined option.
+  outlined,
+}
+
+/// An Aether card widget.
 class AetherCard extends StatefulWidget {
+  /// Creates an [AetherCard].
   const AetherCard({
     super.key,
     required this.child,
@@ -18,18 +30,74 @@ class AetherCard extends StatefulWidget {
     this.focusNode,
     this.backlight,
   });
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// Callback invoked when pressed occurs.
   final VoidCallback? onPressed;
+
+  /// The variant configuration.
   final AetherCardVariant variant;
+
+  /// Whether selected is enabled.
   final bool selected,
+      /// The magnetic hover configuration.
       magneticHover,
+      /// The compact configuration.
       compact,
+      /// The elevate on hover configuration.
       elevateOnHover,
+      /// The show selected indicator configuration.
       showSelectedIndicator;
+
+  /// Corner radius geometry.
   final BorderRadius? borderRadius;
+
+  /// Optional inner padding override.
   final EdgeInsetsGeometry? padding;
+
+  /// Optional focus node managing keyboard focus.
   final FocusNode? focusNode;
+
+  /// Optional underlight spill configuration.
   final AetherBacklightStyle? backlight;
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(
+      EnumProperty<AetherCardVariant>(
+        'variant',
+        variant,
+        defaultValue: AetherCardVariant.filled,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'selected',
+        value: selected,
+        ifTrue: 'selected',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'compact',
+        value: compact,
+        ifTrue: 'compact',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'interactive',
+        value: onPressed != null,
+        ifTrue: 'interactive',
+        defaultValue: false,
+      ),
+    );
+  }
+
   @override
   State<AetherCard> createState() => _CardState();
 }

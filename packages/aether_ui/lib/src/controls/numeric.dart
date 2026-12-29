@@ -3,9 +3,15 @@ part of 'controls.dart';
 /// Decimal arithmetic grammar with bounded input and recursion, no eval.
 class AetherNumericParser {
   AetherNumericParser._(this.source);
+
+  /// The source configuration.
   final String source;
+
+  /// The i configuration.
   int i = 0;
   static final _number = RegExp(r'(?:\d+(?:\.\d*)?|\.\d+)');
+
+  /// Computes or performs try parse.
   static double? tryParse(String input) {
     if (input.length > 1024) return null;
     final p = AetherNumericParser._(input);
@@ -18,6 +24,7 @@ class AetherNumericParser {
     }
   }
 
+  /// Computes or performs parse.
   static double parse(String input) =>
       tryParse(input) ??
       (throw FormatException('Invalid numeric expression', input));
@@ -79,7 +86,9 @@ class AetherNumericParser {
   }
 }
 
+/// An Aether spin box widget.
 class AetherSpinBox extends StatefulWidget {
+  /// Creates an [AetherSpinBox].
   const AetherSpinBox({
     super.key,
     required this.value,
@@ -94,14 +103,23 @@ class AetherSpinBox extends StatefulWidget {
     this.invalid = false,
     this.pill = false,
   });
+
+  /// The value configuration.
   final int value, from, to, stepSize;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<int>? onChanged;
+
+  /// The prefix configuration.
   final String? prefix, suffix;
+
+  /// Whether wrap is enabled.
   final bool wrap, editable, invalid, pill;
   @override
   AetherSpinBoxState createState() => AetherSpinBoxState();
 }
 
+/// State object for spin box state.
 class AetherSpinBoxState extends State<AetherSpinBox> {
   final _inner = GlobalKey<AetherDoubleSpinBoxState>();
 
@@ -129,7 +147,9 @@ class AetherSpinBoxState extends State<AetherSpinBox> {
   );
 }
 
+/// An Aether double spin box widget.
 class AetherDoubleSpinBox extends StatefulWidget {
+  /// Creates an [AetherDoubleSpinBox].
   const AetherDoubleSpinBox({
     super.key,
     required this.value,
@@ -147,22 +167,42 @@ class AetherDoubleSpinBox extends StatefulWidget {
     this.pill = false,
   }) : assert(from <= to && stepSize > 0),
        assert(decimals >= 0 && decimals <= 20);
+
+  /// The value configuration.
   final double value, from, to, stepSize;
+
+  /// The decimals configuration.
   final int decimals;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<double>? onChanged;
+
+  /// The prefix configuration.
   final String? prefix, suffix;
+
+  /// Whether scrubbable is enabled.
   final bool scrubbable, editable, wrap, invalid, pill;
   @override
   AetherDoubleSpinBoxState createState() => AetherDoubleSpinBoxState();
 }
 
+/// State object for double spin box state.
 class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
     with _Springs<AetherDoubleSpinBox> {
+  /// The editor configuration.
   final editor = AetherTextFieldController();
+
+  /// The node configuration.
   late final node = FocusNode(onKeyEvent: key)..addListener(focus);
+
+  /// The kick configuration.
   late final kick = spring()..updateSpec(AetherMotionTokens.valueKick);
   late final _scrubGrab = spring();
+
+  /// The pixels configuration.
   double pixels = 0;
+
+  /// Whether dirty is enabled.
   bool dirty = false;
   bool _scrubbing = false;
   late double _lastValue;
@@ -173,7 +213,10 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
   /// Triggers the 250 ms horizontal rejection shake without modifying value.
   void shake() => editor.shake();
 
+  /// Whether enabled is active.
   bool get enabled => widget.onChanged != null;
+
+  /// Performs normalize.
   double normalize(double v) {
     final lo = widget.from;
     final hi = widget.to;
@@ -190,12 +233,14 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
     return rounded.clamp(lo, hi);
   }
 
+  /// The current value.
   double get current => normalize(widget.value);
   bool get _downEnabled =>
       enabled && (widget.wrap || current > widget.from + 1e-12);
   bool get _upEnabled =>
       enabled && (widget.wrap || current < widget.to - 1e-12);
 
+  /// Performs show.
   void show(double v) {
     dirty = false;
     final s = v.toStringAsFixed(widget.decimals);
@@ -239,6 +284,7 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
     if (!enabled) _stopRepeat();
   }
 
+  /// Performs focus.
   void focus() {
     if (!node.hasFocus && dirty) _commitInput(shakeOnInvalid: false);
   }
@@ -261,6 +307,7 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
     }
   }
 
+  /// Performs change.
   void change(double v) {
     final next = normalize(v);
     show(next);
@@ -279,6 +326,7 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
     return 1.0;
   }
 
+  /// Performs step.
   void step(double steps) {
     final multiplier = _modifierFactor();
     change(
@@ -347,6 +395,7 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
     _setScrubbing(false);
   }
 
+  /// Performs key.
   KeyEventResult key(FocusNode _, KeyEvent e) {
     if (!enabled || e is KeyUpEvent) return KeyEventResult.ignored;
     if (e.logicalKey == LogicalKeyboardKey.escape && dirty) {

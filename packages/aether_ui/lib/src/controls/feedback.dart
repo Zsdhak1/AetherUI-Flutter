@@ -1,19 +1,33 @@
 part of 'controls.dart';
 
+/// Defines the available feedback tone options.
 enum AetherFeedbackTone {
+  /// The info option.
   info(AetherIcons.info),
+
+  /// The success option.
   success(AetherIcons.checkCircle),
+
+  /// The warning option.
   warning(AetherIcons.warning),
+
+  /// The danger option.
   danger(AetherIcons.error);
 
   const AetherFeedbackTone(this.icon);
+
+  /// Icon displayed by this widget.
   final AetherIconName icon;
+
+  /// Performs resolve.
   AetherColorGroup resolve(AetherSemanticColors c) => switch (this) {
     info => c.info,
     success => c.success,
     warning => c.warning,
     danger => c.danger,
   };
+
+  /// The as tone value.
   AetherTone get asTone => switch (this) {
     info => AetherTone.primary,
     success => AetherTone.success,
@@ -32,7 +46,9 @@ class _ToastMotionSync {
   void dispose() => notifier.dispose();
 }
 
+/// An Aether inline alert widget.
 class AetherInlineAlert extends StatefulWidget {
+  /// Creates an [AetherInlineAlert].
   const AetherInlineAlert({
     super.key,
     this.tone = AetherFeedbackTone.info,
@@ -43,11 +59,23 @@ class AetherInlineAlert extends StatefulWidget {
     this.open = true,
     this.compact = false,
   });
+
+  /// The title configuration.
   final String? title;
+
+  /// The message configuration.
   final String message;
+
+  /// The action configuration.
   final Widget? action;
+
+  /// Callback invoked when close occurs.
   final VoidCallback? onClose;
+
+  /// Semantic color tone applied to this widget.
   final AetherFeedbackTone tone;
+
+  /// Whether open is enabled.
   final bool open, compact;
   @override
   State<AetherInlineAlert> createState() => _InlineAlertState();
@@ -222,7 +250,9 @@ class _InlineAlertState extends State<AetherInlineAlert>
   }
 }
 
+/// An Aether empty state widget.
 class AetherEmptyState extends StatefulWidget {
+  /// Creates an [AetherEmptyState].
   const AetherEmptyState({
     super.key,
     required this.title,
@@ -232,8 +262,14 @@ class AetherEmptyState extends StatefulWidget {
     this.secondaryAction,
     this.visible = true,
   });
+
+  /// The title configuration.
   final String title, description;
+
+  /// The illustration configuration.
   final Widget? illustration, primaryAction, secondaryAction;
+
+  /// Whether visible is enabled.
   final bool visible;
   @override
   State<AetherEmptyState> createState() => _EmptyStateState();
@@ -338,7 +374,9 @@ class _EmptyStateState extends State<AetherEmptyState>
   }
 }
 
+/// An Aether toast banner widget.
 class AetherToastBanner extends StatefulWidget {
+  /// Creates an [AetherToastBanner].
   const AetherToastBanner({
     super.key,
     required this.message,
@@ -380,19 +418,39 @@ class AetherToastBanner extends StatefulWidget {
        onDismissed = null,
        _managedByQueue = true;
 
+  /// The message configuration.
   final String message;
+
+  /// The title configuration.
   final String? title;
+
+  /// Semantic color tone applied to this widget.
   final AetherFeedbackTone tone;
+
+  /// The action configuration.
   final Widget? action;
+
+  /// Callback invoked when close occurs.
   final VoidCallback? onClose, onDismissed, _onSwipeDismiss;
+
+  /// Whether open is enabled.
   final bool open,
+      /// The pause on hover configuration.
       pauseOnHover,
+      /// The show progress bar configuration.
       showProgressBar,
+      /// The swipe to dismiss configuration.
       swipeToDismiss,
+      /// The elevated configuration.
       elevated,
+      /// The compact configuration.
       compact,
       _managedByQueue;
+
+  /// The enter direction configuration.
   final int enterDirection, _resetToken;
+
+  /// The duration configuration.
   final Duration duration;
   final _ToastMotionSync? _motionSync;
 
@@ -1021,11 +1079,20 @@ class _Notice {
 
 /// FIFO. Waiting notices start their timeout only when mounted.
 class AetherToastQueue extends ChangeNotifier {
+  /// Creates an [AetherToastQueue].
   AetherToastQueue({this.maxVisible = 4}) : assert(maxVisible > 0);
+
+  /// The max visible configuration.
   final int maxVisible;
   final _items = <_Notice>[];
+
+  /// The length value.
   int get length => _items.length;
+
+  /// The visible count value.
   int get visibleCount => math.min(maxVisible, length);
+
+  /// Performs show.
   VoidCallback show(
     String message, {
     String? title,
@@ -1077,6 +1144,7 @@ class AetherToastQueue extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Performs dismiss all.
   void dismissAll() {
     if (length > maxVisible) _items.removeRange(maxVisible, length);
     for (final item in _items) {
@@ -1098,6 +1166,7 @@ class AetherToastQueue extends ChangeNotifier {
 
 /// Installed automatically by AetherOverlayHost.
 class AetherToastManager extends StatefulWidget {
+  /// Creates an [AetherToastManager].
   const AetherToastManager({
     super.key,
     required this.child,
@@ -1111,11 +1180,23 @@ class AetherToastManager extends StatefulWidget {
     this.maxWidth = 380.0,
     this.margin = 16.0,
   });
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// The queue configuration.
   final AetherToastQueue? queue;
+
+  /// Whether align top is enabled.
   final bool alignTop, alignRight, alignCenter, adaptToMobile;
+
+  /// The extra margin configuration.
   final EdgeInsetsGeometry? extraMargin;
+
+  /// The stack spacing configuration.
   final double stackSpacing, maxWidth, margin;
+
+  /// Computes or performs of.
   static AetherToastQueue of(BuildContext context) =>
       context.findAncestorStateOfType<_ManagerState>()!.queue;
   @override

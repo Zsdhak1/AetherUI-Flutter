@@ -7,11 +7,14 @@ import '../theme/theme.dart';
 
 /// Subtree-wide rendering preference. Local opt-outs take precedence.
 class AetherShaderScope extends InheritedWidget {
+  /// Creates an [AetherShaderScope].
   const AetherShaderScope({
     super.key,
     required this.forceFallback,
     required super.child,
   });
+
+  /// Whether force fallback is enabled.
   final bool forceFallback;
   @override
   bool updateShouldNotify(AetherShaderScope oldWidget) =>
@@ -22,6 +25,8 @@ class AetherShaderScope extends InheritedWidget {
 mixin RuntimeShader<T extends StatefulWidget> on State<T> {
   static final _programs = <String, Future<FragmentProgram>>{};
   static final _ready = <String, FragmentProgram>{};
+
+  /// Computes or performs preload.
   static Future<void> preload(
     String asset, {
     String prefix = 'packages/aether_ui/',
@@ -53,6 +58,7 @@ mixin RuntimeShader<T extends StatefulWidget> on State<T> {
     }
   }
 
+  /// Performs shader for.
   FragmentShader? shaderFor(String asset, {required bool forceFallback}) {
     final scope = context
         .dependOnInheritedWidgetOfExactType<AetherShaderScope>();
@@ -100,7 +106,9 @@ mixin RuntimeShader<T extends StatefulWidget> on State<T> {
   }
 }
 
+/// Extension helpers for shader colors.
 extension ShaderColors on FragmentShader {
+  /// Performs set color.
   void setColor(int offset, Color color) {
     setFloat(offset, color.r);
     setFloat(offset + 1, color.g);

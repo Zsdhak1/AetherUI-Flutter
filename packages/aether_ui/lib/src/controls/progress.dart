@@ -71,7 +71,9 @@ class _LoopState extends State<_Loop> with SingleTickerProviderStateMixin {
   );
 }
 
+/// An Aether progress bar widget.
 class AetherProgressBar extends StatefulWidget {
+  /// Creates an [AetherProgressBar].
   const AetherProgressBar({
     super.key,
     this.value,
@@ -90,11 +92,42 @@ class AetherProgressBar extends StatefulWidget {
 
   /// Null selects an indeterminate sweep.
   final double? value;
+
+  /// Whether force fallback is enabled.
   final bool forceFallback, wavy, showStopIndicator, enabled;
+
+  /// The track gap configuration.
   final double trackGap, waveAmplitude, waveLength;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone? tone;
+
+  /// Optional color override.
   final Color? color, trackColor;
+
+  /// The height configuration.
   final double? height;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(DoubleProperty('value', value, defaultValue: null));
+    properties.add(
+      FlagProperty('wavy', value: wavy, ifTrue: 'wavy', defaultValue: false),
+    );
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: enabled,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+    properties.add(EnumProperty<AetherTone>('tone', tone, defaultValue: null));
+    properties.add(ColorProperty('color', color, defaultValue: null));
+    properties.add(DoubleProperty('height', height, defaultValue: null));
+  }
+
   @override
   State<AetherProgressBar> createState() => _ProgressState();
 }
@@ -228,7 +261,9 @@ class _ProgressState extends State<AetherProgressBar>
   }
 }
 
+/// Custom painter rendering linear progress painter.
 class AetherLinearProgressPainter extends CustomPainter {
+  /// Creates an [AetherLinearProgressPainter].
   AetherLinearProgressPainter({
     required this.clock,
     required this.progress,
@@ -249,13 +284,29 @@ class AetherLinearProgressPainter extends CustomPainter {
   }) : super(
          repaint: Listenable.merge([clock, progress, waveAmpFactor, sheen]),
        );
+
+  /// The clock configuration.
   final Animation<double> clock;
+
+  /// The progress configuration.
   final AetherSpringController progress;
+
+  /// The ink configuration.
   final Color ink, trackColor;
+
+  /// Whether wavy is enabled.
   final bool wavy, sweep, showStopIndicator, reduced;
+
+  /// The shader configuration.
   final FragmentShader? shader;
+
+  /// The aa configuration.
   final double aa, strokeWidth, waveAmplitude, waveLength, trackGap;
+
+  /// The wave amp factor configuration.
   final AetherTimedScalar? waveAmpFactor;
+
+  /// The sheen configuration.
   final Animation<double>? sheen;
 
   double get _sheenPos {
@@ -585,7 +636,9 @@ class AetherLinearProgressPainter extends CustomPainter {
   bool shouldRepaint(AetherLinearProgressPainter old) => true;
 }
 
+/// An Aether busy indicator widget.
 class AetherBusyIndicator extends StatefulWidget {
+  /// Creates an [AetherBusyIndicator].
   const AetherBusyIndicator({
     super.key,
     this.size = 18,
@@ -604,10 +657,20 @@ class AetherBusyIndicator extends StatefulWidget {
     this.color,
     this.trackColor,
   });
+
+  /// Sizing configuration for this widget.
   final double size, waveAmplitude, waveLength, trackGap;
+
+  /// The value configuration.
   final double? value, strokeWidth;
+
+  /// Whether morphing is enabled.
   final bool morphing, forceFallback, running, contained, wavy, enabled;
+
+  /// Whether show track is enabled.
   final bool? showTrack;
+
+  /// Optional color override.
   final Color? color, trackColor;
   @override
   State<AetherBusyIndicator> createState() => _BusyState();
@@ -775,7 +838,9 @@ class _BusyState extends State<AetherBusyIndicator>
   }
 }
 
+/// Custom painter rendering circular progress painter.
 class AetherCircularProgressPainter extends CustomPainter {
+  /// Creates an [AetherCircularProgressPainter].
   AetherCircularProgressPainter({
     required this.clock,
     required this.ink,
@@ -804,15 +869,35 @@ class AetherCircularProgressPainter extends CustomPainter {
            completionPulse,
          ]),
        );
+
+  /// The clock configuration.
   final Animation<double> clock;
+
+  /// The completion pulse configuration.
   final Animation<double>? completionPulse;
+
+  /// The progress configuration.
   final AetherSpringController? progress;
+
+  /// The wave amp factor configuration.
   final AetherTimedScalar? waveAmpFactor;
+
+  /// The ink configuration.
   final Color ink, trackColor;
+
+  /// The shader configuration.
   final FragmentShader? shader;
+
+  /// The aa configuration.
   final double aa, waveAmplitude, waveLength, trackGap;
+
+  /// The stroke width configuration.
   final double? strokeWidth;
+
+  /// Whether indeterminate is enabled.
   final bool indeterminate, morphing, contained, wavy, showTrack, reduced;
+
+  /// The period ms configuration.
   final int periodMs;
 
   static double _shapeRadiusFactor(int idx, double theta) => switch (idx) {
@@ -1057,9 +1142,21 @@ class AetherCircularProgressPainter extends CustomPainter {
   bool shouldRepaint(AetherCircularProgressPainter old) => true;
 }
 
-enum AetherSkeletonShape { rect, circle, text }
+/// Defines the available skeleton shape options.
+enum AetherSkeletonShape {
+  /// The rect option.
+  rect,
 
+  /// The circle option.
+  circle,
+
+  /// The text option.
+  text,
+}
+
+/// An Aether skeleton widget.
 class AetherSkeleton extends StatelessWidget {
+  /// Creates an [AetherSkeleton].
   const AetherSkeleton({
     super.key,
     this.width = 120,
@@ -1067,8 +1164,14 @@ class AetherSkeleton extends StatelessWidget {
     this.shape = AetherSkeletonShape.rect,
     this.active = true,
   });
+
+  /// The width configuration.
   final double width, height;
+
+  /// The shape configuration.
   final AetherSkeletonShape shape;
+
+  /// Whether active is enabled.
   final bool active;
   @override
   Widget build(BuildContext context) {

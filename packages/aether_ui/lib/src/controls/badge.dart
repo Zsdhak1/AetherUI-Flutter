@@ -1,6 +1,8 @@
 part of 'controls.dart';
 
+/// An Aether badge widget.
 class AetherBadge extends StatefulWidget {
+  /// Creates an [AetherBadge].
   const AetherBadge({
     super.key,
     this.count = 0,
@@ -14,13 +16,29 @@ class AetherBadge extends StatefulWidget {
     this.followOffset = Offset.zero,
     this.followScale = 1.0,
   }) : assert(maxCount > 0);
+
+  /// The count configuration.
   final int count, maxCount;
+
+  /// Visible text label.
   final String? label;
+
+  /// Whether dot is enabled.
   final bool dot, showZero, bordered, pulse;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// The follow offset configuration.
   final Offset followOffset;
+
+  /// The follow scale configuration.
   final double followScale;
+
+  /// Whether visible is active.
   bool get visible => dot || label?.isNotEmpty == true || count > 0 || showZero;
+
+  /// Computes or performs anchor.
   static Widget anchor({
     required Widget child,
     required Widget badge,
@@ -41,6 +59,21 @@ class AetherBadge extends StatefulWidget {
       ),
     ],
   );
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(IntProperty('count', count, defaultValue: 0));
+    properties.add(IntProperty('maxCount', maxCount, defaultValue: 99));
+    properties.add(StringProperty('label', label, defaultValue: null));
+    properties.add(
+      FlagProperty('dot', value: dot, ifTrue: 'dot', defaultValue: false),
+    );
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.danger),
+    );
+    properties.add(FlagProperty('visible', value: visible, ifFalse: 'hidden'));
+  }
+
   @override
   State<AetherBadge> createState() => _BadgeState();
 }

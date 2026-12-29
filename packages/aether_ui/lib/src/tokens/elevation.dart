@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+/// Theme extension carrying elevation tokens.
 final class AetherElevationTokens
     extends ThemeExtension<AetherElevationTokens> {
+  /// Creates an [AetherElevationTokens].
   const AetherElevationTokens(this.brightness);
+
+  /// The brightness configuration.
   final Brightness brightness;
   static const _levels =
       <(double, double, double, double, double, double, double)>[
@@ -12,6 +16,8 @@ final class AetherElevationTokens
         (22, 7, .38, .17, 7, .16, .07),
         (36, 14, .48, .24, 10, .20, .09),
       ];
+
+  /// Performs shadows.
   List<BoxShadow> shadows(
     int level, {
     Color color = const Color(0xff000000),

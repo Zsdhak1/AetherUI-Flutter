@@ -1,7 +1,9 @@
 part of 'navigation.dart';
 
+/// Configuration and model for navigation item.
 @immutable
 class AetherNavigationItem {
+  /// Creates an [AetherNavigationItem].
   const AetherNavigationItem(
     this.label,
     this.icon, {
@@ -11,12 +13,23 @@ class AetherNavigationItem {
     this.shortcut,
     this.enabled = true,
   });
+
+  /// Visible text label.
   final String label;
+
+  /// Icon displayed by this widget.
   final AetherIconName icon;
+
+  /// The badge configuration.
   final Widget? badge;
+
+  /// The section configuration.
   final String? section, tooltip, shortcut;
+
+  /// Whether enabled is enabled.
   final bool enabled;
 
+  /// Performs glyph.
   Widget glyph(
     BuildContext context,
     bool selected, {
@@ -43,7 +56,9 @@ class AetherNavigationItem {
   }
 }
 
+/// An Aether navigation rail widget.
 class AetherNavigationRail extends StatefulWidget {
+  /// Creates an [AetherNavigationRail].
   const AetherNavigationRail({
     super.key,
     required this.items,
@@ -63,20 +78,70 @@ class AetherNavigationRail extends StatefulWidget {
     this.dragToSwitch = true,
     this.enabled = true,
   });
+
+  /// The items configuration.
   final List<AetherNavigationItem> items;
+
+  /// The selected index configuration.
   final int selectedIndex;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<int> onChanged;
+
+  /// Callback invoked when expanded changed occurs.
   final ValueChanged<bool>? onExpandedChanged;
+
+  /// Whether expanded is enabled.
   final bool expanded,
+      /// The collapsible configuration.
       collapsible,
+      /// The show active accent configuration.
       showActiveAccent,
+      /// The show tooltips when collapsed configuration.
       showTooltipsWhenCollapsed,
+      /// The drag to switch configuration.
       dragToSwitch,
+      /// The enabled configuration.
       enabled;
+
+  /// The header configuration.
   final Widget? header, footer;
+
+  /// The title configuration.
   final String? title, subtitle;
+
+  /// The brand icon configuration.
   final AetherIconName? brandIcon;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(IntProperty('selectedIndex', selectedIndex));
+    properties.add(IntProperty('itemCount', items.length));
+    properties.add(
+      FlagProperty(
+        'expanded',
+        value: expanded,
+        ifTrue: 'expanded',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: enabled,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.primary),
+    );
+  }
+
   @override
   State<AetherNavigationRail> createState() => _Rail();
 }
@@ -457,9 +522,18 @@ class _Rail extends State<AetherNavigationRail> {
   }
 }
 
-enum AetherNavigationBarVariant { docked, floating }
+/// Defines the available navigation bar variant options.
+enum AetherNavigationBarVariant {
+  /// The docked option.
+  docked,
 
+  /// The floating option.
+  floating,
+}
+
+/// An Aether navigation bar widget.
 class AetherNavigationBar extends StatelessWidget {
+  /// Creates an [AetherNavigationBar].
   const AetherNavigationBar({
     super.key,
     required this.items,
@@ -472,13 +546,52 @@ class AetherNavigationBar extends StatelessWidget {
     this.onReselected,
     this.enabled = true,
   });
+
+  /// The items configuration.
   final List<AetherNavigationItem> items;
+
+  /// The selected index configuration.
   final int selectedIndex;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<int> onChanged;
+
+  /// Callback invoked when reselected occurs.
   final ValueChanged<int>? onReselected;
+
+  /// The variant configuration.
   final AetherNavigationBarVariant variant;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// Whether haptic is enabled.
   final bool hapticEnabled, dragToSwitch, enabled;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(IntProperty('selectedIndex', selectedIndex));
+    properties.add(IntProperty('itemCount', items.length));
+    properties.add(
+      EnumProperty<AetherNavigationBarVariant>(
+        'variant',
+        variant,
+        defaultValue: AetherNavigationBarVariant.docked,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.primary),
+    );
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: enabled,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -596,7 +709,9 @@ class AetherNavigationBar extends StatelessWidget {
   }
 }
 
+/// An Aether tab button widget.
 class AetherTabButton extends StatefulWidget {
+  /// Creates an [AetherTabButton].
   const AetherTabButton(
     this.label, {
     super.key,
@@ -616,14 +731,32 @@ class AetherTabButton extends StatefulWidget {
     this.selected,
     this.enabled = true,
   }) : assert(maxWidth == null || maxWidth > 0);
+
+  /// Visible text label.
   final String label;
+
+  /// Icon displayed by this widget.
   final AetherIconName? icon;
+
+  /// Whether icon filled is enabled.
   final bool iconFilled, modified, badgeDot, enabled;
+
+  /// Whether closable is enabled.
   final bool? closable, selected;
+
+  /// The badge count configuration.
   final int badgeCount;
+
+  /// The badge tone configuration.
   final AetherTone badgeTone, tone;
+
+  /// Callback invoked when close occurs.
   final VoidCallback? onClose, onPressed, onDoubleTap;
+
+  /// The max width configuration.
   final double? maxWidth;
+
+  /// Sizing configuration for this widget.
   final AetherControlSize? size;
 
   double _width(
@@ -945,7 +1078,9 @@ class _TabButtonState extends State<AetherTabButton> {
   }
 }
 
+/// An Aether tab bar widget.
 class AetherTabBar extends StatefulWidget {
+  /// Creates an [AetherTabBar].
   const AetherTabBar({
     super.key,
     required this.tabs,
@@ -960,14 +1095,55 @@ class AetherTabBar extends StatefulWidget {
     this.tone = AetherTone.primary,
     this.trailing,
   }) : assert(maxTabWidth == null || maxTabWidth > 0);
+
+  /// The tabs configuration.
   final List<AetherTabButton> tabs;
+
+  /// The selected index configuration.
   final int selectedIndex;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<int> onChanged;
+
+  /// Sizing configuration for this widget.
   final AetherControlSize size;
+
+  /// The max tab width configuration.
   final double? maxTabWidth;
+
+  /// Whether pill style is enabled.
   final bool pillStyle, showBottomDivider, insetIndicator, dragToSwitch;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// The trailing configuration.
   final Widget? trailing;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(IntProperty('selectedIndex', selectedIndex));
+    properties.add(IntProperty('tabCount', tabs.length));
+    properties.add(
+      EnumProperty<AetherControlSize>(
+        'size',
+        size,
+        defaultValue: AetherControlSize.standard,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.primary),
+    );
+    properties.add(
+      FlagProperty(
+        'pillStyle',
+        value: pillStyle,
+        ifFalse: 'underline',
+        defaultValue: true,
+      ),
+    );
+  }
 
   @override
   State<AetherTabBar> createState() => _TabBarState();

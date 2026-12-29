@@ -10,6 +10,7 @@ import '../theme/theme.dart';
 
 /// No layout padding. Ancestors must still admit hits in the expanded region.
 class AetherTouchHitArea extends StatefulWidget {
+  /// Creates an [AetherTouchHitArea].
   const AetherTouchHitArea({
     super.key,
     required this.child,
@@ -22,13 +23,58 @@ class AetherTouchHitArea extends StatefulWidget {
     this.haptics,
     this.showDebugBounds = false,
   });
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// The min hit size configuration.
   final double? minHitSize;
+
+  /// Callback invoked when tap occurs.
   final VoidCallback? onTap, onLongPress;
+
+  /// Callback invoked when hover occurs.
   final ValueChanged<bool>? onHover, onPressedChanged;
+
+  /// The haptic style configuration.
   final AetherHapticStyle? hapticStyle;
+
+  /// The haptics configuration.
   final AetherHaptics? haptics;
+
+  /// Whether show debug bounds is enabled.
   final bool showDebugBounds;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(
+      DoubleProperty('minHitSize', minHitSize, defaultValue: null),
+    );
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: onTap != null || onLongPress != null,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherHapticStyle>(
+        'hapticStyle',
+        hapticStyle,
+        defaultValue: null,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'showDebugBounds',
+        value: showDebugBounds,
+        ifTrue: 'debug bounds',
+        defaultValue: false,
+      ),
+    );
+  }
 
   @override
   State<AetherTouchHitArea> createState() => _HitState();

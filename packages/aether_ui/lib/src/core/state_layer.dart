@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../motion/controller.dart';
 import '../theme/theme.dart';
 
+/// An Aether state layer widget.
 class AetherStateLayer extends StatefulWidget {
+  /// Creates an [AetherStateLayer].
   const AetherStateLayer({
     super.key,
     this.hovered = false,
@@ -17,12 +20,62 @@ class AetherStateLayer extends StatefulWidget {
     this.path,
     this.child,
   });
+
+  /// Whether hovered is enabled.
   final bool hovered, selected, pressed, dragging, suppressHoverOnTouch;
+
+  /// Optional color override.
   final Color? color;
+
+  /// Corner radius geometry.
   final BorderRadius borderRadius;
+
+  /// Whether superellipse is enabled.
   final bool superellipse;
+
+  /// The path configuration.
   final Path? path;
+
+  /// The child widget below this widget in the tree.
   final Widget? child;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(
+      FlagProperty(
+        'hovered',
+        value: hovered,
+        ifTrue: 'hovered',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'selected',
+        value: selected,
+        ifTrue: 'selected',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'pressed',
+        value: pressed,
+        ifTrue: 'pressed',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'dragging',
+        value: dragging,
+        ifTrue: 'dragging',
+        defaultValue: false,
+      ),
+    );
+    properties.add(ColorProperty('color', color, defaultValue: null));
+  }
 
   @override
   State<AetherStateLayer> createState() => _StateLayerState();

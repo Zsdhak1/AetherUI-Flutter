@@ -1,6 +1,8 @@
 part of 'mobile.dart';
 
+/// An Aether pinch zoom view widget.
 class AetherPinchZoomView extends StatefulWidget {
+  /// Creates an [AetherPinchZoomView].
   const AetherPinchZoomView({
     super.key,
     required this.child,
@@ -12,9 +14,17 @@ class AetherPinchZoomView extends StatefulWidget {
     this.wheelRequiresModifier = false,
     this.focusNode,
   }) : assert(minScale > 0 && maxScale >= minScale);
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// The min scale configuration.
   final double minScale, maxScale, doubleTapScale;
+
+  /// Whether show controls is enabled.
   final bool showControls, wheelZoomEnabled, wheelRequiresModifier;
+
+  /// Optional focus node managing keyboard focus.
   final FocusNode? focusNode;
   @override
   State<AetherPinchZoomView> createState() => _Zoom();

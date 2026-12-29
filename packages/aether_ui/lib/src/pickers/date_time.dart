@@ -9,7 +9,17 @@ import '../../aether_ui.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
 
-enum AetherDateTimeMode { date, time, dateTime }
+/// Defines the available date time mode options.
+enum AetherDateTimeMode {
+  /// The date option.
+  date,
+
+  /// The time option.
+  time,
+
+  /// The date time option.
+  dateTime,
+}
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -19,7 +29,9 @@ AetherSpringSpec _dtSpec(double k, double z) =>
       dampingRatio: z,
     );
 
+/// An Aether date time picker widget.
 class AetherDateTimePicker extends StatefulWidget {
+  /// Creates an [AetherDateTimePicker].
   const AetherDateTimePicker({
     super.key,
     this.value,
@@ -43,19 +55,41 @@ class AetherDateTimePicker extends StatefulWidget {
   }) : assert(minYear <= maxYear),
        assert(firstDayOfWeek >= 1 && firstDayOfWeek <= 7),
        assert(minuteStep > 0 && minuteStep <= 60);
+
+  /// The value configuration.
   final DateTime? value, initialDate;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<DateTime> onChanged;
+
+  /// Callback invoked when clear occurs.
   final VoidCallback? onClear;
+
+  /// Whether clearable is enabled.
   final bool clearable, invalid, pill, enabled;
+
+  /// The clear label configuration.
   final String clearLabel;
+
+  /// The placeholder configuration.
   final String? placeholder;
+
+  /// Sizing configuration for this widget.
   final AetherControlSize size;
+
+  /// The mode configuration.
   final AetherDateTimeMode mode;
+
+  /// Whether use 24 hour is enabled.
   final bool use24Hour, showSeconds;
 
   /// Weekdays follow DateTime.monday through DateTime.sunday.
   final int firstDayOfWeek;
+
+  /// The minute step configuration.
   final int minuteStep, minYear, maxYear;
+
+  /// The normalized value.
   DateTime? get normalized => value == null ? null : _change(value!);
   DateTime get _seed => normalized ?? _change(initialDate ?? DateTime.now());
   DateTime _change(
@@ -166,7 +200,9 @@ Future<DateTime?> showAetherDatePicker({
   );
 }
 
+/// State object for date time picker state.
 class AetherDateTimePickerState extends State<AetherDateTimePicker> {
+  /// The handle configuration.
   final handle = AetherOverlayController();
   final _focus = FocusNode();
   final _shake = AetherShakeController(style: AetherShakeStyle.standard);

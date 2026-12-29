@@ -11,7 +11,17 @@ import '../../surface_lab.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
 
-enum AetherColorSpace { hsv, hct, rgb }
+/// Defines the available color space options.
+enum AetherColorSpace {
+  /// The hsv option.
+  hsv,
+
+  /// The hct option.
+  hct,
+
+  /// The rgb option.
+  rgb,
+}
 
 String _hex(Color c) =>
     '#${c.toARGB32().toRadixString(16).padLeft(8, "0").substring(c.a == 1 ? 2 : 0).toUpperCase()}';
@@ -22,7 +32,9 @@ AetherSpringSpec _pickerSpec(double k, double z) =>
       dampingRatio: z,
     );
 
+/// An Aether color picker widget.
 class AetherColorPicker extends StatefulWidget {
+  /// The default swatches configuration.
   static const List<Color> defaultSwatches = [
     Color(0xff2563eb),
     Color(0xff6846db),
@@ -34,6 +46,7 @@ class AetherColorPicker extends StatefulWidget {
     Color(0xffffffff),
   ];
 
+  /// Creates an [AetherColorPicker].
   const AetherColorPicker({
     super.key,
     required this.value,
@@ -45,12 +58,26 @@ class AetherColorPicker extends StatefulWidget {
     this.swatches = defaultSwatches,
     this.showSliders = true,
   });
+
+  /// The value configuration.
   final Color value;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<Color> onChanged;
+
+  /// Callback invoked when commit occurs.
   final ValueChanged<Color>? onCommit;
+
+  /// Whether alpha is enabled.
   final bool alphaEnabled, showSliders;
+
+  /// The reference background configuration.
   final Color? referenceBackground;
+
+  /// The initial space configuration.
   final AetherColorSpace initialSpace;
+
+  /// The swatches configuration.
   final List<Color> swatches;
   @override
   State<AetherColorPicker> createState() => _Picker();
@@ -1226,7 +1253,9 @@ class _DiagonalSlash extends CustomPainter {
   bool shouldRepaint(_DiagonalSlash old) => old.color != color;
 }
 
+/// An Aether color well widget.
 class AetherColorWell extends StatefulWidget {
+  /// Creates an [AetherColorWell].
   const AetherColorWell({
     super.key,
     required this.value,
@@ -1243,14 +1272,32 @@ class AetherColorWell extends StatefulWidget {
     this.isDefault = false,
     this.invalid = false,
   });
+
+  /// The value configuration.
   final Color value;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<Color> onChanged;
+
+  /// Callback invoked when commit occurs.
   final ValueChanged<Color>? onCommit, onClosed;
+
+  /// Whether alpha is enabled.
   final bool alphaEnabled, showHex, isDefault, invalid;
+
+  /// The reference background configuration.
   final Color? referenceBackground;
+
+  /// Sizing configuration for this widget.
   final AetherControlSize size;
+
+  /// The swatches configuration.
   final List<Color>? swatches;
+
+  /// Callback invoked when clear occurs.
   final VoidCallback? onClear;
+
+  /// The clear label configuration.
   final String clearLabel;
   @override
   State<AetherColorWell> createState() => _Well();

@@ -1,8 +1,23 @@
 part of 'navigation.dart';
 
-enum AetherTopAppBarVariant { small, centerAligned, medium, large }
+/// Defines the available top app bar variant options.
+enum AetherTopAppBarVariant {
+  /// The small option.
+  small,
 
+  /// The center aligned option.
+  centerAligned,
+
+  /// The medium option.
+  medium,
+
+  /// The large option.
+  large,
+}
+
+/// An Aether top app bar widget.
 class AetherTopAppBar extends StatelessWidget {
+  /// Creates an [AetherTopAppBar].
   const AetherTopAppBar({
     super.key,
     required this.title,
@@ -15,14 +30,56 @@ class AetherTopAppBar extends StatelessWidget {
     this.scrollController,
     this.includeTopSafeArea = false,
   });
+
+  /// The title configuration.
   final String title;
+
+  /// The subtitle configuration.
   final String? subtitle;
+
+  /// The leading configuration.
   final Widget? leading;
+
+  /// The actions configuration.
   final List<Widget> actions;
+
+  /// The variant configuration.
   final AetherTopAppBarVariant variant;
+
+  /// Whether scrolled under is enabled.
   final bool scrolledUnder, includeTopSafeArea;
+
+  /// The collapse progress configuration.
   final double collapseProgress;
+
+  /// The scroll controller configuration.
   final ScrollController? scrollController;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(StringProperty('title', title));
+    properties.add(StringProperty('subtitle', subtitle, defaultValue: null));
+    properties.add(
+      EnumProperty<AetherTopAppBarVariant>(
+        'variant',
+        variant,
+        defaultValue: AetherTopAppBarVariant.small,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'scrolledUnder',
+        value: scrolledUnder,
+        ifTrue: 'scrolledUnder',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      DoubleProperty('collapseProgress', collapseProgress, defaultValue: 0),
+    );
+    properties.add(IntProperty('actionCount', actions.length, defaultValue: 0));
+  }
 
   Widget _buildBar(BuildContext context, double progress) {
     final c = AetherTheme.colorsOf(context);
@@ -256,7 +313,9 @@ Widget _overflow(List<AetherMenuEntry> entries) => AetherMenu(
   ),
 );
 
+/// An Aether breadcrumb bar widget.
 class AetherBreadcrumbBar extends StatefulWidget {
+  /// Creates an [AetherBreadcrumbBar].
   const AetherBreadcrumbBar({
     super.key,
     required this.items,
@@ -264,9 +323,17 @@ class AetherBreadcrumbBar extends StatefulWidget {
     this.separator = const AetherIcon(AetherIcons.chevronRight, size: 16),
     this.enabled = true,
   });
+
+  /// The items configuration.
   final List<String> items;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<int> onChanged;
+
+  /// The separator configuration.
   final Widget separator;
+
+  /// Whether enabled is enabled.
   final bool enabled;
 
   @override
@@ -451,6 +518,7 @@ class _BreadcrumbSegmentState extends State<_BreadcrumbSegment> {
 /// Shares height, radius, elevation shadow, hairline border and optional
 /// [AetherSurfaceLab] lighting with native AetherUI controls.
 class AetherFloatingBar extends StatelessWidget {
+  /// Creates an [AetherFloatingBar].
   const AetherFloatingBar({
     super.key,
     required this.children,
@@ -463,15 +531,32 @@ class AetherFloatingBar extends StatelessWidget {
     this.showBorder = true,
     this.backlight,
   }) : assert(height == null || height > 0);
+
+  /// The child widgets laid out by this widget.
   final List<Widget> children;
+
+  /// Whether pill is enabled.
   final bool pill, showBorder;
+
+  /// The elevation configuration.
   final int elevation;
+
+  /// The height configuration.
   final double? height;
+
+  /// Optional inner padding override.
   final EdgeInsetsGeometry? padding;
+
+  /// The spacing configuration.
   final double spacing;
+
+  /// The surface color configuration.
   final Color? surfaceColor;
+
+  /// Optional underlight spill configuration.
   final AetherBacklightStyle? backlight;
 
+  /// Computes or performs default height.
   static double defaultHeight(AetherDensity density) => switch (density) {
     AetherDensity.compact => 34.0,
     AetherDensity.standard => 38.0,
@@ -523,7 +608,9 @@ class AetherFloatingBar extends StatelessWidget {
   }
 }
 
+/// An Aether tool bar widget.
 class AetherToolBar extends StatelessWidget {
+  /// Creates an [AetherToolBar].
   const AetherToolBar({
     super.key,
     required this.actions,
@@ -533,8 +620,14 @@ class AetherToolBar extends StatelessWidget {
     this.leadingItems = const [],
     this.trailingItems = const [],
   });
+
+  /// The actions configuration.
   final List<AetherMenuItem> actions;
+
+  /// Whether floating is enabled.
   final bool floating, pill, framed;
+
+  /// The leading items configuration.
   final List<Widget> leadingItems, trailingItems;
 
   @override

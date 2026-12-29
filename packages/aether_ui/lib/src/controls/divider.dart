@@ -1,8 +1,20 @@
 part of 'controls.dart';
 
-enum AetherDividerAlignment { start, center, end }
+/// Defines the available divider alignment options.
+enum AetherDividerAlignment {
+  /// The start option.
+  start,
 
+  /// The center option.
+  center,
+
+  /// The end option.
+  end,
+}
+
+/// An Aether divider widget.
 class AetherDivider extends StatelessWidget {
+  /// Creates an [AetherDivider].
   const AetherDivider({
     super.key,
     this.axis = Axis.horizontal,
@@ -15,13 +27,49 @@ class AetherDivider extends StatelessWidget {
     this.tone = AetherTone.neutral,
     this.thickness,
   });
+
+  /// The axis configuration.
   final Axis axis;
+
+  /// Whether physical hairline is enabled.
   final bool physicalHairline, strong;
+
+  /// The inset start configuration.
   final double insetStart, insetEnd;
+
+  /// The thickness configuration.
   final double? thickness;
+
+  /// Visible text label.
   final String? label;
+
+  /// The label alignment configuration.
   final AetherDividerAlignment labelAlignment;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(
+      EnumProperty<Axis>('axis', axis, defaultValue: Axis.horizontal),
+    );
+    properties.add(StringProperty('label', label, defaultValue: null));
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.neutral),
+    );
+    properties.add(
+      FlagProperty(
+        'strong',
+        value: strong,
+        ifTrue: 'strong',
+        defaultValue: false,
+      ),
+    );
+    properties.add(DoubleProperty('thickness', thickness, defaultValue: null));
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = AetherTheme.colorsOf(context),

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +17,7 @@ part 'surfaces.dart';
 
 /// Place once under the route's Overlay, above all anchors.
 class AetherOverlayHost extends StatefulWidget {
+  /// Creates an [AetherOverlayHost].
   const AetherOverlayHost({
     super.key,
     required this.child,
@@ -26,14 +27,63 @@ class AetherOverlayHost extends StatefulWidget {
     this.toastAdaptToMobile = false,
     this.toastExtraMargin,
   });
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// Whether toast align top is enabled.
   final bool toastAlignTop,
+      /// The toast align right configuration.
       toastAlignRight,
+      /// The toast align center configuration.
       toastAlignCenter,
+      /// The toast adapt to mobile configuration.
       toastAdaptToMobile;
+
+  /// The toast extra margin configuration.
   final EdgeInsetsGeometry? toastExtraMargin;
+
+  /// Computes or performs has host.
   static bool hasHost(BuildContext context) =>
       context.findAncestorStateOfType<_Host>() != null;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(
+      FlagProperty(
+        'toastAlignTop',
+        value: toastAlignTop,
+        ifTrue: 'top toasts',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'toastAlignRight',
+        value: toastAlignRight,
+        ifFalse: 'left toasts',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'toastAlignCenter',
+        value: toastAlignCenter,
+        ifTrue: 'centered toasts',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'toastAdaptToMobile',
+        value: toastAdaptToMobile,
+        ifTrue: 'mobile toast layout',
+        defaultValue: false,
+      ),
+    );
+  }
+
   @override
   State<AetherOverlayHost> createState() => _Host();
 }
@@ -103,10 +153,17 @@ class _Host extends State<AetherOverlayHost> {
   );
 }
 
+/// Configuration and model for overlay controller.
 class AetherOverlayController {
   _Anchor? _owner;
+
+  /// The progress value.
   AetherSpringController get progress => _owner!.width;
+
+  /// Whether open is active.
   bool get isOpen => _owner?.isOpen ?? false;
+
+  /// Performs open.
   void open() => _owner?.open();
 
   /// Show at the attached trigger.
@@ -114,11 +171,18 @@ class AetherOverlayController {
 
   /// Global coordinates, for a context menu.
   void openAt(Offset position) => _owner?.open(position);
+
+  /// Performs close.
   void close() => _owner?.close();
+
+  /// Performs toggle.
   void toggle() => isOpen ? close() : open();
+
+  /// Performs shake.
   void shake() => _owner?.triggerShake();
 }
 
+/// Type definition for overlay builder.
 typedef AetherOverlayBuilder = Widget Function(
   BuildContext context,
   Rect anchor,
@@ -128,6 +192,7 @@ typedef AetherOverlayBuilder = Widget Function(
 
 /// The builder receives the anchor and viewport in the route overlay's space.
 class AetherOverlayAnchor extends StatefulWidget {
+  /// Creates an [AetherOverlayAnchor].
   const AetherOverlayAnchor({
     super.key,
     this.child,
@@ -153,25 +218,57 @@ class AetherOverlayAnchor extends StatefulWidget {
     this.motion,
     this.enabled = true,
   }) : assert((child == null) != (childBuilder == null));
+
+  /// The child widget below this widget in the tree.
   final Widget? child;
+
+  /// Optional builder providing the anchor child and its overlay controller.
   final Widget Function(
     BuildContext context,
     AetherOverlayController controller,
   )?
   childBuilder;
+
+  /// The layer configuration.
   final AetherOverlayLayer layer;
+
+  /// The builder configuration.
   final AetherOverlayBuilder builder;
+
+  /// Optional controller managing this widget.
   final AetherOverlayController? controller;
+
+  /// Whether dismiss on outside click is enabled.
   final bool dismissOnOutsideClick, dismissible, modal, passive, enabled;
+
+  /// Whether morph is enabled.
   final bool morphEnabled;
+
+  /// Callback invoked when dismiss blocked occurs.
   final VoidCallback? onDismissBlocked, onCancel;
+
+  /// The scrim factor configuration.
   final ValueListenable<double>? scrimFactor;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<bool>? onChanged;
+
+  /// The kind configuration.
   final AetherPopupKind? kind;
+
+  /// The transition durations configuration.
   final ({Duration enter, Duration exit})? transitionDurations;
+
+  /// The transition curves configuration.
   final ({Curve enter, Curve exit})? transitionCurves;
+
+  /// The close timeout configuration.
   final Duration? closeTimeout;
+
+  /// The shake style configuration.
   final AetherShakeStyle? shakeStyle;
+
+  /// The motion configuration.
   final AetherSpringPair? motion;
 
   /// Stretch spring time for inspection, keeping the original damping ratio.

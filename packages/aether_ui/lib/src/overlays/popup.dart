@@ -1,14 +1,41 @@
 part of 'overlays.dart';
 
-enum AetherPopoverEdge { auto, top, bottom, left, right }
+/// Defines the available popover edge options.
+enum AetherPopoverEdge {
+  /// The auto option.
+  auto,
 
+  /// The top option.
+  top,
+
+  /// The bottom option.
+  bottom,
+
+  /// The left option.
+  left,
+
+  /// The right option.
+  right,
+}
+
+/// Defines the available popup kind options.
 enum AetherPopupKind {
+  /// The menu option.
   menu,
+
+  /// The expanding menu option.
   expandingMenu,
+
+  /// The combo box option.
   comboBox,
+
+  /// The command palette option.
   commandPalette,
+
+  /// The popover option.
   popover;
 
+  /// Performs springs.
   (AetherSpringSpec, AetherSpringSpec) springs(bool open) =>
       switch ((this, open)) {
         (menu, true) => (_spec(640, .77), _spec(320, .71)),
@@ -48,6 +75,7 @@ class _PopoverArrowScope extends InheritedWidget {
 /// Full-size content participates in layout once. Only the underlying surface
 /// changes dimensions. The clip and uniform transform follow the same origin.
 class AetherMorphingPopup extends StatelessWidget {
+  /// Creates an [AetherMorphingPopup].
   const AetherMorphingPopup({
     super.key,
     required this.controller,
@@ -63,19 +91,45 @@ class AetherMorphingPopup extends StatelessWidget {
     this.arrowOffset = 0,
     this.elevation = 2,
   });
+
+  /// Optional controller managing this widget.
   final AetherOverlayController controller;
+
+  /// The origin configuration.
   final Alignment origin;
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// The trigger height configuration.
   final double triggerHeight;
+
+  /// Whether morph is enabled.
   final bool morphEnabled, showArrow;
+
+  /// The start size configuration.
   final Size? startSize;
+
+  /// The start radius configuration.
   final double? startRadius;
+
+  /// The anchor norm configuration.
   final Offset? anchorNorm;
+
+  /// The resolved edge configuration.
   final AetherPopoverEdge? resolvedEdge;
+
+  /// The arrow offset configuration.
   final double arrowOffset;
+
+  /// The elevation configuration.
   final int elevation;
+
+  /// The width progress value.
   double get widthProgress =>
       morphEnabled ? controller._owner!.width.value : 1.0;
+
+  /// The height progress value.
   double get heightProgress =>
       morphEnabled ? controller._owner!.height.value : 1.0;
   @override

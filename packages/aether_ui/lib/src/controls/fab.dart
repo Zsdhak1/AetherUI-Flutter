@@ -1,6 +1,8 @@
 part of 'controls.dart';
 
+/// An Aether split button widget.
 class AetherSplitButton extends StatefulWidget {
+  /// Creates an [AetherSplitButton].
   const AetherSplitButton({
     super.key,
     required this.label,
@@ -14,15 +16,74 @@ class AetherSplitButton extends StatefulWidget {
     this.pill = true,
     this.backlight,
   });
+
+  /// Visible text label.
   final String label;
+
+  /// Callback invoked when pressed occurs.
   final VoidCallback? onPressed;
+
+  /// The items configuration.
   final List<AetherMenuEntry> items;
+
+  /// The variant configuration.
   final AetherButtonVariant variant;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// Sizing configuration for this widget.
   final AetherControlSize size;
+
+  /// The leading icon configuration.
   final AetherIconName? leadingIcon;
+
+  /// Whether loading is enabled.
   final bool loading, pill;
+
+  /// Optional underlight spill configuration.
   final AetherBacklightStyle? backlight;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(StringProperty('label', label));
+    properties.add(IntProperty('itemCount', items.length));
+    properties.add(
+      EnumProperty<AetherButtonVariant>(
+        'variant',
+        variant,
+        defaultValue: AetherButtonVariant.filled,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.primary),
+    );
+    properties.add(
+      EnumProperty<AetherControlSize>(
+        'size',
+        size,
+        defaultValue: AetherControlSize.standard,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'loading',
+        value: loading,
+        ifTrue: 'loading',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: onPressed != null && !loading,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+  }
+
   @override
   State<AetherSplitButton> createState() => _SplitState();
 }
@@ -281,7 +342,9 @@ class _SplitState extends State<AetherSplitButton>
   }
 }
 
+/// An Aether fab widget.
 class AetherFab extends StatelessWidget {
+  /// Creates an [AetherFab].
   const AetherFab({
     super.key,
     required this.icon,
@@ -293,14 +356,64 @@ class AetherFab extends StatelessWidget {
     this.rotation = 0,
     this.backlight,
   });
+
+  /// Icon displayed by this widget.
   final AetherIconName icon;
+
+  /// Sizing configuration for this widget.
   final AetherControlSize size;
+
+  /// The variant configuration.
   final AetherButtonVariant variant;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// Callback invoked when pressed occurs.
   final VoidCallback? onPressed;
+
+  /// Accessibility label for screen readers.
   final String? semanticLabel;
+
+  /// The rotation configuration.
   final double rotation;
+
+  /// Optional underlight spill configuration.
   final AetherBacklightStyle? backlight;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(
+      EnumProperty<AetherButtonVariant>(
+        'variant',
+        variant,
+        defaultValue: AetherButtonVariant.tonal,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.primary),
+    );
+    properties.add(
+      EnumProperty<AetherControlSize>(
+        'size',
+        size,
+        defaultValue: AetherControlSize.standard,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: onPressed != null,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      StringProperty('semanticLabel', semanticLabel, defaultValue: null),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => _FabBody(
     icon: icon,
@@ -314,7 +427,9 @@ class AetherFab extends StatelessWidget {
   );
 }
 
+/// An Aether extended fab widget.
 class AetherExtendedFab extends StatelessWidget {
+  /// Creates an [AetherExtendedFab].
   const AetherExtendedFab({
     super.key,
     required this.icon,
@@ -326,13 +441,60 @@ class AetherExtendedFab extends StatelessWidget {
     this.pill = false,
     this.backlight,
   });
+
+  /// Icon displayed by this widget.
   final AetherIconName icon;
+
+  /// Visible text label.
   final String label;
+
+  /// The variant configuration.
   final AetherButtonVariant variant;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// Callback invoked when pressed occurs.
   final VoidCallback? onPressed;
+
+  /// Whether expanded is enabled.
   final bool expanded, pill;
+
+  /// Optional underlight spill configuration.
   final AetherBacklightStyle? backlight;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(StringProperty('label', label));
+    properties.add(
+      EnumProperty<AetherButtonVariant>(
+        'variant',
+        variant,
+        defaultValue: AetherButtonVariant.tonal,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.primary),
+    );
+    properties.add(
+      FlagProperty(
+        'expanded',
+        value: expanded,
+        ifFalse: 'collapsed',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: onPressed != null,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => _FabBody(
     icon: icon,
@@ -544,20 +706,32 @@ class _FabState extends State<_FabBody> with _Springs<_FabBody> {
   }
 }
 
+/// Configuration and model for fab menu item.
 class AetherFabMenuItem {
+  /// Creates an [AetherFabMenuItem].
   const AetherFabMenuItem(
     this.label, {
     required this.icon,
     required this.onPressed,
     this.tone = AetherTone.primary,
   });
+
+  /// Visible text label.
   final String label;
+
+  /// Icon displayed by this widget.
   final AetherIconName icon;
+
+  /// Callback invoked when pressed occurs.
   final VoidCallback onPressed;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
 }
 
+/// An Aether fab menu widget.
 class AetherFabMenu extends StatefulWidget {
+  /// Creates an [AetherFabMenu].
   const AetherFabMenu({
     super.key,
     required this.items,
@@ -566,9 +740,17 @@ class AetherFabMenu extends StatefulWidget {
     this.variant = AetherButtonVariant.tonal,
     this.tone = AetherTone.primary,
   }) : assert(items.length > 0);
+
+  /// The items configuration.
   final List<AetherFabMenuItem> items;
+
+  /// Icon displayed by this widget.
   final AetherIconName icon, closeIcon;
+
+  /// The variant configuration.
   final AetherButtonVariant variant;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
   @override
   State<AetherFabMenu> createState() => _DialState();

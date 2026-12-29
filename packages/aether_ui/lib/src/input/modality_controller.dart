@@ -6,21 +6,32 @@ import 'modality.dart';
 /// Feed real pointer events from the theme boundary. Never infer modality
 /// from region enter/exit, which also fire after layout changes.
 class AetherInputModalityController extends ChangeNotifier {
+  /// Creates an [AetherInputModalityController].
   AetherInputModalityController({
     AetherInputModality initial = AetherInputModality.mouse,
     this.autoDensityOnTouch = false,
   }) : _modality = initial;
 
+  /// Whether auto density on touch is enabled.
   final bool autoDensityOnTouch;
   AetherInputModality _modality;
+
+  /// The modality value.
   AetherInputModality get modality => _modality;
+
+  /// Whether hover suppressed is active.
   bool get hoverSuppressed => modality.hoverSuppressed;
+
+  /// The drag threshold value.
   double get dragThreshold => modality.dragThreshold;
   final _keyboard = ValueNotifier(false);
   Offset? _touchPosition;
   Duration _touchTime = Duration.zero;
+
+  /// The keyboard highlight value.
   ValueListenable<bool> get keyboardHighlight => _keyboard;
 
+  /// Performs handle keyboard.
   void handleKeyboard() => _keyboard.value = true;
 
   @override
@@ -29,6 +40,7 @@ class AetherInputModalityController extends ChangeNotifier {
     super.dispose();
   }
 
+  /// Performs handle pointer.
   void handlePointer(PointerEvent event) {
     if (event.kind == PointerDeviceKind.touch && !event.synthesized) {
       _touchPosition = event.position;

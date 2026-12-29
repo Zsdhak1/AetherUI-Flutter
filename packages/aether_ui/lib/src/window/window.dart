@@ -12,17 +12,34 @@ import '../theme/theme.dart';
 import '../tokens/geometry.dart';
 import '../tokens/motion.dart';
 
+/// Defines the available window resize edge options.
 enum AetherWindowResizeEdge {
+  /// The left option.
   left,
+
+  /// The right option.
   right,
+
+  /// The top option.
   top,
+
+  /// The bottom option.
   bottom,
+
+  /// The top left option.
   topLeft,
+
+  /// The top right option.
   topRight,
+
+  /// The bottom left option.
   bottomLeft,
+
+  /// The bottom right option.
   bottomRight,
 }
 
+/// Type definition for hit regions callback.
 typedef AetherHitRegionsCallback = void Function(
   double titleBarHeight,
   Rect maximizeButtonRect,
@@ -32,6 +49,7 @@ typedef AetherHitRegionsCallback = void Function(
 
 /// Bind a backend through the title bar callbacks and its state listenable.
 class AetherWindow extends StatelessWidget {
+  /// Creates an [AetherWindow].
   const AetherWindow({
     super.key,
     required this.body,
@@ -44,12 +62,26 @@ class AetherWindow extends StatelessWidget {
     this.showResizeHandles,
     this.onStartResize,
   });
+
+  /// The body configuration.
   final Widget body;
+
+  /// The title bar configuration.
   final AetherTitleBar titleBar;
+
+  /// The backend configuration.
   final Listenable? backend;
+
+  /// Callback invoked for title bar builder.
   final AetherTitleBar Function(BuildContext)? titleBarBuilder;
+
+  /// Whether backdrop is enabled.
   final bool backdrop, frameless, maximized;
+
+  /// Whether show resize handles is enabled.
   final bool? showResizeHandles;
+
+  /// Callback invoked when start resize occurs.
   final ValueChanged<AetherWindowResizeEdge>? onStartResize;
 
   @override
@@ -216,7 +248,9 @@ class _WindowResizeOverlay extends StatelessWidget {
   );
 }
 
+/// An Aether title bar widget.
 class AetherTitleBar extends StatefulWidget {
+  /// Creates an [AetherTitleBar].
   const AetherTitleBar({
     super.key,
     this.leading,
@@ -234,11 +268,23 @@ class AetherTitleBar extends StatefulWidget {
     this.onStartDrag,
     this.onHitRegionsChanged,
   });
+
+  /// The leading configuration.
   final Widget? leading, center, trailing;
+
+  /// The height configuration.
   final double height;
+
+  /// Whether active is enabled.
   final bool active, maximized, maximizeHovered, maximizePressed;
+
+  /// Whether leading interactive is enabled.
   final bool leadingInteractive;
+
+  /// Callback invoked when minimize occurs.
   final VoidCallback? onMinimize, onToggleMaximize, onClose, onStartDrag;
+
+  /// The on hit regions changed configuration.
   final AetherHitRegionsCallback? onHitRegionsChanged;
   @override
   State<AetherTitleBar> createState() => _TitleBarState();
@@ -634,6 +680,7 @@ class _InteractiveEntry {
 /// Automatically accounts for [Transform.scale], real view DPR, animations
 /// via [repaints], and route transitions via [ModalRoute.isCurrent].
 class AetherWindowHitScope extends StatefulWidget {
+  /// Creates an [AetherWindowHitScope].
   const AetherWindowHitScope({
     super.key,
     required this.child,
@@ -643,12 +690,22 @@ class AetherWindowHitScope extends StatefulWidget {
     this.enabled = true,
   }) : assert(titleBarHeight >= 0);
 
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// The on hit regions changed configuration.
   final AetherHitRegionsCallback onHitRegionsChanged;
+
+  /// The title bar height configuration.
   final double titleBarHeight;
+
+  /// The repaints configuration.
   final Listenable? repaints;
+
+  /// Whether enabled is enabled.
   final bool enabled;
 
+  /// Computes or performs maybe of.
   static AetherWindowHitScopeState? maybeOf(BuildContext context) =>
       context.findAncestorStateOfType<AetherWindowHitScopeState>();
 
@@ -656,6 +713,7 @@ class AetherWindowHitScope extends StatefulWidget {
   State<AetherWindowHitScope> createState() => AetherWindowHitScopeState();
 }
 
+/// State object for window hit scope state.
 class AetherWindowHitScopeState extends State<AetherWindowHitScope>
     with WidgetsBindingObserver {
   static final _activeScopes = <AetherWindowHitScopeState>[];
@@ -865,6 +923,7 @@ class AetherWindowHitScopeState extends State<AetherWindowHitScope>
 /// Marks a descendant widget as interactive inside [AetherWindowHitScope] so
 /// Win32 caption hit-testing forwards clicks/hovers to Flutter.
 class AetherWindowInteractive extends StatefulWidget {
+  /// Creates an [AetherWindowInteractive].
   const AetherWindowInteractive({
     super.key,
     required this.child,
@@ -873,6 +932,7 @@ class AetherWindowInteractive extends StatefulWidget {
     this.repaints,
   });
 
+  /// Creates a maximize button [AetherWindowInteractive].
   const AetherWindowInteractive.maximizeButton({
     super.key,
     required this.child,
@@ -880,8 +940,13 @@ class AetherWindowInteractive extends StatefulWidget {
     this.repaints,
   }) : maximizeButton = true;
 
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// Whether maximize button is enabled.
   final bool maximizeButton, enabled;
+
+  /// The repaints configuration.
   final Listenable? repaints;
 
   @override
@@ -956,6 +1021,7 @@ class _AetherWindowInteractiveState extends State<AetherWindowInteractive> {
 /// [AetherWindowHitScope]. Interactive descendants placed inside [child]
 /// continue to receive pointer events normally.
 class AetherWindowDragArea extends StatefulWidget {
+  /// Creates an [AetherWindowDragArea].
   const AetherWindowDragArea({
     super.key,
     required this.child,
@@ -964,8 +1030,13 @@ class AetherWindowDragArea extends StatefulWidget {
     this.enabled = true,
   });
 
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// Callback invoked when start drag occurs.
   final VoidCallback? onStartDrag, onToggleMaximize;
+
+  /// Whether enabled is enabled.
   final bool enabled;
 
   @override

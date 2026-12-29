@@ -1,6 +1,8 @@
 part of 'controls.dart';
 
+/// An Aether slider widget.
 class AetherSlider extends StatefulWidget {
+  /// Creates an [AetherSlider].
   const AetherSlider({
     super.key,
     required this.value,
@@ -32,7 +34,11 @@ class AetherSlider extends StatefulWidget {
        assert(snapIntervals == null || snapIntervals > 0),
        assert(snapStrength >= 0 && snapStrength <= 1),
        assert(decimals >= 0 && decimals <= 20);
+
+  /// The value configuration.
   final double value, min, max;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<double>? onChanged;
 
   /// Called with the current value before a pointer press changes it.
@@ -40,25 +46,78 @@ class AetherSlider extends StatefulWidget {
 
   /// Called with the last value on pointer release or cancellation.
   final ValueChanged<double>? onChangeEnd;
+
+  /// The divisions configuration.
   final int? divisions;
 
   /// Optional magnetic stops for pointer input only. Keyboard and semantic
   /// increments retain the full precision of [divisions].
   final int? snapIntervals;
+
+  /// The snap strength configuration.
   final double snapStrength;
+
+  /// The default value configuration.
   final double? defaultValue, valueLabelWidth;
+
+  /// Whether bipolar is enabled.
   final bool bipolar,
+      /// The show ticks configuration.
       showTicks,
+      /// The show value bubble configuration.
       showValueBubble,
+      /// The always show bubble configuration.
       alwaysShowBubble,
+      /// The show value label configuration.
       showValueLabel,
+      /// The tap value to reset configuration.
       tapValueToReset;
+
+  /// The prefix configuration.
   final String prefix, suffix;
+
+  /// Accessibility label for screen readers.
   final String? semanticLabel;
+
+  /// The decimals configuration.
   final int decimals;
+
+  /// Sizing configuration for this widget.
   final AetherControlSize size;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// Optional focus node managing keyboard focus.
   final FocusNode? focusNode;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(DoubleProperty('value', value));
+    properties.add(DoubleProperty('min', min, defaultValue: 0));
+    properties.add(DoubleProperty('max', max, defaultValue: 1));
+    properties.add(IntProperty('divisions', divisions, defaultValue: null));
+    properties.add(
+      FlagProperty(
+        'enabled',
+        value: onChanged != null,
+        ifFalse: 'disabled',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherControlSize>(
+        'size',
+        size,
+        defaultValue: AetherControlSize.standard,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherTone>('tone', tone, defaultValue: AetherTone.primary),
+    );
+  }
+
   @override
   State<AetherSlider> createState() => _SliderState();
 }

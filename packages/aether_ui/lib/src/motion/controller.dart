@@ -7,10 +7,13 @@ import 'spring_spec.dart';
 
 /// One frame callback per active set. Paused segments use no frame callbacks.
 final class AetherMotionScheduler {
+  /// Creates an [AetherMotionScheduler].
   AetherMotionScheduler({TickerProvider? vsync}) {
     _ticker =
         vsync?.createTicker(_tick) ?? Ticker(_tick, debugLabel: 'AetherMotion');
   }
+
+  /// The shared configuration.
   static final shared = AetherMotionScheduler();
   late final Ticker _ticker;
   final _active = <AetherSpringController>{};
@@ -34,7 +37,11 @@ final class AetherMotionScheduler {
   int? _frameTime;
   bool _disposed = false;
   bool _reduceMotion = false;
+
+  /// Whether reduce motion is active.
   bool get reduceMotion => _reduceMotion;
+
+  /// Sets the reduce motion value.
   set reduceMotion(bool value) {
     _reduceMotion = value;
     if (value) {
@@ -44,8 +51,13 @@ final class AetherMotionScheduler {
     }
   }
 
+  /// The active count value.
   int get activeCount => _active.length;
+
+  /// The paused count value.
   int get pausedCount => _paused.length;
+
+  /// Whether ticking is active.
   bool get isTicking => _ticker.isActive;
 
   void _sync(AetherSpringController c) {
@@ -81,6 +93,7 @@ final class AetherMotionScheduler {
     }
   }
 
+  /// Performs dispose.
   void dispose() {
     if (_active.isNotEmpty || _paused.isNotEmpty) {
       throw StateError('Dispose controllers before their scheduler');
@@ -91,7 +104,9 @@ final class AetherMotionScheduler {
   }
 }
 
+/// Controller managing spring controller state.
 final class AetherSpringController extends ChangeNotifier {
+  /// Creates an [AetherSpringController].
   AetherSpringController({
     AetherMotionScheduler? scheduler,
     AetherSpringSpec? spec,
@@ -103,19 +118,37 @@ final class AetherSpringController extends ChangeNotifier {
        _target = value {
     if (!value.isFinite) throw ArgumentError.value(value);
   }
+
+  /// The scheduler configuration.
   final AetherMotionScheduler scheduler;
   AetherSpringSpec _spec;
+
+  /// The spec value.
   AetherSpringSpec get spec => _spec;
   AetherSpringSimulation? _segment;
   int _origin = 0;
   double _value, _target, _velocity = 0;
   bool _paused = false, _reduceMotion;
+
+  /// The value value.
   double get value => _value;
+
+  /// The target value.
   double get target => _target;
+
+  /// The velocity value.
   double get velocity => _velocity;
+
+  /// Whether animating is active.
   bool get isAnimating => _segment != null && !_paused;
+
+  /// Whether paused is active.
   bool get isPaused => _paused;
+
+  /// Whether reduce motion is active.
   bool get reduceMotion => _reduceMotion || scheduler.reduceMotion;
+
+  /// Sets the reduce motion value.
   set reduceMotion(bool value) {
     _reduceMotion = value;
     if (reduceMotion && _segment != null) snapTo(_target);
@@ -150,6 +183,7 @@ final class AetherSpringController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Performs animate to.
   void animateTo(double target) {
     if (!target.isFinite) throw ArgumentError.value(target);
     if (_target == target) return;
@@ -159,6 +193,7 @@ final class AetherSpringController extends ChangeNotifier {
     _restart(now);
   }
 
+  /// Performs snap to.
   void snapTo(double value) {
     if (!value.isFinite) throw ArgumentError.value(value);
     _target = _value = value;
@@ -178,6 +213,7 @@ final class AetherSpringController extends ChangeNotifier {
     _restart(now);
   }
 
+  /// Performs update spec.
   void updateSpec(AetherSpringSpec spec) {
     if (identical(spec, _spec)) return;
     final now = scheduler._now;
@@ -186,6 +222,7 @@ final class AetherSpringController extends ChangeNotifier {
     if (_segment != null) _restart(now);
   }
 
+  /// Performs pause.
   void pause() {
     if (!isAnimating) return;
     _sample(scheduler._now);
@@ -194,6 +231,7 @@ final class AetherSpringController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Performs resume.
   void resume() {
     if (!_paused) return;
     _paused = false;

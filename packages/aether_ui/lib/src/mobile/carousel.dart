@@ -32,7 +32,9 @@ void _go(PageController c, int i, {bool reduceMotion = false}) {
   );
 }
 
+/// An Aether carousel widget.
 class AetherCarousel extends StatefulWidget {
+  /// Creates an [AetherCarousel].
   const AetherCarousel({
     super.key,
     required this.children,
@@ -45,13 +47,29 @@ class AetherCarousel extends StatefulWidget {
     this.peekWidth = 0,
     this.focusNode,
   });
+
+  /// The child widgets laid out by this widget.
   final List<Widget> children;
+
+  /// Optional controller managing this widget.
   final PageController? controller;
+
+  /// The axis configuration.
   final Axis axis;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<int>? onChanged;
+
+  /// Whether show arrows is enabled.
   final bool showArrows, autoPlay;
+
+  /// The interval configuration.
   final Duration interval;
+
+  /// The peek width configuration.
   final double peekWidth;
+
+  /// Optional focus node managing keyboard focus.
   final FocusNode? focusNode;
   @override
   State<AetherCarousel> createState() => _Carousel();
@@ -297,7 +315,9 @@ class _Carousel extends State<AetherCarousel> {
   }
 }
 
+/// An Aether page indicator widget.
 class AetherPageIndicator extends StatelessWidget {
+  /// Creates an [AetherPageIndicator].
   const AetherPageIndicator({
     super.key,
     required this.count,
@@ -311,11 +331,23 @@ class AetherPageIndicator extends StatelessWidget {
     this.activeDotWidth = 22,
     this.spacing = 6,
   });
+
+  /// The count configuration.
   final int count, index;
+
+  /// Optional controller managing this widget.
   final PageController? controller;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<int>? onChanged;
+
+  /// The axis configuration.
   final Axis axis;
+
+  /// Whether interactive is enabled.
   final bool interactive, showBackgroundPill;
+
+  /// The dot size configuration.
   final double dotSize, activeDotWidth, spacing;
   @override
   Widget build(BuildContext context) {

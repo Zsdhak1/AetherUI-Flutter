@@ -1,4 +1,5 @@
 name: aether_ui
+description: Design tokens, scoped themes, analytical motion, and desktop/mobile UI widgets for Flutter.
 publish_to: none
 version: 0.1.0
 environment:

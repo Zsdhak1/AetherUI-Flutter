@@ -8,7 +8,9 @@ import '../../surface_lab.dart';
 import 'runtime_shader.dart';
 import 'shape_geometry.dart';
 
+/// Custom painter rendering shape painter.
 class AetherShapePainter extends CustomPainter {
+  /// Creates an [AetherShapePainter].
   AetherShapePainter({
     required this.geometry,
     required this.fill,
@@ -26,16 +28,33 @@ class AetherShapePainter extends CustomPainter {
     this.dpr = 1,
     super.repaint,
   });
+
+  /// Callback invoked for geometry.
   final AetherShapeGeometry Function() geometry;
+
+  /// The fill configuration.
   final Color fill, stroke, glow, overlayColor;
+
+  /// The stroke width configuration.
   final double strokeWidth,
+      /// The glow radius configuration.
       glowRadius,
+      /// The glow opacity configuration.
       glowOpacity,
+      /// The highlight configuration.
       highlight,
+      /// The overlay opacity configuration.
       overlayOpacity,
+      /// The dpr configuration.
       dpr;
+
+  /// The shader configuration.
   final FragmentShader? shader;
+
+  /// The lab configuration.
   final AetherSurfaceLab? lab;
+
+  /// The anchor configuration.
   final BuildContext? anchor;
   late final _samples = _Samples();
 

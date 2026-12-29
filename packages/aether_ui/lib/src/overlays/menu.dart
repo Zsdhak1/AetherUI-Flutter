@@ -1,19 +1,28 @@
 part of 'overlays.dart';
 
+/// Configuration and model for menu entry.
 sealed class AetherMenuEntry {
   const AetherMenuEntry();
 }
 
+/// Configuration and model for menu section header.
 class AetherMenuSectionHeader extends AetherMenuEntry {
+  /// Creates an [AetherMenuSectionHeader].
   const AetherMenuSectionHeader(this.label);
+
+  /// Visible text label.
   final String label;
 }
 
+/// Configuration and model for menu separator.
 class AetherMenuSeparator extends AetherMenuEntry {
+  /// Creates an [AetherMenuSeparator].
   const AetherMenuSeparator();
 }
 
+/// Configuration and model for menu item.
 class AetherMenuItem extends AetherMenuEntry {
+  /// Creates an [AetherMenuItem].
   const AetherMenuItem(
     this.label, {
     this.icon,
@@ -26,22 +35,41 @@ class AetherMenuItem extends AetherMenuEntry {
     this.submenu = const [],
     this.keepOpen = false,
   });
+
+  /// Visible text label.
   final String label;
+
+  /// The shortcut configuration.
   final String? shortcut;
+
+  /// Icon displayed by this widget.
   final AetherIconName? icon;
+
+  /// The icon widget configuration.
   final Widget? iconWidget;
+
+  /// Whether enabled is enabled.
   final bool enabled, destructive, keepOpen;
+
+  /// Whether checked is enabled.
   final bool? checked;
+
+  /// Callback invoked when pressed occurs.
   final VoidCallback? onPressed;
+
+  /// The submenu configuration.
   final List<AetherMenuEntry> submenu;
 }
 
+/// Type definition for trigger builder.
 typedef AetherTriggerBuilder = Widget Function(
   BuildContext context,
   VoidCallback open,
 );
 
+/// An Aether menu widget.
 class AetherMenu extends StatelessWidget {
+  /// Creates an [AetherMenu].
   const AetherMenu({
     super.key,
     required this.items,
@@ -52,12 +80,48 @@ class AetherMenu extends StatelessWidget {
     this.morphEnabled = true,
     this.adaptToMobileSheet = false,
   });
+
+  /// The items configuration.
   final List<AetherMenuEntry> items;
+
+  /// The trigger configuration.
   final AetherTriggerBuilder trigger;
+
+  /// Optional controller managing this widget.
   final AetherOverlayController? controller;
+
+  /// The width configuration.
   final double width;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<bool>? onChanged;
+
+  /// Whether morph is enabled.
   final bool morphEnabled, adaptToMobileSheet;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(IntProperty('itemCount', items.length));
+    properties.add(DoubleProperty('width', width, defaultValue: 224));
+    properties.add(
+      FlagProperty(
+        'morphEnabled',
+        value: morphEnabled,
+        ifFalse: 'morph disabled',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'adaptToMobileSheet',
+        value: adaptToMobileSheet,
+        ifTrue: 'mobile sheet',
+        defaultValue: false,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => AetherOverlayAnchor(
     layer: AetherOverlayLayer.menu,

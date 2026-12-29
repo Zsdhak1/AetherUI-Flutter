@@ -6,6 +6,7 @@ import '../theme/theme.dart';
 /// Observes layout, clipping, scroll positions and layer visibility without
 /// requesting frames of its own. Provides a repaint boundary for its child.
 class AetherViewportActivity extends StatefulWidget {
+  /// Creates an [AetherViewportActivity].
   const AetherViewportActivity({
     super.key,
     required this.child,
@@ -13,9 +14,17 @@ class AetherViewportActivity extends StatefulWidget {
     this.margin = 64,
     this.pauseAnimationsWhenHidden,
   }) : assert(margin >= 0);
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<bool> onChanged;
+
+  /// The margin configuration.
   final double margin;
+
+  /// Whether pause animations when hidden is enabled.
   final bool? pauseAnimationsWhenHidden;
 
   @override

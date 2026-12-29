@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show FragmentShader;
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,15 +34,26 @@ part 'slider.dart';
 part 'tag.dart';
 part 'text_field.dart';
 
+/// Standard sizing tiers for interactive Aether controls.
 enum AetherControlSize {
+  /// Compact control size suited for dense toolbars and inspectors.
   small,
+
+  /// Default control size for general UI surfaces.
   standard,
+
+  /// Emphasized control size for primary actions and touch targets.
   large;
 
+  /// Returns the control height for this size tier given [m].
   double height(AetherMetrics m) =>
       [m.smallControlHeight, m.controlHeight, m.largeControlHeight][index];
+
+  /// Returns the icon glyph size for this size tier given [m].
   double icon(AetherMetrics m) =>
       math.max(14, m.iconSizeButton + 2 * (index - 1));
+
+  /// The corresponding body typography role for this size tier.
   AetherTypeRole get body => [
     AetherTypeRole.bodySmall,
     AetherTypeRole.bodyMedium,
@@ -50,14 +61,27 @@ enum AetherControlSize {
   ][index];
 }
 
+/// Semantic color emphasis applied to Aether controls and indicators.
 enum AetherTone {
+  /// Primary brand accent tone.
   primary,
+
+  /// Secondary supporting accent tone.
   secondary,
+
+  /// Neutral surface-derived tone.
   neutral,
+
+  /// Positive / confirmation semantic tone.
   success,
+
+  /// Caution / warning semantic tone.
   warning,
+
+  /// Destructive / error semantic tone.
   danger;
 
+  /// Resolves this tone to its concrete [AetherColorGroup] from [c].
   AetherColorGroup resolve(AetherColorPalette c) => switch (this) {
     primary => AetherColorGroup(
       c.primary,

@@ -2,9 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+/// Configuration and model for spring spec.
 @immutable
 final class AetherSpringSpec {
   const AetherSpringSpec._(this.stiffness, this.dampingRatio);
+
+  /// Creates a with stiffness and damping ratio [AetherSpringSpec].
   factory AetherSpringSpec.withStiffnessAndDampingRatio({
     required double stiffness,
     required double dampingRatio,
@@ -33,19 +36,29 @@ final class AetherSpringSpec {
       dampingRatio: b >= 0 ? 1 - b : 1 / (1 + b),
     );
   }
+
+  /// The stiffness configuration.
   final double stiffness, dampingRatio;
+
+  /// The micro snappy configuration.
   static final microSnappy = AetherSpringSpec.withDurationAndBounce(
     duration: 0.22,
     bounce: 0.12,
   );
+
+  /// The popover snappy configuration.
   static final popoverSnappy = AetherSpringSpec.withDurationAndBounce(
     duration: 0.26,
     bounce: 0.15,
   );
+
+  /// The sheet smooth configuration.
   static final sheetSmooth = AetherSpringSpec.withDurationAndBounce(
     duration: 0.32,
     bounce: 0,
   );
+
+  /// The dialog enter configuration.
   static final dialogEnter = AetherSpringSpec.withDurationAndBounce(
     duration: 0.24,
     bounce: 0.1,

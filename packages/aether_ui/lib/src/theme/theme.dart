@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,35 +11,79 @@ import '../tokens/geometry.dart';
 import '../tokens/motion.dart';
 import '../tokens/typography.dart';
 
+/// Granular theme slices used by [AetherTheme] to limit widget rebuilds.
 enum AetherThemeAspect {
+  /// Palette and color scheme tokens.
   colors,
+
+  /// Density and spacing metrics.
   metrics,
+
+  /// Typography scale and font families.
   typography,
+
+  /// Corner radius and shape tokens.
   shapes,
+
+  /// Elevation and shadow tokens.
   elevation,
+
+  /// Motion, spring, and reduced-motion tokens.
   motion,
+
+  /// Accessibility flags such as reduced motion and transparency.
   accessibility,
+
+  /// Active input modality (mouse, touch, pen, or keyboard).
   modality,
+
+  /// Viewport width, device pixel ratio, and inset metrics.
   layout,
+
+  /// Performance profile governing shaders and decorative motion.
   performance,
 }
 
-enum AetherColorMode { system, light, dark }
+/// Color brightness preference for [AetherThemeScope].
+enum AetherColorMode {
+  /// Follow the platform brightness reported by the environment.
+  system,
 
+  /// Force light brightness.
+  light,
+
+  /// Force dark brightness.
+  dark,
+}
+
+/// Performance tier controlling shader usage and decorative motion.
 enum AetherPerformanceProfile {
+  /// Full visual fidelity with shaders, dynamic lift, and hover motion.
   standard,
+
+  /// Low-overhead mode favoring Canvas fallbacks and reduced visual effects.
   lowOverhead;
 
+  /// Whether this profile uses low-overhead rendering.
   bool get isLowOverhead => this == lowOverhead;
+
+  /// Whether runtime fragment shaders should fall back to Canvas painters.
   bool get forceShaderFallback => this == lowOverhead;
+
+  /// Whether dynamic elevation lift on hover is enabled.
   bool get dynamicLiftEnabled => this != lowOverhead;
+
+  /// Whether decorative hover and ambient motion effects are enabled.
   bool get decorativeMotionEnabled => this != lowOverhead;
 }
 
+/// Accessibility preferences exposed by [AetherThemeData].
 typedef AetherAccessibility = ({bool reduceMotion, bool reduceTransparency});
 
+/// Immutable configuration bundle for an Aether UI theme.
 @immutable
-final class AetherThemeData {
+final class AetherThemeData with Diagnosticable {
+  /// Creates an [AetherThemeData] from a seed color, brightness, and tokens.
   factory AetherThemeData({
     Color seedColor = const Color(0xff2563eb),
     Brightness brightness = Brightness.dark,
@@ -139,22 +183,53 @@ final class AetherThemeData {
           pauseAnimationsWhenHidden: false,
         ),
       };
+
+  /// The seed color used to generate [colors].
   final Color seedColor;
+
+  /// The Material dynamic color scheme variant used to derive [colors].
   final DynamicSchemeVariant variant;
+
+  /// The normalized contrast level in the range `[0.0, 1.0]`.
   final double contrastLevel;
+
+  /// The effective brightness of [colors].
   Brightness get brightness => colors.scheme.brightness;
+
+  /// The effective UI density of [metrics].
   AetherDensity get density => metrics.density;
+
+  /// Corner radius and shape tokens.
   final AetherShapeTokens shapes = const AetherShapeTokens();
+
+  /// Generated tonal and semantic color palette.
   final AetherColorPalette colors;
+
+  /// Density-aware spacing and sizing metrics.
   final AetherMetrics metrics;
+
+  /// Typography scale and platform font families.
   final AetherTypography typography;
+
+  /// Surface elevation and shadow tokens.
   final AetherElevationTokens elevation;
+
+  /// Motion, spring, and reduced-motion tokens.
   final AetherMotionTokens motion;
+
+  /// Accessibility preferences for motion and transparency.
   final AetherAccessibility accessibility;
+
+  /// Performance profile controlling shader fallbacks and decorative effects.
   final AetherPerformanceProfile performance;
+
+  /// Currently active pointer or keyboard input modality.
   final AetherInputModality modality;
+
+  /// Current viewport layout and safe-area metrics.
   final AetherLayoutMetrics layout;
 
+  /// Returns a copy of this theme with the given fields replaced.
   AetherThemeData copyWith({
     Color? seedColor,
     Brightness? brightness,
@@ -231,6 +306,8 @@ final class AetherThemeData {
 
   // Resizes, keyboard insets and input changes preserve the Material bridge.
   final ThemeData? _inheritedMaterial;
+
+  /// Converts this Aether theme into a bridged Material [ThemeData].
   ThemeData toThemeData() => _material;
   late final ThemeData _material =
       _inheritedMaterial ??
@@ -266,18 +343,73 @@ final class AetherThemeData {
     AetherThemeAspect.layout => layout,
     AetherThemeAspect.performance => performance,
   };
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(ColorProperty('seedColor', seedColor));
+    properties.add(EnumProperty<Brightness>('brightness', brightness));
+    properties.add(EnumProperty<DynamicSchemeVariant>('variant', variant));
+    properties.add(
+      DoubleProperty('contrastLevel', contrastLevel, defaultValue: 0),
+    );
+    properties.add(EnumProperty<AetherDensity>('density', density));
+    properties.add(
+      EnumProperty<AetherPerformanceProfile>(
+        'performance',
+        performance,
+        defaultValue: AetherPerformanceProfile.standard,
+      ),
+    );
+    properties.add(
+      EnumProperty<AetherInputModality>(
+        'modality',
+        modality,
+        defaultValue: AetherInputModality.mouse,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'reduceMotion',
+        value: accessibility.reduceMotion,
+        ifTrue: 'reduced motion',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'reduceTransparency',
+        value: accessibility.reduceTransparency,
+        ifTrue: 'reduced transparency',
+        defaultValue: false,
+      ),
+    );
+    properties.add(DiagnosticsProperty<AetherLayoutMetrics>('layout', layout));
+  }
 }
 
+/// Root theme widget that provides [AetherThemeData] and input modality
+/// tracking to descendant widgets.
 class AetherTheme extends StatefulWidget {
+  /// Creates an [AetherTheme] wrapping [child] with [data].
   const AetherTheme({
     super.key,
     required this.data,
     required this.child,
     this.inputController,
   });
+
+  /// Optional external controller for tracking active input modality.
   final AetherInputModalityController? inputController;
+
+  /// The base theme configuration supplied to descendants.
   final AetherThemeData data;
+
+  /// The widget subtree that inherits this theme.
   final Widget child;
+
+  /// Returns the nearest [AetherThemeData] for [context], or `null` if none
+  /// is found, optionally subscribing only to [aspect].
   static AetherThemeData? maybeOf(
     BuildContext context, [
     AetherThemeAspect? aspect,
@@ -292,31 +424,70 @@ class AetherTheme extends StatefulWidget {
     return data;
   }
 
+  /// Returns the nearest [AetherThemeData], subscribing to all theme aspects.
   static AetherThemeData of(BuildContext context) => _read(context);
+
+  /// Returns the nearest [AetherInputModalityController], or `null` if absent.
   static AetherInputModalityController? maybeInputOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_InputScope>()?.input;
+
+  /// Returns the nearest [AetherInputModalityController].
   static AetherInputModalityController inputOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_InputScope>()!.input;
+
+  /// Returns the color palette from the nearest [AetherTheme].
   static AetherColorPalette colorsOf(BuildContext context) =>
       _read(context, AetherThemeAspect.colors).colors;
+
+  /// Returns the density metrics from the nearest [AetherTheme].
   static AetherMetrics metricsOf(BuildContext context) =>
       _read(context, AetherThemeAspect.metrics).metrics;
+
+  /// Returns the typography tokens from the nearest [AetherTheme].
   static AetherTypography typographyOf(BuildContext context) =>
       _read(context, AetherThemeAspect.typography).typography;
+
+  /// Returns the shape tokens from the nearest [AetherTheme].
   static AetherShapeTokens shapesOf(BuildContext context) =>
       _read(context, AetherThemeAspect.shapes).shapes;
+
+  /// Returns the elevation tokens from the nearest [AetherTheme].
   static AetherElevationTokens elevationOf(BuildContext context) =>
       _read(context, AetherThemeAspect.elevation).elevation;
+
+  /// Returns the motion tokens from the nearest [AetherTheme].
   static AetherMotionTokens motionOf(BuildContext context) =>
       _read(context, AetherThemeAspect.motion).motion;
+
+  /// Returns the accessibility flags from the nearest [AetherTheme].
   static AetherAccessibility accessibilityOf(BuildContext context) =>
       _read(context, AetherThemeAspect.accessibility).accessibility;
+
+  /// Returns the active input modality from the nearest [AetherTheme].
   static AetherInputModality modalityOf(BuildContext context) =>
       _read(context, AetherThemeAspect.modality).modality;
+
+  /// Returns the viewport layout metrics from the nearest [AetherTheme].
   static AetherLayoutMetrics layoutOf(BuildContext context) =>
       _read(context, AetherThemeAspect.layout).layout;
+
+  /// Returns the performance profile from the nearest [AetherTheme].
   static AetherPerformanceProfile performanceOf(BuildContext context) =>
       _read(context, AetherThemeAspect.performance).performance;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(DiagnosticsProperty<AetherThemeData>('data', data));
+    properties.add(
+      FlagProperty(
+        'inputController',
+        value: inputController != null,
+        ifTrue: 'custom input controller',
+        defaultValue: false,
+      ),
+    );
+  }
 
   @override
   State<AetherTheme> createState() => _AetherThemeState();
@@ -409,7 +580,9 @@ class _AetherThemeState extends State<AetherTheme> {
   }
 }
 
+/// Overrides selected [AetherThemeData] properties for a widget subtree.
 class AetherThemeScope extends StatelessWidget {
+  /// Creates an [AetherThemeScope] overriding non-null fields for [child].
   const AetherThemeScope({
     super.key,
     this.colorMode,
@@ -422,15 +595,66 @@ class AetherThemeScope extends StatelessWidget {
     required this.child,
   });
 
-  /// Null resets an override to the closest inherited value.
+  /// Color brightness override; `null` inherits from the nearest [AetherTheme].
   final AetherColorMode? colorMode;
+
+  /// Seed color override for the descendant palette.
   final Color? accentSeed;
+
+  /// Density override for descendant controls.
   final AetherDensity? density;
+
+  /// Contrast level override in the range `[0.0, 1.0]`.
   final double? contrastLevel;
+
+  /// Performance profile override for descendant widgets.
   final AetherPerformanceProfile? performance;
+
+  /// Reduced-motion override for descendant animations.
   final bool? reduceMotion;
+
+  /// Reduced-transparency override for descendant surfaces.
   final bool? reduceTransparency;
+
+  /// The widget subtree receiving the overridden theme.
   final Widget child;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(
+      EnumProperty<AetherColorMode>('colorMode', colorMode, defaultValue: null),
+    );
+    properties.add(ColorProperty('accentSeed', accentSeed, defaultValue: null));
+    properties.add(
+      EnumProperty<AetherDensity>('density', density, defaultValue: null),
+    );
+    properties.add(
+      DoubleProperty('contrastLevel', contrastLevel, defaultValue: null),
+    );
+    properties.add(
+      EnumProperty<AetherPerformanceProfile>(
+        'performance',
+        performance,
+        defaultValue: null,
+      ),
+    );
+    properties.add(
+      DiagnosticsProperty<bool>(
+        'reduceMotion',
+        reduceMotion,
+        defaultValue: null,
+      ),
+    );
+    properties.add(
+      DiagnosticsProperty<bool>(
+        'reduceTransparency',
+        reduceTransparency,
+        defaultValue: null,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final parent = AetherTheme.of(context);

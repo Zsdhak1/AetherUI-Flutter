@@ -4,10 +4,12 @@ import 'package:flutter/physics.dart';
 
 import 'spring_spec.dart';
 
+/// Type definition for spring sample.
 typedef AetherSpringSample = ({double position, double velocity});
 
 /// Unit mass. Each sample depends only on absolute seconds since segment start.
 final class AetherSpringSimulation extends Simulation {
+  /// Creates an [AetherSpringSimulation].
   AetherSpringSimulation(
     this.spec,
     this.start,
@@ -18,13 +20,18 @@ final class AetherSpringSimulation extends Simulation {
       throw ArgumentError('Non-finite initial state');
     }
   }
+
+  /// The spec configuration.
   final AetherSpringSpec spec;
+
+  /// The start configuration.
   final double start, target, initialVelocity;
   late final double _omega = math.sqrt(spec.stiffness);
   late final double _decay = spec.dampingRatio * _omega;
   late final double _frequency =
       _omega * math.sqrt((1 - spec.dampingRatio * spec.dampingRatio).abs());
 
+  /// Performs sample.
   AetherSpringSample sample(double seconds) {
     if (seconds <= 0) return (position: start, velocity: initialVelocity);
     final y = start - target, v = initialVelocity, z = spec.dampingRatio;
@@ -58,6 +65,8 @@ final class AetherSpringSimulation extends Simulation {
   double x(double time) => sample(time).position;
   @override
   double dx(double time) => sample(time).velocity;
+
+  /// Performs settled.
   bool settled(AetherSpringSample state) =>
       (state.position - target).abs() < tolerance.distance &&
       state.velocity.abs() < tolerance.velocity;

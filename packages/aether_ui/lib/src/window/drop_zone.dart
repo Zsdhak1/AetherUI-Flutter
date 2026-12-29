@@ -13,7 +13,9 @@ import '../motion/viewport_activity.dart';
 import '../rendering/runtime_shader.dart';
 import '../theme/theme.dart';
 
+/// An Aether drop zone widget.
 class AetherDropZone extends StatefulWidget {
+  /// Creates an [AetherDropZone].
   const AetherDropZone({
     super.key,
     this.acceptedExtensions = const [],
@@ -25,8 +27,14 @@ class AetherDropZone extends StatefulWidget {
     this.invalid = false,
     this.initialFiles = const [],
   });
+
+  /// The accepted extensions configuration.
   final List<String> acceptedExtensions, initialFiles;
+
+  /// Callback invoked when browse occurs.
   final VoidCallback? onBrowse;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<List<String>>? onChanged, onRejected;
 
   /// Allows a platform drag adapter to drive the same feedback as DragTarget.
@@ -35,13 +43,18 @@ class AetherDropZone extends StatefulWidget {
   AetherDropZoneState createState() => AetherDropZoneState();
 }
 
+/// State object for drop zone state.
 class AetherDropZoneState extends State<AetherDropZone>
     with SingleTickerProviderStateMixin, RuntimeShader<AetherDropZone> {
   final _files = <String>[];
+
+  /// The files value.
   List<String> get files => List.unmodifiable(_files);
   List<String> _rejected = const [];
   bool _hover = false, _drag = false, _focused = false, _visible = false;
   bool _wasDrag = false, _wasFocused = false, _reduced = false;
+
+  /// Whether drag over is active.
   bool get dragOver => _drag || widget.dragOver;
   bool get _effectiveInvalid => widget.invalid || _rejected.isNotEmpty;
   final _focus = FocusNode();
@@ -189,6 +202,7 @@ class AetherDropZoneState extends State<AetherDropZone>
             }));
   }
 
+  /// Performs on files dropped.
   void onFilesDropped(Iterable<String> paths) {
     final rejected = <String>[];
     setState(() {
@@ -449,7 +463,9 @@ class AetherDropZoneState extends State<AetherDropZone>
   }
 }
 
+/// Custom painter rendering dashed border painter.
 class AetherDashedBorderPainter extends CustomPainter {
+  /// Creates an [AetherDashedBorderPainter].
   AetherDashedBorderPainter(
     this.phase,
     this.shader,
@@ -467,11 +483,23 @@ class AetherDashedBorderPainter extends CustomPainter {
     this.tintColor,
     this.tintOpacity = 0.0,
   }) : super(repaint: phase);
+
+  /// The phase configuration.
   final Animation<double> phase;
+
+  /// The accent configuration.
   final Color accent, outline;
+
+  /// The solid border color configuration.
   final Color? solidBorderColor, haloColor, bgColor, tintColor;
+
+  /// The amount configuration.
   final double amount, aa, borderWidth, bloomPx, haloSpread, tintOpacity;
+
+  /// Whether solid is enabled.
   final bool solid;
+
+  /// The shader configuration.
   final FragmentShader? shader;
 
   @override

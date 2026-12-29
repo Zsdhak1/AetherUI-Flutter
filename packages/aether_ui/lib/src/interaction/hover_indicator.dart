@@ -10,14 +10,27 @@ import '../motion/spring_spec.dart';
 import '../theme/theme.dart';
 import '../tokens/motion.dart';
 
+/// Configuration and model for hover tone.
 @immutable
 class AetherHoverTone {
   const AetherHoverTone._(this.color, {this.danger = false});
+
+  /// The standard configuration.
   static const standard = AetherHoverTone._(null);
+
+  /// The destructive configuration.
   static const destructive = AetherHoverTone._(null, danger: true);
+
+  /// Creates a custom [AetherHoverTone].
   const AetherHoverTone.custom(Color this.color) : danger = false;
+
+  /// Optional color override.
   final Color? color;
+
+  /// Whether danger is enabled.
   final bool danger;
+
+  /// Performs resolve.
   Color resolve(AetherColorPalette palette) =>
       color ?? (danger ? palette.danger : palette.onSurface);
 }
@@ -25,6 +38,7 @@ class AetherHoverTone {
 /// Pointer updates are valid only between [pointerEnter] and [pointerExit].
 /// Rectangles are local to the layer. Indices are never used to derive a rect.
 class AetherHoverIndicatorController extends ChangeNotifier {
+  /// Creates an [AetherHoverIndicatorController].
   AetherHoverIndicatorController({
     AetherMotionScheduler? scheduler,
     AetherSpringSpec? geometrySpec,
@@ -47,7 +61,10 @@ class AetherHoverIndicatorController extends ChangeNotifier {
     }
   }
 
+  /// The leave delay configuration.
   final Duration leaveDelay;
+
+  /// Whether hide on selected is enabled.
   final bool hideOnSelected;
   final List<AetherSpringController> _geometry;
   final AetherSpringController _opacity;
@@ -64,27 +81,55 @@ class AetherHoverIndicatorController extends ChangeNotifier {
       _mutating = false,
       _disposed = false,
       _notifyQueued = false;
+
+  /// The hovered index value.
   int get hoveredIndex => _index;
+
+  /// The last valid rect value.
   Rect? get lastValidRect => _lastRect;
+
+  /// The last valid radius value.
   BorderRadius? get lastValidRadius => _radius;
+
+  /// The last valid tone value.
   AetherHoverTone get lastValidTone => _tone;
+
+  /// Whether pointer inside is active.
   bool get pointerInside => _inside;
+
+  /// Whether primed is active.
   bool get primed => _primed;
+
+  /// Whether keyboard highlight active is active.
   bool get keyboardHighlightActive => _keyboard;
+
+  /// Whether dragging is active.
   bool get dragging => _dragging;
+
+  /// Whether hover suppressed is active.
   bool get hoverSuppressed => _suppressed;
+
+  /// The opacity value.
   double get opacity => _opacity.value.clamp(0, 1);
+
+  /// The velocity x value.
   double get velocityX => _geometry[0].velocity;
+
+  /// The velocity y value.
   double get velocityY => _geometry[1].velocity;
+
+  /// Whether pressed is active.
   bool get pressed => _pressed;
   bool _pressed = false;
 
+  /// Performs set pressed.
   void setPressed(bool value) {
     if (_pressed == value) return;
     _pressed = value;
     notifyListeners();
   }
 
+  /// The rect value.
   Rect? get rect => _lastRect == null
       ? null
       : Rect.fromLTWH(
@@ -112,6 +157,7 @@ class AetherHoverIndicatorController extends ChangeNotifier {
 
   bool _reduced = false;
 
+  /// Sets the hover suppressed value.
   set hoverSuppressed(bool value) {
     if (value == _suppressed) return;
     _suppressed = value;
@@ -125,12 +171,14 @@ class AetherHoverIndicatorController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Performs pointer enter.
   void pointerEnter() {
     if (_suppressed || _inside) return;
     _inside = true;
     notifyListeners();
   }
 
+  /// Performs pointer exit.
   void pointerExit() {
     if (!_inside) return;
     _inside = false;
@@ -141,6 +189,7 @@ class AetherHoverIndicatorController extends ChangeNotifier {
     }
   }
 
+  /// Performs hover.
   void hover(
     int index,
     Rect rect, {
@@ -160,6 +209,7 @@ class AetherHoverIndicatorController extends ChangeNotifier {
     _show(index, rect, radius, tone, keyboard: false);
   }
 
+  /// Performs empty space.
   void emptySpace() {
     if (_inside && !_suppressed && !_keyboard && !_dragging) _scheduleLeave();
   }
@@ -173,6 +223,7 @@ class AetherHoverIndicatorController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Performs set dragging.
   void setDragging(bool value) {
     if (value == _dragging) return;
     _dragging = value;
@@ -183,6 +234,7 @@ class AetherHoverIndicatorController extends ChangeNotifier {
     }
   }
 
+  /// Performs set keyboard highlight.
   void setKeyboardHighlight(
     int index,
     Rect rect, {
@@ -197,6 +249,7 @@ class AetherHoverIndicatorController extends ChangeNotifier {
     _show(index, rect, radius, tone, keyboard: true);
   }
 
+  /// Performs clear keyboard highlight.
   void clearKeyboardHighlight() {
     if (_keyboard) _fade();
   }
@@ -315,7 +368,9 @@ class AetherHoverIndicatorController extends ChangeNotifier {
   }
 }
 
+/// An Aether hover indicator layer widget.
 class AetherHoverIndicatorLayer extends StatefulWidget {
+  /// Creates an [AetherHoverIndicatorLayer].
   const AetherHoverIndicatorLayer({
     super.key,
     required this.controller,
@@ -337,18 +392,40 @@ class AetherHoverIndicatorLayer extends StatefulWidget {
     this.opacityPressDuration,
     this.colorOverride,
   }) : assert(alpha >= 0 && alpha <= 1);
+
+  /// Optional controller managing this widget.
   final AetherHoverIndicatorController controller;
+
+  /// Corner radius geometry.
   final BorderRadius borderRadius;
+
+  /// The alpha configuration.
   final double alpha;
+
+  /// The light alpha configuration.
   final double? lightAlpha,
+      /// The dark alpha configuration.
       darkAlpha,
+      /// The press light alpha configuration.
       pressLightAlpha,
+      /// The press dark alpha configuration.
       pressDarkAlpha,
+      /// The danger alpha configuration.
       dangerAlpha;
+
+  /// The enter scale configuration.
   final double enterScale, pressScale, velocityStretchX, velocityStretchY;
+
+  /// The velocity divisor configuration.
   final double velocityDivisor;
+
+  /// The scale enter duration configuration.
   final Duration scaleEnterDuration, scalePressDuration;
+
+  /// The opacity enter duration configuration.
   final Duration? opacityEnterDuration, opacityPressDuration;
+
+  /// The color override configuration.
   final Color? colorOverride;
 
   @override

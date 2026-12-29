@@ -1,7 +1,9 @@
 part of 'navigation.dart';
 
+/// Configuration and model for command item.
 @immutable
 class AetherCommandItem {
+  /// Creates an [AetherCommandItem].
   const AetherCommandItem(
     this.title, {
     required this.onPressed,
@@ -11,16 +13,27 @@ class AetherCommandItem {
     this.icon,
     this.shortcut,
   });
+
+  /// The title configuration.
   final String title, group, subtitle, keywords;
+
+  /// Icon displayed by this widget.
   final AetherIconName? icon;
+
+  /// The shortcut configuration.
   final String? shortcut;
+
+  /// Callback invoked when pressed occurs.
   final VoidCallback onPressed;
 }
 
 /// Stable group order, then field relevance and usage within each group.
 class AetherCommandModel {
+  /// Creates an [AetherCommandModel].
   AetherCommandModel(Iterable<AetherCommandItem> commands)
     : items = List.unmodifiable(commands);
+
+  /// The items configuration.
   final List<AetherCommandItem> items;
   final _usage = <AetherCommandItem, ({int count, int sequence})>{};
   int _sequence = 0;
@@ -56,6 +69,7 @@ class AetherCommandModel {
     );
   }
 
+  /// Performs search.
   Map<String, List<AetherCommandItem>> search([String query = '']) {
     final q = query.trim().toLowerCase();
     final groups = <String, List<(int, double)>>{};
@@ -90,6 +104,7 @@ class AetherCommandModel {
     return results;
   }
 
+  /// Performs execute.
   void execute(AetherCommandItem item) {
     _usage[item] = (
       count: (_usage[item]?.count ?? 0) + 1,
@@ -99,7 +114,9 @@ class AetherCommandModel {
   }
 }
 
+/// An Aether command palette widget.
 class AetherCommandPalette extends StatefulWidget {
+  /// Creates an [AetherCommandPalette].
   const AetherCommandPalette({
     super.key,
     required this.model,
@@ -107,10 +124,17 @@ class AetherCommandPalette extends StatefulWidget {
     this.controller,
     this.enableShortcut = true,
   });
+
+  /// The model configuration.
   final AetherCommandModel model;
 
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// Whether enable shortcut is enabled.
   final bool enableShortcut;
+
+  /// Optional controller managing this widget.
   final AetherOverlayController? controller;
   @override
   State<AetherCommandPalette> createState() => _PaletteState();

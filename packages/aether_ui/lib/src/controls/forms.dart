@@ -1,6 +1,8 @@
 part of 'controls.dart';
 
+/// An Aether text area widget.
 class AetherTextArea extends StatefulWidget {
+  /// Creates an [AetherTextArea].
   const AetherTextArea({
     super.key,
     this.controller,
@@ -27,29 +29,61 @@ class AetherTextArea extends StatefulWidget {
     this.scrollPadding = const EdgeInsets.all(20.0),
   }) : assert(minLines > 0 && maxLines >= minLines),
        assert(controller == null || initialValue == null);
+
+  /// Optional controller managing this widget.
   final AetherTextFieldController? controller;
+
+  /// The initial value configuration.
   final String? initialValue, label, helperText, errorText, hintText;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<String>? onChanged;
+
+  /// Whether enabled is enabled.
   final bool enabled,
+      /// The read only configuration.
       readOnly,
+      /// The invalid configuration.
       invalid,
+      /// The auto grow configuration.
       autoGrow,
+      /// The autofocus configuration.
       autofocus,
+      /// The monospace configuration.
       monospace,
+      /// The show counter configuration.
       showCounter;
+
+  /// The style configuration.
   final TextStyle? style;
+
+  /// The min lines configuration.
   final int minLines, maxLines;
+
+  /// The max length configuration.
   final int? maxLength;
+
+  /// The text input action configuration.
   final TextInputAction? textInputAction;
+
+  /// The text capitalization configuration.
   final TextCapitalization textCapitalization;
+
+  /// The autofill hints configuration.
   final Iterable<String>? autofillHints;
+
+  /// The scroll padding configuration.
   final EdgeInsets scrollPadding;
   @override
   AetherTextAreaState createState() => AetherTextAreaState();
 }
 
+/// State object for text area state.
 class AetherTextAreaState extends State<AetherTextArea> {
+  /// The local configuration.
   late final local = AetherTextFieldController(text: widget.initialValue);
+
+  /// Performs shake.
   void shake() => (widget.controller ?? local).shake();
   @override
   void dispose() {
@@ -83,7 +117,9 @@ class AetherTextAreaState extends State<AetherTextArea> {
   );
 }
 
+/// Configuration and model for form field.
 class AetherFormField<T> extends FormField<T> {
+  /// Creates an [AetherFormField].
   AetherFormField({
     super.key,
     required String label,
@@ -231,12 +267,17 @@ class AetherFormField<T> extends FormField<T> {
            );
          },
        );
+
+  /// The error text configuration.
   final String? errorText;
+
+  /// Whether shake on error is enabled.
   final bool shakeOnError;
   @override
   AetherFormFieldState<T> createState() => AetherFormFieldState<T>();
 }
 
+/// Configuration and model for form field state.
 class AetherFormFieldState<T> extends FormFieldState<T> {
   final _shake = AetherShakeController(style: AetherShakeStyle.standard);
   final _statusSpring = AetherSpringController(
@@ -295,14 +336,20 @@ class AetherFormFieldState<T> extends FormFieldState<T> {
   }
 }
 
+/// An Aether kbd widget.
 class AetherKbd extends StatelessWidget {
+  /// Creates an [AetherKbd].
   const AetherKbd(
     this.chord, {
     super.key,
     this.small = false,
     this.active = false,
   });
+
+  /// The chord configuration.
   final String chord;
+
+  /// Whether small is enabled.
   final bool small, active;
   @override
   Widget build(BuildContext context) {

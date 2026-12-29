@@ -7,11 +7,33 @@ import '../../aether_ui.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
 
-enum AetherSortDirection { none, ascending, descending }
+/// Defines the available sort direction options.
+enum AetherSortDirection {
+  /// The none option.
+  none,
 
-enum AetherSelectionMode { single, multi, checkbox }
+  /// The ascending option.
+  ascending,
 
+  /// The descending option.
+  descending,
+}
+
+/// Defines the available selection mode options.
+enum AetherSelectionMode {
+  /// The single option.
+  single,
+
+  /// The multi option.
+  multi,
+
+  /// The checkbox option.
+  checkbox,
+}
+
+/// Controller managing sort filter model state.
 class AetherSortFilterModel<T> extends ChangeNotifier {
+  /// Creates an [AetherSortFilterModel].
   AetherSortFilterModel({
     required this._rows,
     required this.rowId,
@@ -19,7 +41,11 @@ class AetherSortFilterModel<T> extends ChangeNotifier {
   }) {
     _index();
   }
+
+  /// Callback invoked for row id.
   final Object Function(T) rowId;
+
+  /// Callback invoked for search text.
   final String Function(T)? searchText;
   List<T> _rows;
   List<int>? _view;
@@ -29,12 +55,22 @@ class AetherSortFilterModel<T> extends ChangeNotifier {
       <String, ({Comparator<T> compare, AetherSortDirection direction})>{};
   String _query = '';
   bool Function(T)? _predicate;
+
+  /// The length value.
   int get length => _view?.length ?? _rows.length;
+
+  /// Performs source index.
   int sourceIndex(int i) => _view?[i] ?? i;
+
+  /// Operator overload for this type.
   T operator [](int i) => _rows[sourceIndex(i)];
+
+  /// Performs id at.
   Object idAt(int i) => rowId(this[i]);
   bool _containsSourceId(Object id) =>
       (_idCache ??= {for (final r in _rows) rowId(r)}).contains(id);
+
+  /// Performs direction.
   AetherSortDirection direction(String column) =>
       _sort[column]?.direction ?? AetherSortDirection.none;
 
@@ -56,6 +92,7 @@ class AetherSortFilterModel<T> extends ChangeNotifier {
     _index();
   }
 
+  /// Performs sort.
   void sort(
     String column,
     Comparator<T> compare,
@@ -101,7 +138,9 @@ class AetherSortFilterModel<T> extends ChangeNotifier {
   }
 }
 
+/// Configuration and model for data column.
 class AetherDataColumn<T> {
+  /// Creates an [AetherDataColumn].
   const AetherDataColumn({
     required this.id,
     required this.label,
@@ -110,14 +149,26 @@ class AetherDataColumn<T> {
     this.width = 160,
     this.numeric = false,
   }) : assert(width >= 72);
+
+  /// The id configuration.
   final String id, label;
+
+  /// Callback invoked for cell.
   final Widget Function(T) cell;
+
+  /// The compare configuration.
   final Comparator<T>? compare;
+
+  /// The width configuration.
   final double width;
+
+  /// Whether numeric is enabled.
   final bool numeric;
 }
 
+/// An Aether data table widget.
 class AetherDataTable<T> extends StatefulWidget {
+  /// Creates an [AetherDataTable].
   const AetherDataTable({
     super.key,
     required this.model,
@@ -131,14 +182,32 @@ class AetherDataTable<T> extends StatefulWidget {
     this.showSelectedIndicator = true,
     this.focusNode,
   });
+
+  /// The model configuration.
   final AetherSortFilterModel<T> model;
+
+  /// The columns configuration.
   final List<AetherDataColumn<T>> columns;
+
+  /// The selection mode configuration.
   final AetherSelectionMode selectionMode;
+
+  /// Callback invoked when selection changed occurs.
   final ValueChanged<Set<Object>>? onSelectionChanged;
+
+  /// Callback invoked when reorder occurs.
   final ValueChanged<List<String>>? onReorder;
+
+  /// Callback invoked when resize occurs.
   final void Function(String, double)? onResize;
+
+  /// The row height configuration.
   final double rowHeight;
+
+  /// Whether loading is enabled.
   final bool loading, showSelectedIndicator;
+
+  /// Optional focus node managing keyboard focus.
   final FocusNode? focusNode;
   @override
   State<AetherDataTable<T>> createState() => _Table<T>();

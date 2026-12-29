@@ -128,7 +128,10 @@ double aetherCubicBezierY(
 
 /// Qt's `Easing.OutBack` with configurable overshoot (default 1.70158).
 class AetherOutBackCurve extends Curve {
+  /// Creates an [AetherOutBackCurve].
   const AetherOutBackCurve([this.overshoot = 1.70158]);
+
+  /// The overshoot configuration.
   final double overshoot;
   @override
   double transformInternal(double t) {
@@ -140,6 +143,7 @@ class AetherOutBackCurve extends Curve {
 /// Lightweight duration-based scalar transition that paints directly via
 /// [Listenable] without rebuilding widgets and honors `reduceMotion`.
 class AetherTimedScalar extends ChangeNotifier {
+  /// Creates an [AetherTimedScalar].
   AetherTimedScalar([double initial = 0.0])
     : _value = initial,
       _from = initial,
@@ -165,10 +169,19 @@ class AetherTimedScalar extends ChangeNotifier {
     }
   }
 
+  /// The value value.
   double get value => _value;
+
+  /// The target value.
   double get target => _target;
+
+  /// Whether animating is active.
   bool get isAnimating => _ticker?.isActive ?? false;
+
+  /// Whether reduce motion is active.
   bool get reduceMotion => _reduceMotion;
+
+  /// Sets the reduce motion value.
   set reduceMotion(bool value) {
     if (_reduceMotion == value) return;
     _reduceMotion = value;
@@ -183,6 +196,7 @@ class AetherTimedScalar extends ChangeNotifier {
     _value = _from + (_target - _from) * _curve.transform(t);
   }
 
+  /// Performs animate to.
   void animateTo(
     double target, {
     required Duration duration,
@@ -210,6 +224,7 @@ class AetherTimedScalar extends ChangeNotifier {
     if (!ticker.isActive) ticker.start();
   }
 
+  /// Performs snap to.
   void snapTo(double value) {
     if (_disposed) return;
     _ticker?.stop();
@@ -251,6 +266,7 @@ class AetherTimedScalar extends ChangeNotifier {
 
 /// Lightweight duration-based color transition matching QML `ColorAnimation`.
 class AetherTimedColor extends ChangeNotifier {
+  /// Creates an [AetherTimedColor].
   AetherTimedColor(Color initial)
     : _value = initial,
       _from = initial,
@@ -276,10 +292,19 @@ class AetherTimedColor extends ChangeNotifier {
     }
   }
 
+  /// The value value.
   Color get value => _value;
+
+  /// The target value.
   Color get target => _target;
+
+  /// Whether animating is active.
   bool get isAnimating => _ticker?.isActive ?? false;
+
+  /// Whether reduce motion is active.
   bool get reduceMotion => _reduceMotion;
+
+  /// Sets the reduce motion value.
   set reduceMotion(bool value) {
     if (_reduceMotion == value) return;
     _reduceMotion = value;
@@ -294,6 +319,7 @@ class AetherTimedColor extends ChangeNotifier {
     _value = Color.lerp(_from, _target, _curve.transform(t)) ?? _target;
   }
 
+  /// Performs animate to.
   void animateTo(
     Color target, {
     Duration duration = const Duration(milliseconds: 120),
@@ -321,6 +347,7 @@ class AetherTimedColor extends ChangeNotifier {
     if (!ticker.isActive) ticker.start();
   }
 
+  /// Performs snap to.
   void snapTo(Color value) {
     if (_disposed) return;
     _ticker?.stop();
@@ -368,11 +395,20 @@ typedef _ShakeSegment = ({double to, int ms, Curve curve});
 ///   `DropZone`, and `DateTimePicker`.
 /// - [AetherShakeStyle.dialog]: 295 ms 6-segment `InOutSine` shake used by
 ///   `Dialog`.
-enum AetherShakeStyle { standard, dialog }
+enum AetherShakeStyle {
+  /// The standard option.
+  standard,
 
+  /// The dialog option.
+  dialog,
+}
+
+/// Controller managing shake controller state.
 class AetherShakeController extends ChangeNotifier {
+  /// Creates an [AetherShakeController].
   AetherShakeController({this.style = AetherShakeStyle.standard});
 
+  /// The style configuration.
   final AetherShakeStyle style;
   Ticker? _ticker;
   Stopwatch? _clock;
@@ -412,15 +448,23 @@ class AetherShakeController extends ChangeNotifier {
   List<_ShakeSegment> get _segments =>
       style == AetherShakeStyle.dialog ? _dialogSegments : _standardSegments;
 
+  /// The value value.
   double get value => _value;
+
+  /// Whether animating is active.
   bool get isAnimating => _ticker?.isActive ?? false;
+
+  /// Whether reduce motion is active.
   bool get reduceMotion => _reduceMotion;
+
+  /// Sets the reduce motion value.
   set reduceMotion(bool value) {
     if (_reduceMotion == value) return;
     _reduceMotion = value;
     if (value) stop();
   }
 
+  /// Performs trigger.
   void trigger() {
     if (_disposed) return;
     if (_reduceMotion) {
@@ -436,6 +480,7 @@ class AetherShakeController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Performs stop.
   void stop() {
     if (_disposed) return;
     _ticker?.stop();
@@ -482,6 +527,7 @@ class AetherShakeController extends ChangeNotifier {
 
 /// Compact helper for QML `Behavior on color { ColorAnimation { ... } }`.
 class AetherAnimatedColor extends StatelessWidget {
+  /// Creates an [AetherAnimatedColor].
   const AetherAnimatedColor({
     super.key,
     required this.color,
@@ -492,11 +538,22 @@ class AetherAnimatedColor extends StatelessWidget {
     this.child,
   });
 
+  /// Optional color override.
   final Color color;
+
+  /// The duration configuration.
   final Duration duration;
+
+  /// The curve configuration.
   final Curve curve;
+
+  /// Whether reduce motion is enabled.
   final bool reduceMotion;
+
+  /// The child widget below this widget in the tree.
   final Widget? child;
+
+  /// Builder called on each animated color frame.
   final Widget Function(BuildContext context, Color color, Widget? child)
   builder;
 

@@ -8,16 +8,27 @@ import 'palette.dart';
 
 typedef _Key = (int, Brightness, DynamicSchemeVariant, double);
 
+/// Configuration and model for palette engine.
 final class AetherPaletteEngine {
+  /// Creates an [AetherPaletteEngine].
   AetherPaletteEngine({this.capacity = 64}) {
     if (capacity < 1) throw RangeError.range(capacity, 1, null, 'capacity');
   }
+
+  /// The shared configuration.
   static final shared = AetherPaletteEngine();
+
+  /// The capacity configuration.
   final int capacity;
   final _cache = <_Key, AetherColorPalette>{};
+
+  /// The cache size value.
   int get cacheSize => _cache.length;
+
+  /// Performs clear.
   void clear() => _cache.clear();
 
+  /// Performs generate.
   AetherColorPalette generate({
     Color seedColor = const Color(0xff2563eb),
     Brightness brightness = Brightness.dark,

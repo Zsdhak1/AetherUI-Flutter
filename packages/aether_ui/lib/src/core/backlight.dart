@@ -59,6 +59,7 @@ enum AetherBacklightMode {
 /// Immutable optical and timing configuration for [AetherBacklight].
 @immutable
 class AetherBacklightStyle {
+  /// Creates an [AetherBacklightStyle].
   const AetherBacklightStyle({
     required this.mode,
     this.tone = AetherTone.primary,
@@ -211,15 +212,34 @@ class AetherBacklightStyle {
        assert(intensity >= 0 && intensity <= 1),
        assert(progress >= 0 && progress <= 1);
 
+  /// The mode configuration.
   final AetherBacklightMode mode;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// Optional color override.
   final Color? color;
+
+  /// The period configuration.
   final Duration period;
+
+  /// The spread configuration.
   final double spread;
+
+  /// The intensity configuration.
   final double intensity;
+
+  /// The sweep fraction configuration.
   final double sweepFraction;
+
+  /// The beam count configuration.
   final int beamCount;
+
+  /// The progress configuration.
   final double? progress;
+
+  /// The semantic status configuration.
   final String? semanticStatus;
 
   /// Whether this style casts visible backlight illumination.
@@ -301,6 +321,7 @@ class AetherBacklightStyle {
 /// Renders indirect illumination behind [child], or as a sibling layer
 /// when [child] is null. The hidden emitter follows the live surface shape.
 class AetherBacklight extends StatefulWidget {
+  /// Creates an [AetherBacklight].
   const AetherBacklight({
     super.key,
     this.child,
@@ -317,10 +338,19 @@ class AetherBacklight extends StatefulWidget {
     this.pauseAnimationsWhenHidden,
   }) : assert(maxInflate >= 0);
 
+  /// The child widget below this widget in the tree.
   final Widget? child;
+
+  /// The style configuration.
   final AetherBacklightStyle? style;
+
+  /// Corner radius geometry.
   final BorderRadius borderRadius;
+
+  /// The radius listenable configuration.
   final Listenable? radiusListenable;
+
+  /// Callback invoked for radius resolver.
   final BorderRadius Function()? radiusResolver;
 
   /// Live expansion of the painted surface, driven by [radiusListenable].
@@ -328,6 +358,8 @@ class AetherBacklight extends StatefulWidget {
 
   /// Extra room for [inflateResolver] at its peak, including overshoot.
   final double maxInflate;
+
+  /// Whether superellipse is enabled.
   final bool superellipse;
 
   /// Use the Canvas path even when the runtime program is available.
@@ -336,13 +368,53 @@ class AetherBacklight extends StatefulWidget {
   /// Set to false for a narrow diffuse band under a transparent border.
   final bool opaqueSurface;
 
+  /// Whether include semantics is enabled.
   final bool includeSemantics;
+
+  /// Whether pause animations when hidden is enabled.
   final bool? pauseAnimationsWhenHidden;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(
+      DiagnosticsProperty<AetherBacklightStyle>(
+        'style',
+        style,
+        defaultValue: null,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'superellipse',
+        value: superellipse,
+        ifTrue: 'superellipse',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'forceFallback',
+        value: forceFallback,
+        ifTrue: 'canvas fallback',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'opaqueSurface',
+        value: opaqueSurface,
+        ifFalse: 'transparent surface',
+        defaultValue: true,
+      ),
+    );
+  }
 
   @override
   AetherBacklightState createState() => AetherBacklightState();
 }
 
+/// State object for backlight state.
 class AetherBacklightState extends State<AetherBacklight>
     with TickerProviderStateMixin, RuntimeShader<AetherBacklight> {
   static const Duration _fadeDuration = Duration(milliseconds: 220);

@@ -1,6 +1,8 @@
 part of 'controls.dart';
 
+/// An Aether list item widget.
 class AetherListItem extends StatefulWidget {
+  /// Creates an [AetherListItem].
   const AetherListItem({
     super.key,
     required this.title,
@@ -24,20 +26,44 @@ class AetherListItem extends StatefulWidget {
     this.sharedHover = false,
     this.stateInset = EdgeInsets.zero,
   });
+
+  /// The title configuration.
   final String title;
+
+  /// The overline configuration.
   final String? overline, subtitle, trailingText;
+
+  /// The leading configuration.
   final Widget? leading, trailing;
+
+  /// The leading icon configuration.
   final AetherIconName? leadingIcon, trailingIcon;
+
+  /// Whether leading icon filled is enabled.
   final bool leadingIconFilled,
+      /// The leading badge configuration.
       leadingBadge,
+      /// The selected configuration.
       selected,
+      /// The show selected indicator configuration.
       showSelectedIndicator,
+      /// The show divider configuration.
       showDivider,
+      /// The enabled configuration.
       enabled,
+      /// The shared hover configuration.
       sharedHover;
+
+  /// The badge count configuration.
   final int badgeCount;
+
+  /// The badge tone configuration.
   final AetherTone badgeTone, tone;
+
+  /// Callback invoked when pressed occurs.
   final VoidCallback? onPressed;
+
+  /// The state inset configuration.
   final EdgeInsets stateInset;
 
   @override
@@ -409,7 +435,9 @@ class _ListItemState extends State<AetherListItem>
   }
 }
 
+/// An Aether setting row widget.
 class AetherSettingRow extends StatelessWidget {
+  /// Creates an [AetherSettingRow].
   const AetherSettingRow({
     super.key,
     required this.title,
@@ -421,12 +449,26 @@ class AetherSettingRow extends StatelessWidget {
     this.enabled = true,
     this.tone = AetherTone.neutral,
   });
+
+  /// The title configuration.
   final String title;
+
+  /// The subtitle configuration.
   final String? subtitle;
+
+  /// Icon displayed by this widget.
   final AetherIconName? icon;
+
+  /// Whether icon filled is enabled.
   final bool iconFilled, enabled;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// The trailing configuration.
   final Widget? trailing;
+
+  /// Callback invoked when pressed occurs.
   final VoidCallback? onPressed;
   @override
   Widget build(BuildContext context) {
@@ -449,8 +491,12 @@ class AetherSettingRow extends StatelessWidget {
   }
 }
 
+/// An Aether setting group widget.
 class AetherSettingGroup extends StatefulWidget {
+  /// Creates an [AetherSettingGroup].
   const AetherSettingGroup({super.key, required this.children});
+
+  /// The child widgets laid out by this widget.
   final List<AetherSettingRow> children;
   @override
   State<AetherSettingGroup> createState() => _GroupState();
@@ -540,7 +586,9 @@ class _GroupState extends State<AetherSettingGroup> {
   }
 }
 
+/// An Aether expander widget.
 class AetherExpander extends StatefulWidget {
+  /// Creates an [AetherExpander].
   const AetherExpander({
     super.key,
     required this.title,
@@ -554,14 +602,32 @@ class AetherExpander extends StatefulWidget {
     this.expanded,
     this.onChanged,
   });
+
+  /// The title configuration.
   final String title;
+
+  /// The subtitle configuration.
   final String? subtitle;
+
+  /// Icon displayed by this widget.
   final AetherIconName? icon;
+
+  /// The header trailing configuration.
   final Widget? headerTrailing;
+
+  /// The padding size configuration.
   final double paddingSize;
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// Whether initially expanded is enabled.
   final bool initiallyExpanded, enabled;
+
+  /// Whether expanded is enabled.
   final bool? expanded;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<bool>? onChanged;
   @override
   State<AetherExpander> createState() => _ExpanderState();
@@ -801,13 +867,19 @@ class _ExpanderState extends State<AetherExpander>
   }
 }
 
+/// An Aether accordion widget.
 class AetherAccordion extends StatefulWidget {
+  /// Creates an [AetherAccordion].
   const AetherAccordion({
     super.key,
     required this.children,
     this.multiple = false,
   });
+
+  /// The child widgets laid out by this widget.
   final List<AetherExpander> children;
+
+  /// Whether multiple is enabled.
   final bool multiple;
   @override
   State<AetherAccordion> createState() => _AccordionState();
@@ -863,9 +935,21 @@ class _AccordionState extends State<AetherAccordion> {
   );
 }
 
-enum AetherScrollBarPolicy { asNeeded, alwaysOn, alwaysOff }
+/// Defines the available scroll bar policy options.
+enum AetherScrollBarPolicy {
+  /// The as needed option.
+  asNeeded,
 
+  /// The always on option.
+  alwaysOn,
+
+  /// The always off option.
+  alwaysOff,
+}
+
+/// An Aether scroll view widget.
 class AetherScrollView extends StatefulWidget {
+  /// Creates an [AetherScrollView].
   const AetherScrollView({
     super.key,
     required this.child,
@@ -879,11 +963,23 @@ class AetherScrollView extends StatefulWidget {
     this.verticalPolicy = AetherScrollBarPolicy.asNeeded,
     this.horizontalPolicy = AetherScrollBarPolicy.asNeeded,
   });
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// Optional controller managing this widget.
   final ScrollController? controller, horizontalController;
+
+  /// Whether always visible is enabled.
   final bool alwaysVisible, showTrackOnHover, showEdgeFades;
+
+  /// The scroll bar tone configuration.
   final AetherTone scrollBarTone;
+
+  /// The edge fade color configuration.
   final Color? edgeFadeColor;
+
+  /// The vertical policy configuration.
   final AetherScrollBarPolicy verticalPolicy, horizontalPolicy;
   @override
   State<AetherScrollView> createState() => _ViewState();
@@ -1072,7 +1168,9 @@ class _ViewState extends State<AetherScrollView> {
   }
 }
 
+/// An Aether scroll bar widget.
 class AetherScrollBar extends StatefulWidget {
+  /// Creates an [AetherScrollBar].
   const AetherScrollBar({
     super.key,
     required this.controller,
@@ -1086,14 +1184,32 @@ class AetherScrollBar extends StatefulWidget {
     this.cornerInset = 0.0,
     this.onActiveChanged,
   });
+
+  /// Optional controller managing this widget.
   final ScrollController controller;
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// The axis configuration.
   final Axis axis;
+
+  /// Whether always visible is enabled.
   final bool alwaysVisible, showTrackOnHover;
+
+  /// Semantic color tone applied to this widget.
   final AetherTone tone;
+
+  /// The policy configuration.
   final AetherScrollBarPolicy policy;
+
+  /// Whether cross axis active is enabled.
   final ValueListenable<bool>? crossAxisActive;
+
+  /// The corner inset configuration.
   final double cornerInset;
+
+  /// Callback invoked when active changed occurs.
   final ValueChanged<bool>? onActiveChanged;
   @override
   State<AetherScrollBar> createState() => _ScrollState();

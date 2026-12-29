@@ -4,6 +4,7 @@ import 'hover_indicator.dart';
 
 /// One viewport-local indicator, independent of recycled children.
 class CellHover extends StatefulWidget {
+  /// Creates an [CellHover].
   const CellHover({
     super.key,
     required this.child,
@@ -24,17 +25,41 @@ class CellHover extends StatefulWidget {
     this.darkAlpha,
     this.showFill = true,
   });
+
+  /// The child widget below this widget in the tree.
   final Widget child;
+
+  /// The count configuration.
   final int count, columns;
+
+  /// The stride configuration.
   final double stride, inset, alpha;
+
+  /// The light alpha configuration.
   final double? lightAlpha, darkAlpha;
+
+  /// The scroll configuration.
   final ScrollController? scroll;
+
+  /// Callback invoked for tone.
   final AetherHoverTone Function(int)? tone;
+
+  /// Callback invoked for enabled.
   final bool Function(int)? enabled;
+
+  /// Callback invoked for selected.
   final bool Function(int)? selected;
+
+  /// Optional controller managing this widget.
   final AetherHoverIndicatorController? controller;
+
+  /// The leave delay configuration.
   final Duration leaveDelay;
+
+  /// Whether hide on selected is enabled.
   final bool hideOnSelected, showFill;
+
+  /// Corner radius geometry.
   final BorderRadius borderRadius;
   @override
   State<CellHover> createState() => _Cells();

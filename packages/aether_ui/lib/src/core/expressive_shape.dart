@@ -14,7 +14,9 @@ import '../rendering/shape_painter.dart';
 import '../theme/theme.dart';
 import '../tokens/motion.dart';
 
+/// An Aether expressive shape widget.
 class AetherExpressiveShape extends StatefulWidget {
+  /// Creates an [AetherExpressiveShape].
   const AetherExpressiveShape({
     super.key,
     this.shape = AetherShapeType.cookie9,
@@ -41,25 +43,95 @@ class AetherExpressiveShape extends StatefulWidget {
        assert(highlight >= 0 && highlight <= 1),
        assert(overlayOpacity >= 0 && overlayOpacity <= 1),
        assert(strokeWidth >= 0 && glowRadius >= 0);
+
+  /// The shape configuration.
   final AetherShapeType shape;
+
+  /// Sizing configuration for this widget.
   final double size,
+      /// The stroke width configuration.
       strokeWidth,
+      /// The glow radius configuration.
       glowRadius,
+      /// The glow opacity configuration.
       glowOpacity,
+      /// The highlight configuration.
       highlight,
+      /// The overlay opacity configuration.
       overlayOpacity,
+      /// The amplitude configuration.
       amplitude,
+      /// The rotation configuration.
       rotation,
+      /// The degrees per second configuration.
       degreesPerSecond;
+
+  /// Optional color override.
   final Color? color, glowColor;
+
+  /// The stroke color configuration.
   final Color strokeColor, overlayColor;
+
+  /// Whether spinning is enabled.
   final bool spinning, pulse, morphEnabled, forceFallback;
+
+  /// The rotation listenable configuration.
   final Listenable? rotationListenable;
+
+  /// The child widget below this widget in the tree.
   final Widget? child;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(
+      EnumProperty<AetherShapeType>(
+        'shape',
+        shape,
+        defaultValue: AetherShapeType.cookie9,
+      ),
+    );
+    properties.add(DoubleProperty('size', size, defaultValue: 64));
+    properties.add(ColorProperty('color', color, defaultValue: null));
+    properties.add(
+      FlagProperty(
+        'spinning',
+        value: spinning,
+        ifTrue: 'spinning',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'pulse',
+        value: pulse,
+        ifTrue: 'pulsing',
+        defaultValue: false,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'morphEnabled',
+        value: morphEnabled,
+        ifFalse: 'morph disabled',
+        defaultValue: true,
+      ),
+    );
+    properties.add(
+      FlagProperty(
+        'forceFallback',
+        value: forceFallback,
+        ifTrue: 'canvas fallback',
+        defaultValue: false,
+      ),
+    );
+  }
+
   @override
   AetherExpressiveShapeState createState() => AetherExpressiveShapeState();
 }
 
+/// State object for expressive shape state.
 class AetherExpressiveShapeState extends State<AetherExpressiveShape>
     with SingleTickerProviderStateMixin, RuntimeShader {
   late final _morph = AetherSpringController(
@@ -73,14 +145,24 @@ class AetherExpressiveShapeState extends State<AetherExpressiveShape>
   late AetherContour _from = widget.shape.contour;
   late final Ticker _ticker = createTicker(_tick);
   final _time = ValueNotifier(0.0);
+
+  /// The rotation notifier configuration.
   final rotationNotifier = ValueNotifier(0.0);
   late final _changes = Listenable.merge([_time, _amp, _morph]);
   bool _active = false, _reduce = false;
   double _angle = 0;
   Duration _last = Duration.zero;
+
+  /// The effective rotation value.
   double get effectiveRotation => widget.rotation + _angle;
+
+  /// Whether ticking is active.
   bool get isTicking => _ticker.isActive;
+
+  /// The morph progress value.
   double get morphProgress => _morph.value.clamp(0, 1.18);
+
+  /// The geometry value.
   AetherShapeGeometry get geometry => AetherShapeGeometry(
     _from.blend(widget.shape.contour, morphProgress),
     amplitude:
@@ -94,6 +176,8 @@ class AetherExpressiveShapeState extends State<AetherExpressiveShape>
             : widget.rotation) +
         _angle,
   );
+
+  /// Performs contains point.
   bool containsPoint(Offset position, Size size) =>
       geometry.containsPoint(position, size);
 

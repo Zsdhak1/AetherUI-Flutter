@@ -1,12 +1,15 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../rendering/runtime_shader.dart';
 import '../theme/theme.dart';
 
+/// An Aether elevation shadow widget.
 class AetherElevationShadow extends StatefulWidget {
+  /// Creates an [AetherElevationShadow].
   const AetherElevationShadow({
     super.key,
     this.elevation = 1,
@@ -18,16 +21,53 @@ class AetherElevationShadow extends StatefulWidget {
     this.forceFallback = false,
     this.child,
   }) : assert(blur == null || blur >= 0);
+
+  /// The elevation configuration.
   final int elevation;
+
+  /// Corner radius geometry.
   final BorderRadius borderRadius;
+
+  /// The shadow color configuration.
   final Color? shadowColor;
+
+  /// The blur configuration.
   final double? blur;
+
+  /// The spread configuration.
   final double spread;
 
   /// Override the key shadow's offset. Ambient stays at (0, 1).
   final Offset? offset;
+
+  /// Whether force fallback is enabled.
   final bool forceFallback;
+
+  /// The child widget below this widget in the tree.
   final Widget? child;
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(IntProperty('elevation', elevation, defaultValue: 1));
+    properties.add(
+      DiagnosticsProperty<BorderRadius>('borderRadius', borderRadius),
+    );
+    properties.add(
+      ColorProperty('shadowColor', shadowColor, defaultValue: null),
+    );
+    properties.add(DoubleProperty('blur', blur, defaultValue: null));
+    properties.add(DoubleProperty('spread', spread, defaultValue: 0));
+    properties.add(
+      FlagProperty(
+        'forceFallback',
+        value: forceFallback,
+        ifTrue: 'canvas fallback',
+        defaultValue: false,
+      ),
+    );
+  }
+
   @override
   State<AetherElevationShadow> createState() => _ElevationState();
 }
@@ -67,13 +107,19 @@ class _ElevationState extends State<AetherElevationShadow> with RuntimeShader {
   }
 }
 
+/// Custom painter rendering shadow fallback painter.
 class AetherShadowFallbackPainter extends CustomPainter {
+  /// Creates an [AetherShadowFallbackPainter].
   const AetherShadowFallbackPainter(
     this.keyShadow,
     this.ambientShadow,
     this.radius,
   );
+
+  /// The key shadow configuration.
   final BoxShadow keyShadow, ambientShadow;
+
+  /// The radius configuration.
   final BorderRadius radius;
   @override
   void paint(Canvas canvas, Size size) {
@@ -104,13 +150,17 @@ class AetherShadowFallbackPainter extends CustomPainter {
   bool? hitTest(Offset position) => false;
 }
 
+/// Configuration and model for shadow shader painter.
 class AetherShadowShaderPainter extends AetherShadowFallbackPainter {
+  /// Creates an [AetherShadowShaderPainter].
   const AetherShadowShaderPainter(
     this.shader,
     super.keyShadow,
     super.ambientShadow,
     super.radius,
   );
+
+  /// The shader configuration.
   final FragmentShader shader;
 
   @override

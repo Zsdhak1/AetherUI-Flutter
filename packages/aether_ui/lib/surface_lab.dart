@@ -12,14 +12,30 @@ import 'src/motion/controller.dart';
 import 'src/motion/spring_spec.dart';
 import 'src/tokens/motion.dart';
 
-enum AetherFinish { flat, shadow, relief, dynamic }
+/// Defines the available finish options.
+enum AetherFinish {
+  /// The flat option.
+  flat,
+
+  /// The shadow option.
+  shadow,
+
+  /// The relief option.
+  relief,
+
+  /// The dynamic option.
+  dynamic,
+}
 
 /// One latch per pointer gesture. Units are intervals between adjacent stops.
 /// A wider escape radius prevents pointer noise from toggling the latch.
 class AetherDetent {
   int? _held;
+
+  /// Performs reset.
   void reset() => _held = null;
 
+  /// Performs capture.
   int? capture(double position, double strength) {
     if (strength <= 0) {
       reset();
@@ -35,10 +51,16 @@ class AetherDetent {
 /// A shared light above the top centre of the visible page. Resolve the
 /// moving face in view coordinates at paint time, including in overlay portals.
 class AetherPageLight {
+  /// Creates an [AetherPageLight].
   const AetherPageLight(this.page, this.scroll);
+
+  /// The page configuration.
   final GlobalKey page;
+
+  /// The scroll configuration.
   final Listenable scroll;
 
+  /// Computes or performs project.
   static Offset project(Offset point, Size viewport) {
     if (viewport.isEmpty) return const Offset(0, 1);
     final x = (point.dx / viewport.width).clamp(0.0, 1.0);
@@ -46,6 +68,7 @@ class AetherPageLight {
     return Offset((2 * x - 1) * .92, .68 + .48 * y);
   }
 
+  /// Performs at.
   Offset at(BuildContext anchor, Offset local) {
     final viewport = page.currentContext?.findRenderObject();
     if (viewport is! RenderBox || !viewport.attached || !viewport.hasSize) {
@@ -65,6 +88,7 @@ class AetherPageLight {
 /// pixels. Pull, detent and rebound are fractions of their tuning ranges.
 @immutable
 class AetherDepth {
+  /// Creates an [AetherDepth].
   AetherDepth({
     required this.thickness,
     required this.gap,
@@ -73,6 +97,8 @@ class AetherDepth {
     required this.detent,
     required this.rebound,
   });
+
+  /// The thickness configuration.
   final double thickness, gap, rise, pull, detent, rebound;
 
   @override
@@ -91,21 +117,25 @@ class AetherDepth {
   @override
   int get hashCode => Object.hash(thickness, gap, rise, pull, detent, rebound);
 
+  /// Performs clearance.
   double clearance(double amount) =>
       gap * (1 + amount.clamp(-1.0, 0.0)) + rise * amount.clamp(0.0, 1.0);
 
   // The derivative stays positive. Integers and midpoints never move, so the
   // detents cannot change which segment a release commits.
+  /// Performs engage.
   double engage(double position) =>
       position -
       .36 * detent * math.sin(2 * math.pi * position) / (2 * math.pi);
 
   // Start close to 1:1, then increase resistance continuously near the limit.
+  /// Performs stretch.
   double stretch(double distance, double limit) {
     final reach = limit * (.5 + pull);
     return distance / (1 + distance.abs() / reach);
   }
 
+  /// The follow configuration.
   late final AetherSpringPair follow = (
     enter: AetherSpringSpec.withStiffnessAndDampingRatio(
       stiffness: 9800 - 1800 * detent,
@@ -116,6 +146,8 @@ class AetherDepth {
       dampingRatio: 1 - .65 * rebound,
     ),
   );
+
+  /// The grip configuration.
   late final AetherSpringPair grip = (
     enter: AetherMotionTokens.grabLift.enter,
     exit: AetherSpringSpec.withStiffnessAndDampingRatio(
@@ -140,11 +172,21 @@ typedef AetherLighting = ({
 });
 
 /// Official presets for [AetherSurfaceLab].
-enum AetherSurfacePreset { subtle, standard, expressive }
+enum AetherSurfacePreset {
+  /// The subtle option.
+  subtle,
+
+  /// The standard option.
+  standard,
+
+  /// The expressive option.
+  expressive,
+}
 
 /// Immutable bundle of lighting and tactile depth tuning.
 @immutable
 class AetherSurfaceProfile {
+  /// Creates an [AetherSurfaceProfile].
   const AetherSurfaceProfile({
     required this.finish,
     required this.lighting,
@@ -152,14 +194,26 @@ class AetherSurfaceProfile {
     this.depth,
     this.tactile = true,
   });
+
+  /// The finish configuration.
   final AetherFinish finish;
+
+  /// The lighting configuration.
   final AetherLighting lighting;
+
+  /// The rest distance configuration.
   final double? restDistance;
+
+  /// The depth configuration.
   final AetherDepth? depth;
+
+  /// Whether tactile is enabled.
   final bool tactile;
 }
 
+/// Inherited scope providing surface lab to descendants.
 class AetherSurfaceLab extends InheritedWidget {
+  /// Creates an [AetherSurfaceLab].
   const AetherSurfaceLab({
     super.key,
     required this.finish,
@@ -272,24 +326,37 @@ class AetherSurfaceLab extends InheritedWidget {
         ),
       };
 
+  /// The finish configuration.
   final AetherFinish finish;
+
+  /// The lighting configuration.
   final AetherLighting lighting;
 
   /// Optional A/B override. The peak remains the M3 distance at full travel.
   final double? restDistance;
+
+  /// The depth configuration.
   final AetherDepth? depth;
+
+  /// Whether tactile is enabled.
   final bool tactile, enabled;
+
+  /// The page light configuration.
   final AetherPageLight? pageLight;
+
+  /// The feel value.
   AetherDepth? get feel => tactile ? depth : null;
 
   /// Shared lift floor for the comparison handles only. Does not claim input.
   final AetherSpringController? preview;
 
+  /// Performs handle lift.
   double handleLift(double actual) {
     final floor = preview?.value ?? 0;
     return floor > 0 ? math.max(actual, floor) : actual;
   }
 
+  /// Computes or performs maybe of.
   static AetherSurfaceLab? maybeOf(BuildContext context) {
     final lab = context.dependOnInheritedWidgetOfExactType<AetherSurfaceLab>();
     return lab != null && lab.enabled ? lab : null;
@@ -306,7 +373,10 @@ class AetherSurfaceLab extends InheritedWidget {
       pageLight != oldWidget.pageLight ||
       preview != oldWidget.preview;
 
+  /// Whether animated is active.
   bool get animated => finish == AetherFinish.dynamic;
+
+  /// Whether beveled is active.
   bool get beveled => animated || finish == AetherFinish.relief;
 
   // Cast shadows away from the light. Retain a vertical offset for top light.
@@ -445,6 +515,7 @@ class AetherSurfaceLab extends InheritedWidget {
 /// lighting (either raised cast+rim or recessed inset rim) and optional
 /// hairline border. Automatically repaints on [AetherPageLight.scroll].
 class AetherSurfaceFinishPainter extends CustomPainter {
+  /// Creates an [AetherSurfaceFinishPainter].
   AetherSurfaceFinishPainter({
     required this.lab,
     required this.anchor,
@@ -461,13 +532,28 @@ class AetherSurfaceFinishPainter extends CustomPainter {
     this.origin = Offset.zero,
   }) : super(repaint: lab.pageLight?.scroll);
 
+  /// The lab configuration.
   final AetherSurfaceLab lab;
+
+  /// The anchor configuration.
   final BuildContext anchor;
+
+  /// Corner radius geometry.
   final BorderRadius borderRadius;
+
+  /// The fill configuration.
   final Color fill;
+
+  /// The border color configuration.
   final Color? borderColor;
+
+  /// The border width configuration.
   final double borderWidth, height, travel;
+
+  /// Whether inset is enabled.
   final bool inset, castShadow, paintFill;
+
+  /// The motion configuration.
   final Offset motion, origin;
 
   @override
@@ -584,6 +670,7 @@ class _AetherSurfaceCastPainter extends CustomPainter {
 /// lighting and standard [AetherElevationShadow] + [BoxDecoration] without
 /// changing Element types or remounting [child].
 class AetherSurfaceBox extends StatelessWidget {
+  /// Creates an [AetherSurfaceBox].
   const AetherSurfaceBox({
     super.key,
     required this.borderRadius,
@@ -607,18 +694,43 @@ class AetherSurfaceBox extends StatelessWidget {
     this.child,
   });
 
+  /// Corner radius geometry.
   final BorderRadius borderRadius;
+
+  /// The fill configuration.
   final Color fill;
+
+  /// The lab configuration.
   final AetherSurfaceLab? lab;
+
+  /// The border color configuration.
   final Color? borderColor;
+
+  /// The border width configuration.
   final double borderWidth, height, travel, borderStrokeAlign;
+
+  /// The elevation configuration.
   final int elevation;
+
+  /// Whether inset is enabled.
   final bool inset, castShadow, paintFill;
+
+  /// The motion configuration.
   final Offset motion, origin;
+
+  /// The box shadow configuration.
   final List<BoxShadow>? boxShadow;
+
+  /// Optional underlight spill configuration.
   final AetherBacklightStyle? backlight;
+
+  /// Whether backlight opaque surface is enabled.
   final bool? backlightOpaqueSurface;
+
+  /// Whether backlight include semantics is enabled.
   final bool backlightIncludeSemantics;
+
+  /// The child widget below this widget in the tree.
   final Widget? child;
 
   @override

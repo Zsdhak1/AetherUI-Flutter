@@ -17,19 +17,30 @@ import '../tokens/typography.dart';
 
 /// A pending sequence is separate from the committed value until finish().
 class AetherKeySequenceCapture extends ChangeNotifier {
+  /// Creates an [AetherKeySequenceCapture].
   AetherKeySequenceCapture({
     this.maxChordLength = 1,
     List<String> initialValue = const [],
   }) : assert(maxChordLength >= 1 && maxChordLength <= 4),
        _value = List.unmodifiable(initialValue);
+
+  /// The max chord length configuration.
   final int maxChordLength;
   List<String> _value;
+
+  /// The value value.
   List<String> get value => _value;
   final _pending = <String>[];
+
+  /// The displayed value.
   List<String> get displayed => recording ? List.unmodifiable(_pending) : value;
   bool _recording = false;
+
+  /// Whether recording is active.
   bool get recording => _recording;
   Timer? _timer;
+
+  /// Performs start.
   void start() {
     _timer?.cancel();
     _pending.clear();
@@ -37,6 +48,7 @@ class AetherKeySequenceCapture extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Performs cancel.
   void cancel() {
     _timer?.cancel();
     _pending.clear();
@@ -44,21 +56,25 @@ class AetherKeySequenceCapture extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Performs finish.
   void finish() {
     if (_pending.isNotEmpty) _value = List.unmodifiable(_pending);
     cancel();
   }
 
+  /// Performs clear.
   void clear() {
     setSequence(const []);
   }
 
+  /// Performs set sequence.
   void setSequence(List<String> chords) {
     if (chords.length > maxChordLength) throw ArgumentError.value(chords);
     _value = List.unmodifiable(chords);
     cancel();
   }
 
+  /// Performs handle.
   KeyEventResult handle(KeyEvent event) {
     final key = event.logicalKey;
     if (event is! KeyDownEvent) {
@@ -119,7 +135,9 @@ class AetherKeySequenceCapture extends ChangeNotifier {
   }
 }
 
+/// An Aether key sequence input widget.
 class AetherKeySequenceInput extends StatefulWidget {
+  /// Creates an [AetherKeySequenceInput].
   const AetherKeySequenceInput({
     super.key,
     this.initialValue = const [],
@@ -130,17 +148,26 @@ class AetherKeySequenceInput extends StatefulWidget {
     this.clearable = true,
     this.enabled = true,
   }) : assert(maxChordLength >= 1 && maxChordLength <= 4);
+
+  /// The initial value configuration.
   final List<String> initialValue;
+
+  /// The max chord length configuration.
   final int maxChordLength;
+
+  /// Callback invoked when changed occurs.
   final ValueChanged<List<String>>? onChanged;
 
   /// Return a warning message for a conflicting shortcut, otherwise null.
   final String? Function(List<String>)? conflictChecker;
+
+  /// Whether invalid is enabled.
   final bool invalid, clearable, enabled;
   @override
   AetherKeySequenceInputState createState() => AetherKeySequenceInputState();
 }
 
+/// State object for key sequence input state.
 class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
     with SingleTickerProviderStateMixin {
   final _focus = FocusNode();
@@ -261,6 +288,8 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
 
   /// Triggers the 250 ms 5-segment left-first rejection shake.
   void shake() => _shake.trigger();
+
+  /// Performs set sequence.
   void setSequence(List<String> chords) => _capture.setSequence(chords);
   void _change() {
     setState(() {});
