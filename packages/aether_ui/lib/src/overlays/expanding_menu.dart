@@ -1,4 +1,12 @@
-part of 'overlays.dart';
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../aether_ui.dart';
+import '../../surface_lab.dart';
+import '_internal/menu_rows.dart';
+import 'overlay_host.dart';
 
 /// A menu whose trigger becomes the heading of the revealed surface.
 /// Keep the trigger width stable when the selected command changes its label.
@@ -155,7 +163,7 @@ class _ExpandingMenuState extends State<AetherExpandingMenu> {
       },
       builder: (context, anchor, viewport, control) {
         if (!widget.connected) {
-          return _menu(
+          return buildOverlayMenu(
             context,
             anchor,
             viewport,
@@ -256,7 +264,7 @@ class _ExpandingMenuState extends State<AetherExpandingMenu> {
     Size viewport,
     AetherOverlayController control,
   ) {
-    final owner = control._owner!;
+    final owner = overlayAnchorOf(control)!;
     final a = AetherTheme.of(context);
     final c = a.colors;
     final safe = MediaQuery.paddingOf(context);
@@ -272,7 +280,7 @@ class _ExpandingMenuState extends State<AetherExpandingMenu> {
       12 +
           widget.items.fold<double>(
             0,
-            (v, item) => v + _stride(item, a.metrics),
+            (v, item) => v + menuRowStride(item, a.metrics),
           ),
     );
     final before = anchor.top - top, after = bottom - anchor.bottom;
@@ -299,7 +307,7 @@ class _ExpandingMenuState extends State<AetherExpandingMenu> {
         ?lab?.pageLight?.scroll,
       ]),
       child: RepaintBoundary(
-        child: _Rows(widget.items, control, control.close),
+        child: OverlayMenuRows(widget.items, control, control.close),
       ),
       builder: (_, rows) {
         final w = owner.width.value.clamp(0.0, 1.0);

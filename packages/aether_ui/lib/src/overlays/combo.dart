@@ -1,4 +1,15 @@
-part of 'overlays.dart';
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../aether_ui.dart';
+import '../../surface_lab.dart';
+import '../core/motion_effects.dart';
+import '_internal/menu_rows.dart';
+import '_internal/overlay_primitives.dart';
+import '_internal/popup_positioning.dart';
+import 'overlay_host.dart';
 
 /// Controlled selection. Pass selectedValues and onSelectionChanged for chips.
 class AetherComboBox<T> extends StatefulWidget {
@@ -50,13 +61,13 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
   final local = AetherOverlayController();
   AetherOverlayController get control => widget.controller ?? local;
   final focus = FocusNode(), searchFocus = FocusNode();
-  final chevron = AetherSpringController(spec: _spec(560, .56));
+  final chevron = AetherSpringController(spec: overlaySpringSpec(560, .56));
   final focusExpand = AetherSpringController(
     spec: AetherMotionTokens.inputFocus.enter,
   );
   late final clearSpring = AetherSpringController(
     value: _hasClear ? 1.0 : 0.0,
-    spec: _spec(900, .56),
+    spec: overlaySpringSpec(900, .56),
   );
   bool focused = false, open = false, hovered = false, pressed = false;
   bool _wasActive = false;
@@ -156,12 +167,12 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
     final maxH = useMobileSheet
         ? math.max(widget.popupMaxHeight, 360.0)
         : widget.popupMaxHeight;
-    return _place(
+    return placeOverlayPopup(
       context,
       rect,
       size,
       c,
-      _Rows(
+      OverlayMenuRows(
         [
           for (final v in filtered)
             AetherMenuItem(
@@ -269,7 +280,7 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
       },
       child: Builder(
         builder: (context) {
-          final owner = control._owner!;
+          final owner = overlayAnchorOf(control)!;
           return ListenableBuilder(
             listenable: owner.shakeListenable,
             builder: (_, body) => Transform.translate(
@@ -518,7 +529,7 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
                                                       theme.layout.hairline,
                                                   inset: true,
                                                   castShadow: false,
-                                                  child: _TimedStateLayer(
+                                                  child: OverlayTimedStateLayer(
                                                     hovered:
                                                         w.enabled &&
                                                         hovered &&
