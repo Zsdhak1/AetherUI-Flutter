@@ -135,10 +135,12 @@ class _TagState extends State<AetherTag> with _Springs<AetherTag> {
           color: fg,
           borderRadius: r,
           child: Container(
-            height: h,
+            constraints: BoxConstraints(minHeight: h),
             padding: EdgeInsets.only(
               left: pad,
               right: w.onClose == null ? pad : 3,
+              top: 2,
+              bottom: 2,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

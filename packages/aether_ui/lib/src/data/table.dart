@@ -390,91 +390,100 @@ class _Table<T> extends State<AetherDataTable<T>> {
                             color: colors.surfaceContainerHigh,
                             child: Stack(
                               children: [
-                                SizedBox(
-                                  height: 42,
-                                  child: Row(
-                                    children: [
-                                      if (checks)
-                                        _SelectAllCell(
-                                          allSelected: allSelected,
-                                          someSelected: someSelected,
-                                          onTap: _toggleSelectAll,
-                                        ),
-                                      for (
-                                        var ci = 0;
-                                        ci < columns.length;
-                                        ci++
-                                      )
-                                        _HeaderCell<T>(
-                                          column: columns[ci],
-                                          width: width(columns[ci]),
-                                          direction: widget.model.direction(
-                                            columns[ci].id,
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 42,
+                                  ),
+                                  child: IntrinsicHeight(
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        if (checks)
+                                          _SelectAllCell(
+                                            allSelected: allSelected,
+                                            someSelected: someSelected,
+                                            onTap: _toggleSelectAll,
                                           ),
-                                          order: order,
-                                          isDragging:
-                                              _draggingColId == columns[ci].id,
-                                          draggingFromId: _draggingColId,
-                                          showResize: ci < columns.length - 1,
-                                          onSort: columns[ci].compare == null
-                                              ? null
-                                              : () {
-                                                  final c = columns[ci];
-                                                  final dir = widget.model
-                                                      .direction(c.id);
-                                                  widget.model.sort(
-                                                    c.id,
-                                                    c.compare!,
-                                                    AetherSortDirection
-                                                        .values[(dir.index +
-                                                            1) %
-                                                        3],
-                                                    additive: HardwareKeyboard
-                                                        .instance
-                                                        .isShiftPressed,
-                                                  );
-                                                },
-                                          onDragChanged: (id) {
-                                            if (_draggingColId != id) {
-                                              setState(
-                                                () => _draggingColId = id,
+                                        for (
+                                          var ci = 0;
+                                          ci < columns.length;
+                                          ci++
+                                        )
+                                          _HeaderCell<T>(
+                                            column: columns[ci],
+                                            width: width(columns[ci]),
+                                            direction: widget.model.direction(
+                                              columns[ci].id,
+                                            ),
+                                            order: order,
+                                            isDragging:
+                                                _draggingColId ==
+                                                columns[ci].id,
+                                            draggingFromId: _draggingColId,
+                                            showResize: ci < columns.length - 1,
+                                            onSort: columns[ci].compare == null
+                                                ? null
+                                                : () {
+                                                    final c = columns[ci];
+                                                    final dir = widget.model
+                                                        .direction(c.id);
+                                                    widget.model.sort(
+                                                      c.id,
+                                                      c.compare!,
+                                                      AetherSortDirection
+                                                          .values[(dir.index +
+                                                              1) %
+                                                          3],
+                                                      additive: HardwareKeyboard
+                                                          .instance
+                                                          .isShiftPressed,
+                                                    );
+                                                  },
+                                            onDragChanged: (id) {
+                                              if (_draggingColId != id) {
+                                                setState(
+                                                  () => _draggingColId = id,
+                                                );
+                                              }
+                                            },
+                                            onReorderTo: (fromId, toId) {
+                                              setState(() {
+                                                final i = order.indexOf(toId);
+                                                order.remove(fromId);
+                                                order.insert(i, fromId);
+                                                _draggingColId = null;
+                                              });
+                                              widget.onReorder?.call(
+                                                List.unmodifiable(order),
                                               );
-                                            }
-                                          },
-                                          onReorderTo: (fromId, toId) {
-                                            setState(() {
-                                              final i = order.indexOf(toId);
-                                              order.remove(fromId);
-                                              order.insert(i, fromId);
-                                              _draggingColId = null;
-                                            });
-                                            widget.onReorder?.call(
-                                              List.unmodifiable(order),
-                                            );
-                                          },
-                                          onResizeDelta: (dx) {
-                                            final c = columns[ci];
-                                            setState(
-                                              () => widths[c.id] = math.max(
-                                                72,
-                                                width(c) + dx,
-                                              ),
-                                            );
-                                            widget.onResize?.call(
-                                              c.id,
-                                              width(c),
-                                            );
-                                          },
-                                          onResizeReset: () {
-                                            final c = columns[ci];
-                                            setState(() => widths.remove(c.id));
-                                            widget.onResize?.call(
-                                              c.id,
-                                              c.width,
-                                            );
-                                          },
-                                        ),
-                                    ],
+                                            },
+                                            onResizeDelta: (dx) {
+                                              final c = columns[ci];
+                                              setState(
+                                                () => widths[c.id] = math.max(
+                                                  72,
+                                                  width(c) + dx,
+                                                ),
+                                              );
+                                              widget.onResize?.call(
+                                                c.id,
+                                                width(c),
+                                              );
+                                            },
+                                            onResizeReset: () {
+                                              final c = columns[ci];
+                                              setState(
+                                                () => widths.remove(c.id),
+                                              );
+                                              widget.onResize?.call(
+                                                c.id,
+                                                c.width,
+                                              );
+                                            },
+                                          ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                                 Positioned(
@@ -696,7 +705,6 @@ class _SelectAllCellState extends State<_SelectAllCell> {
     final active = widget.allSelected || widget.someSelected;
     return SizedBox(
       width: 44,
-      height: double.infinity,
       child: Semantics(
         button: true,
         checked: widget.allSelected
@@ -785,7 +793,6 @@ class _HeaderCellState<T> extends State<_HeaderCell<T>> {
     final dropAfter = fromIdx >= 0 && myIdx > fromIdx;
     return SizedBox(
       width: widget.width,
-      height: double.infinity,
       child: Opacity(
         opacity: widget.isDragging ? 0.55 : 1.0,
         child: Row(
@@ -796,7 +803,7 @@ class _HeaderCellState<T> extends State<_HeaderCell<T>> {
                     widget.order.contains(d.data) && d.data != c.id,
                 onAcceptWithDetails: (d) => widget.onReorderTo(d.data, c.id),
                 builder: (context, active, _) => Stack(
-                  fit: StackFit.expand,
+                  fit: StackFit.passthrough,
                   children: [
                     Draggable<String>(
                       data: c.id,
@@ -841,6 +848,7 @@ class _HeaderCellState<T> extends State<_HeaderCell<T>> {
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
+                                vertical: 8,
                               ),
                               child: Row(
                                 children: [

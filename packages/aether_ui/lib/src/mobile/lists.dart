@@ -525,8 +525,12 @@ class _Wheel extends State<AetherWheelPicker> {
     final hairline = AetherTheme.layoutOf(context).hairline;
     final radius = theme.shapes.md;
     final frameBg = dark ? c.surfaceContainerHigh : c.surfaceContainerLowest;
-    final frameH = widget.rowHeight * widget.visibleRows;
-    final fadeH = math.min(frameH * 0.34, widget.rowHeight * 1.15);
+    final scaledRowHeight = math.max(
+      widget.rowHeight,
+      MediaQuery.textScalerOf(context).scale(widget.rowHeight),
+    );
+    final frameH = scaledRowHeight * widget.visibleRows;
+    final fadeH = math.min(frameH * 0.34, scaledRowHeight * 1.15);
     return Focus(
       focusNode: _focus,
       onFocusChange: (v) => setState(() => _focused = v),
@@ -568,7 +572,7 @@ class _Wheel extends State<AetherWheelPicker> {
             alignment: Alignment.center,
             children: [
               Container(
-                height: math.max(24, widget.rowHeight - 4),
+                height: math.max(24, scaledRowHeight - 4),
                 margin: const EdgeInsets.symmetric(horizontal: 6),
                 decoration: BoxDecoration(
                   color: c.primaryContainer.withValues(
@@ -582,7 +586,7 @@ class _Wheel extends State<AetherWheelPicker> {
                     .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
                 child: ListWheelScrollView.useDelegate(
                   controller: controller,
-                  itemExtent: widget.rowHeight,
+                  itemExtent: scaledRowHeight,
                   physics: const FixedExtentScrollPhysics(),
                   diameterRatio: 3,
                   onSelectedItemChanged: (i) {
@@ -598,7 +602,7 @@ class _Wheel extends State<AetherWheelPicker> {
                         final distance =
                             (i -
                                     (controller.hasClients
-                                        ? controller.offset / widget.rowHeight
+                                        ? controller.offset / scaledRowHeight
                                         : widget.initialIndex))
                                 .abs();
                         return MouseRegion(

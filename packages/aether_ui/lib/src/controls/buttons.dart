@@ -557,7 +557,7 @@ class _ButtonState extends State<_ButtonSurface> with _Springs<_ButtonSurface> {
                         filled: checked,
                       ))
               : Padding(
-                  padding: EdgeInsets.symmetric(horizontal: pad),
+                  padding: EdgeInsets.symmetric(horizontal: pad, vertical: 4),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -592,9 +592,9 @@ class _ButtonState extends State<_ButtonSurface> with _Springs<_ButtonSurface> {
                   ),
                 );
           final innerContent = Container(
-            height: h,
+            height: w.icon ? h : null,
             width: w.icon ? h : null,
-            constraints: BoxConstraints(minWidth: h),
+            constraints: BoxConstraints(minWidth: h, minHeight: h),
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -1391,9 +1391,9 @@ class _ToggleGroupState extends State<AetherToggleGroup> {
       ],
     );
 
-    return SizedBox(
+    return ConstrainedBox(
       key: _trackKey,
-      height: h,
+      constraints: BoxConstraints(minHeight: h),
       child: AetherSurfaceBox(
         lab: lab,
         borderRadius: trackRadius,
@@ -1500,32 +1500,32 @@ class _ToggleCellState extends State<_ToggleCell> with _Springs<_ToggleCell> {
                 minWidth: widget.height,
                 minHeight: widget.height,
               ),
-              child: SizedBox(
-                height: widget.height,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: hasLabel ? 8 : 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 4,
-                    children: [
-                      AetherIcon(
-                        item.icon,
-                        filled: item.selected,
-                        size: widget.iconSize,
-                        color: widget.fg,
-                      ),
-                      if (hasLabel)
-                        Flexible(
-                          child: AetherText(
-                            item.label!,
-                            role: AetherTypeRole.labelMedium,
-                            color: widget.fg,
-                            maxLines: 1,
-                          ),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: hasLabel ? 8 : 4,
+                  vertical: 2,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 4,
+                  children: [
+                    AetherIcon(
+                      item.icon,
+                      filled: item.selected,
+                      size: widget.iconSize,
+                      color: widget.fg,
+                    ),
+                    if (hasLabel)
+                      Flexible(
+                        child: AetherText(
+                          item.label!,
+                          role: AetherTypeRole.labelMedium,
+                          color: widget.fg,
+                          maxLines: 1,
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ),
             ),

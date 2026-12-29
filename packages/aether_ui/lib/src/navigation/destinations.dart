@@ -1024,11 +1024,21 @@ class _TabBarState extends State<AetherTabBar> {
     final m = AetherTheme.metricsOf(context);
     final shapes = AetherTheme.shapesOf(context);
     final dark = c.scheme.brightness == Brightness.dark;
-    final h = switch (widget.size) {
+    final baseH = switch (widget.size) {
       AetherControlSize.small => m.smallControlHeight + 4.0,
       AetherControlSize.standard => m.controlHeight + 12.0,
       AetherControlSize.large => m.largeControlHeight + 12.0,
     };
+    final tabStyle = widget.size == AetherControlSize.small
+        ? Theme.of(context).textTheme.labelMedium
+        : Theme.of(context).textTheme.labelLarge;
+    final tabFontSize =
+        tabStyle?.fontSize ??
+        (widget.size == AetherControlSize.small ? 12.0 : 14.0);
+    final scaledTabLineH =
+        MediaQuery.textScalerOf(context).scale(tabFontSize) *
+        (tabStyle?.height ?? 1.4);
+    final h = math.max(baseH, (scaledTabLineH + 12.0).ceilToDouble());
     final rects = <Rect>[];
     double x = 0;
     for (final tab in widget.tabs) {
@@ -1144,8 +1154,8 @@ class _TabBarState extends State<AetherTabBar> {
               ),
             ],
           );
-    return SizedBox(
-      height: h,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: h),
       child: Stack(
         fit: StackFit.passthrough,
         children: [

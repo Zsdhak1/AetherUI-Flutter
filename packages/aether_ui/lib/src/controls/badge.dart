@@ -111,29 +111,38 @@ class _BadgeState extends State<AetherBadge>
         : '${w.count}';
     final lab = !w.dot ? AetherSurfaceLab.maybeOf(context) : null;
     final badgeRadius = BorderRadius.circular(8);
-    final inner = AnimatedSize(
-      duration: reduced ? Duration.zero : const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      child: Container(
-        height: w.dot ? 6 : 16,
-        constraints: BoxConstraints(minWidth: w.dot ? 6 : 16),
-        padding: EdgeInsets.symmetric(horizontal: w.dot ? 0 : 4),
-        alignment: w.dot ? null : Alignment.center,
-        child: w.dot
-            ? const SizedBox.square(dimension: 6)
-            : Text(
-                text,
-                textAlign: TextAlign.center,
-                style: AetherTheme.typographyOf(context)
-                    .style(
-                      AetherTypeRole.labelSmall,
-                      emphasized: true,
-                      tabularNumbers: true,
-                    )
-                    .copyWith(color: ink.onBase),
-              ),
+    final badgeContainer = Container(
+      height: w.dot ? 6 : null,
+      constraints: BoxConstraints(
+        minWidth: w.dot ? 6 : 16,
+        minHeight: w.dot ? 6 : 16,
       ),
+      padding: EdgeInsets.symmetric(
+        horizontal: w.dot ? 0 : 4,
+        vertical: w.dot ? 0 : 1,
+      ),
+      alignment: w.dot ? null : Alignment.center,
+      child: w.dot
+          ? const SizedBox.square(dimension: 6)
+          : Text(
+              text,
+              textAlign: TextAlign.center,
+              style: AetherTheme.typographyOf(context)
+                  .style(
+                    AetherTypeRole.labelSmall,
+                    emphasized: true,
+                    tabularNumbers: true,
+                  )
+                  .copyWith(color: ink.onBase),
+            ),
     );
+    final inner = reduced
+        ? badgeContainer
+        : AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            child: badgeContainer,
+          );
     final badgeBody = MotionTransform(
       motion: Listenable.merge([appear, bump]),
       matrix: (s) => centeredMatrix(

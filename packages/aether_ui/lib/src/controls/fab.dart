@@ -174,8 +174,11 @@ class _SplitState extends State<AetherSplitButton>
             }
           }),
           child: Container(
-            height: h,
-            padding: EdgeInsets.symmetric(horizontal: i == 0 ? pad : 9),
+            constraints: BoxConstraints(minHeight: h),
+            padding: EdgeInsets.symmetric(
+              horizontal: i == 0 ? pad : 9,
+              vertical: 4,
+            ),
             alignment: Alignment.center,
             child: child,
           ),
@@ -215,37 +218,44 @@ class _SplitState extends State<AetherSplitButton>
             if (w.loading) _Busy(glyph, ink.fg),
           ],
         );
-        final rowContent = Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            segment(0, w.onPressed, primaryContent),
-            Container(
-              width: line,
-              height: outlined ? h : (h * .54).roundToDouble(),
-              color: dividerColor,
-            ),
-            segment(
-              1,
-              open,
-              Semantics(
-                label: 'More options',
-                child: ListenableBuilder(
-                  listenable: angle,
-                  builder: (_, _) => Opacity(
-                    opacity: w.loading ? .45 : (pressed.contains(1) ? .80 : 1),
-                    child: Transform.rotate(
-                      angle: math.pi * angle.value,
-                      child: AetherIcon(
-                        AetherIcons.expandMore,
-                        color: ink.fg,
-                        size: glyph,
+        final rowContent = IntrinsicHeight(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              segment(0, w.onPressed, primaryContent),
+              Center(
+                child: Container(
+                  width: line,
+                  height: outlined ? h : (h * .54).roundToDouble(),
+                  color: dividerColor,
+                ),
+              ),
+              segment(
+                1,
+                open,
+                Semantics(
+                  label: 'More options',
+                  child: ListenableBuilder(
+                    listenable: angle,
+                    builder: (_, _) => Opacity(
+                      opacity: w.loading
+                          ? .45
+                          : (pressed.contains(1) ? .80 : 1),
+                      child: Transform.rotate(
+                        angle: math.pi * angle.value,
+                        child: AetherIcon(
+                          AetherIcons.expandMore,
+                          color: ink.fg,
+                          size: glyph,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
         return MotionTransform(
           motion: scale,
