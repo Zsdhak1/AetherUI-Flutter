@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../aether_ui.dart';
 import '../../surface_lab.dart';
+import '../core/control_contract.dart';
 import '../core/motion_effects.dart';
 import '../interaction/magnetic.dart';
 import '../rendering/runtime_shader.dart';
@@ -228,6 +229,7 @@ class _Action extends StatefulWidget {
     this.excludeFromSemantics = false,
     this.onDelete,
     this.focusNode,
+    this.autofocus = false,
     this.canRequestFocus = true,
     this.haptic = AetherHapticStyle.light,
     this.dragStart,
@@ -239,7 +241,7 @@ class _Action extends StatefulWidget {
   final GestureDragStartCallback? dragStart;
   final GestureDragUpdateCallback? dragUpdate;
   final GestureDragEndCallback? dragEnd;
-  final bool shapeHit, excludeFromSemantics, canRequestFocus;
+  final bool shapeHit, excludeFromSemantics, canRequestFocus, autofocus;
   final FocusNode? focusNode;
   final AetherHapticStyle haptic;
   final Widget Function(bool hover, bool pressed, bool focused) builder;
@@ -251,8 +253,8 @@ class _ActionState extends State<_Action> {
   bool _hover = false, _pressed = false, _focus = false;
   bool _externalCanRequestFocus = true;
   bool? _lastWrittenCanRequestFocus;
-  final _owned = FocusNode();
-  FocusNode get node => widget.focusNode ?? _owned;
+  late final _focusOwner = AetherFocusNodeOwner(external: widget.focusNode);
+  FocusNode get node => _focusOwner.node;
   void _press(bool down) {
     if (_pressed != down) setState(() => _pressed = down);
   }
@@ -274,6 +276,7 @@ class _ActionState extends State<_Action> {
   void didUpdateWidget(_Action oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.focusNode != oldWidget.focusNode) {
+      _focusOwner.update(widget.focusNode);
       _externalCanRequestFocus = widget.focusNode?.canRequestFocus ?? true;
       _lastWrittenCanRequestFocus = null;
     }
@@ -281,7 +284,7 @@ class _ActionState extends State<_Action> {
 
   @override
   void dispose() {
-    _owned.dispose();
+    _focusOwner.dispose();
     super.dispose();
   }
 
@@ -306,6 +309,7 @@ class _ActionState extends State<_Action> {
         : HitTestBehavior.opaque;
     return Focus(
       focusNode: node,
+      autofocus: widget.autofocus,
       canRequestFocus: allowFocus,
       onFocusChange: (v) {
         if (mounted) {

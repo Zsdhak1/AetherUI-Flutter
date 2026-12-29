@@ -125,6 +125,11 @@ Prefer these AetherUI APIs over raw Material widgets:
 When modifying this repository:
 
 - **Rules**:
+  - **Standard interactive control parameter contract**: Public interactive controls should accept the five optional named parameters `bool enabled = true`, `FocusNode? focusNode`, `bool autofocus = false`, `String? tooltip`, and `String? semanticLabel`, backed by the internal helpers in `packages/aether_ui/lib/src/core/control_contract.dart`:
+    - `enabled` defaults to `true`; callback-gated controls compute effective enabled via `resolveAetherControlEnabled(enabled: enabled, hasCallback: callback != null)` so `enabled: false` blocks pointer and keyboard activation even with a non-null callback while preserving null-callback disabling.
+    - `focusNode` and `autofocus` (default `false`) forward to the control's interactive focus target via `AetherFocusNodeOwner`, which lazily allocates and disposes an internal `FocusNode` only when `focusNode` is omitted and never disposes a caller-owned node.
+    - `tooltip` wraps the control in `AetherTooltip` only when non-null via `wrapAetherControlTooltip` (adding no extra overlay when omitted) without conditionally swapping `AetherSurfaceLab` or `AetherBacklight`.
+    - `semanticLabel` applies to the control's `Semantics` node via `resolveAetherSemanticLabel`, falling back to the visible label/title when omitted and avoiding duplicate announcements when explicitly provided.
   - Any new shader or GPU effect must include a Canvas fallback and parity tests.
   - Respect `AetherTheme.motionOf(context).reduceMotion` and pause looping animations offscreen with `AetherViewportActivity`.
   - Register any newly exported public symbols in `packages/aether_ui/lib/aether_ui.dart` (alphabetical) and update `apps/gallery/test/public_api_test.dart`.

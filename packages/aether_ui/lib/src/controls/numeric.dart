@@ -93,11 +93,17 @@ class AetherSpinBox extends StatefulWidget {
     this.editable = true,
     this.invalid = false,
     this.pill = false,
+    this.enabled = true,
+    this.focusNode,
+    this.autofocus = false,
+    this.tooltip,
+    this.semanticLabel,
   });
   final int value, from, to, stepSize;
   final ValueChanged<int>? onChanged;
-  final String? prefix, suffix;
-  final bool wrap, editable, invalid, pill;
+  final String? prefix, suffix, tooltip, semanticLabel;
+  final bool wrap, editable, invalid, pill, enabled, autofocus;
+  final FocusNode? focusNode;
   @override
   AetherSpinBoxState createState() => AetherSpinBoxState();
 }
@@ -123,6 +129,11 @@ class AetherSpinBoxState extends State<AetherSpinBox> {
     editable: widget.editable,
     invalid: widget.invalid,
     pill: widget.pill,
+    enabled: widget.enabled,
+    focusNode: widget.focusNode,
+    autofocus: widget.autofocus,
+    tooltip: widget.tooltip,
+    semanticLabel: widget.semanticLabel,
     onChanged: widget.onChanged == null
         ? null
         : (v) => widget.onChanged!(v.round()),
@@ -145,13 +156,19 @@ class AetherDoubleSpinBox extends StatefulWidget {
     this.wrap = false,
     this.invalid = false,
     this.pill = false,
+    this.enabled = true,
+    this.focusNode,
+    this.autofocus = false,
+    this.tooltip,
+    this.semanticLabel,
   }) : assert(from <= to && stepSize > 0),
        assert(decimals >= 0 && decimals <= 20);
   final double value, from, to, stepSize;
   final int decimals;
   final ValueChanged<double>? onChanged;
-  final String? prefix, suffix;
-  final bool scrubbable, editable, wrap, invalid, pill;
+  final String? prefix, suffix, tooltip, semanticLabel;
+  final bool scrubbable, editable, wrap, invalid, pill, enabled, autofocus;
+  final FocusNode? focusNode;
   @override
   AetherDoubleSpinBoxState createState() => AetherDoubleSpinBoxState();
 }
@@ -159,7 +176,12 @@ class AetherDoubleSpinBox extends StatefulWidget {
 class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
     with _Springs<AetherDoubleSpinBox> {
   final editor = AetherTextFieldController();
-  late final node = FocusNode(onKeyEvent: key)..addListener(focus);
+  late final _focusOwner = AetherFocusNodeOwner(
+    external: widget.focusNode,
+    onKeyEvent: key,
+    onFocusChanged: focus,
+  );
+  FocusNode get node => _focusOwner.node;
   late final kick = spring()..updateSpec(AetherMotionTokens.valueKick);
   late final _scrubGrab = spring();
   double pixels = 0;
@@ -173,7 +195,10 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
   /// Triggers the 250 ms horizontal rejection shake without modifying value.
   void shake() => editor.shake();
 
-  bool get enabled => widget.onChanged != null;
+  bool get enabled => resolveAetherControlEnabled(
+    enabled: widget.enabled,
+    hasCallback: widget.onChanged != null,
+  );
   double normalize(double v) {
     final lo = widget.from;
     final hi = widget.to;
@@ -225,6 +250,9 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
   @override
   void didUpdateWidget(AetherDoubleSpinBox oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      _focusOwner.update(widget.focusNode);
+    }
     final next = current;
     if (oldWidget.value != widget.value ||
         oldWidget.decimals != widget.decimals ||
@@ -367,7 +395,7 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
   @override
   void dispose() {
     _stopRepeat();
-    node.dispose();
+    _focusOwner.dispose();
     editor.dispose();
     super.dispose();
   }
@@ -387,105 +415,113 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
       height: (m.controlHeight - 2) * 0.56,
       child: ColoredBox(color: c.outlineVariant),
     );
-    return Listener(
-      onPointerSignal: (e) {
-        if (enabled && node.hasFocus && e is PointerScrollEvent) {
-          final delta = e.scrollDelta.dy != 0
-              ? -e.scrollDelta.dy
-              : e.scrollDelta.dx;
-          if (delta != 0) {
-            GestureBinding.instance.pointerSignalResolver.register(e, (_) {
-              _commitIfDirty();
-              step(delta.sign);
-            });
+    return wrapAetherControlTooltip(
+      tooltip: w.tooltip,
+      child: Listener(
+        onPointerSignal: (e) {
+          if (enabled && node.hasFocus && e is PointerScrollEvent) {
+            final delta = e.scrollDelta.dy != 0
+                ? -e.scrollDelta.dy
+                : e.scrollDelta.dx;
+            if (delta != 0) {
+              GestureBinding.instance.pointerSignalResolver.register(e, (_) {
+                _commitIfDirty();
+                step(delta.sign);
+              });
+            }
           }
-        }
-      },
-      child: AetherTextField(
-        controller: editor,
-        focusNode: node,
-        enabled: enabled,
-        readOnly: !w.editable,
-        invalid: w.invalid,
-        pill: w.pill,
-        tabularFigures: true,
-        valueOffset: kick,
-        valueScale: _scrubGrab,
-        expandOnReadOnlyFocus: true,
-        centerText: true,
-        onChanged: (_) => dirty = true,
-        onSubmitted: (_) => _commitInput(shakeOnInvalid: true),
-        prefix: w.scrubbable ? null : w.prefix,
-        suffix: w.suffix,
-        inputOverlay: !bodyScrub
-            ? null
-            : MouseRegion(
-                cursor: SystemMouseCursors.resizeLeftRight,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  dragStartBehavior: DragStartBehavior.down,
-                  onHorizontalDragStart: _beginScrub,
-                  onHorizontalDragUpdate: _updateScrub,
-                  onHorizontalDragEnd: _endScrub,
-                  onHorizontalDragCancel: _endScrub,
+        },
+        child: AetherTextField(
+          controller: editor,
+          focusNode: node,
+          autofocus: w.autofocus,
+          semanticLabel: resolveAetherSemanticLabel(
+            w.semanticLabel,
+            fallback: w.prefix,
+          ),
+          enabled: enabled,
+          readOnly: !w.editable,
+          invalid: w.invalid,
+          pill: w.pill,
+          tabularFigures: true,
+          valueOffset: kick,
+          valueScale: _scrubGrab,
+          expandOnReadOnlyFocus: true,
+          centerText: true,
+          onChanged: (_) => dirty = true,
+          onSubmitted: (_) => _commitInput(shakeOnInvalid: true),
+          prefix: w.scrubbable ? null : w.prefix,
+          suffix: w.suffix,
+          inputOverlay: !bodyScrub
+              ? null
+              : MouseRegion(
+                  cursor: SystemMouseCursors.resizeLeftRight,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    dragStartBehavior: DragStartBehavior.down,
+                    onHorizontalDragStart: _beginScrub,
+                    onHorizontalDragUpdate: _updateScrub,
+                    onHorizontalDragEnd: _endScrub,
+                    onHorizontalDragCancel: _endScrub,
+                  ),
                 ),
-              ),
-        prefixWidget: !w.scrubbable
-            ? null
-            : MouseRegion(
-                cursor: prefixScrub
-                    ? SystemMouseCursors.resizeLeftRight
-                    : MouseCursor.defer,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  dragStartBehavior: DragStartBehavior.down,
-                  onHorizontalDragStart: prefixScrub ? _beginScrub : null,
-                  onHorizontalDragUpdate: prefixScrub ? _updateScrub : null,
-                  onHorizontalDragEnd: prefixScrub ? _endScrub : null,
-                  onHorizontalDragCancel: prefixScrub ? _endScrub : null,
-                  child: ListenableBuilder(
-                    listenable: _scrubGrab,
-                    builder: (_, child) => Transform.scale(
-                      scale: 1.0 + _scrubGrab.value * 0.08,
-                      child: child,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: w.prefix == null
-                          ? AetherIcon(
-                              AetherIcons.dragIndicator,
-                              size: 16,
-                              color: prefixColor,
-                            )
-                          : AetherText(w.prefix!, color: prefixColor),
+          prefixWidget: !w.scrubbable
+              ? null
+              : MouseRegion(
+                  cursor: prefixScrub
+                      ? SystemMouseCursors.resizeLeftRight
+                      : MouseCursor.defer,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    dragStartBehavior: DragStartBehavior.down,
+                    onHorizontalDragStart: prefixScrub ? _beginScrub : null,
+                    onHorizontalDragUpdate: prefixScrub ? _updateScrub : null,
+                    onHorizontalDragEnd: prefixScrub ? _endScrub : null,
+                    onHorizontalDragCancel: prefixScrub ? _endScrub : null,
+                    child: ListenableBuilder(
+                      listenable: _scrubGrab,
+                      builder: (_, child) => Transform.scale(
+                        scale: 1.0 + _scrubGrab.value * 0.08,
+                        child: child,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: w.prefix == null
+                            ? AetherIcon(
+                                AetherIcons.dragIndicator,
+                                size: 16,
+                                color: prefixColor,
+                              )
+                            : AetherText(w.prefix!, color: prefixColor),
+                      ),
                     ),
                   ),
                 ),
+          suffixWidget: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              divider,
+              _SpinStepButton(
+                icon: AetherIcons.remove,
+                semanticLabel: 'Decrease',
+                enabled: _downEnabled,
+                pill: w.pill,
+                onPressStart: () => _startRepeat(false),
+                onPressEnd: _stopRepeat,
+                onSemanticTap: () => step(-1),
               ),
-        suffixWidget: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            divider,
-            _SpinStepButton(
-              icon: AetherIcons.remove,
-              semanticLabel: 'Decrease',
-              enabled: _downEnabled,
-              pill: w.pill,
-              onPressStart: () => _startRepeat(false),
-              onPressEnd: _stopRepeat,
-              onSemanticTap: () => step(-1),
-            ),
-            divider,
-            _SpinStepButton(
-              icon: AetherIcons.add,
-              semanticLabel: 'Increase',
-              enabled: _upEnabled,
-              pill: w.pill,
-              onPressStart: () => _startRepeat(true),
-              onPressEnd: _stopRepeat,
-              onSemanticTap: () => step(1),
-            ),
-          ],
+              divider,
+              _SpinStepButton(
+                icon: AetherIcons.add,
+                semanticLabel: 'Increase',
+                enabled: _upEnabled,
+                pill: w.pill,
+                onPressStart: () => _startRepeat(true),
+                onPressEnd: _stopRepeat,
+                onSemanticTap: () => step(1),
+              ),
+            ],
+          ),
         ),
       ),
     );
