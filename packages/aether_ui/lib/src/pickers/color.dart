@@ -93,9 +93,13 @@ class _Picker extends State<AetherColorPicker> {
   }
 
   void _finishTextEdit() {
-    // Focus loss is deferred. Commit before the pointer changes color.
+    // Focus loss is deferred. Commit before the pointer or keyboard changes color.
     final focus = FocusManager.instance.primaryFocus;
-    if (focus?.context?.findAncestorStateOfType<_Picker>() == this) {
+    final isTextField =
+        focus == _hexFocus ||
+        focus?.context?.findAncestorStateOfType<_InputState>() != null;
+    if (isTextField &&
+        focus?.context?.findAncestorStateOfType<_Picker>() == this) {
       focus?.unfocus();
     }
     _commitTextEdit();
@@ -119,6 +123,33 @@ class _Picker extends State<AetherColorPicker> {
   );
   final _hexController = AetherTextFieldController();
   final _hexFocus = FocusNode();
+  final _planeFocus = FocusNode();
+  final _hueFocus = FocusNode();
+  final _alphaFocus = FocusNode();
+  final List<FocusNode> _swatchNodes = [];
+  int _focusedSwatchIdx = 0;
+
+  void _syncSwatchNodes() {
+    final target = widget.swatches.length;
+    while (_swatchNodes.length < target) {
+      _swatchNodes.add(FocusNode());
+    }
+    while (_swatchNodes.length > target) {
+      _swatchNodes.removeLast().dispose();
+    }
+    if (target == 0) {
+      _focusedSwatchIdx = 0;
+    } else if (_focusedSwatchIdx >= target) {
+      _focusedSwatchIdx = target - 1;
+    }
+  }
+
+  int _activeSwatchIndex() {
+    for (var i = 0; i < widget.swatches.length; i++) {
+      if (_normalize(widget.swatches[i]) == color) return i;
+    }
+    return -1;
+  }
 
   List<AetherSpringController> get _springs => [
     _canvasX,
@@ -142,6 +173,9 @@ class _Picker extends State<AetherColorPicker> {
     _alphaPos.snapTo(color.a);
     _hexController.text = _hex(color);
     _hexFocus.addListener(_onHexFocusChange);
+    _syncSwatchNodes();
+    final activeIdx = _activeSwatchIndex();
+    if (activeIdx >= 0) _focusedSwatchIdx = activeIdx;
   }
 
   void _onHexFocusChange() {
@@ -165,6 +199,9 @@ class _Picker extends State<AetherColorPicker> {
   @override
   void didUpdateWidget(AetherColorPicker old) {
     super.didUpdateWidget(old);
+    if (widget.swatches.length != old.swatches.length) {
+      _syncSwatchNodes();
+    }
     if (widget.value != old.value && widget.value != color ||
         old.alphaEnabled != widget.alphaEnabled) {
       sync(widget.value);
@@ -177,6 +214,13 @@ class _Picker extends State<AetherColorPicker> {
   void dispose() {
     _hexFocus.removeListener(_onHexFocusChange);
     _hexFocus.dispose();
+    _planeFocus.dispose();
+    _hueFocus.dispose();
+    _alphaFocus.dispose();
+    for (final node in _swatchNodes) {
+      node.dispose();
+    }
+    _swatchNodes.clear();
     _hexController.dispose();
     _swatchHover.dispose();
     for (final s in _springs) {
@@ -448,9 +492,17 @@ class _Picker extends State<AetherColorPicker> {
     ValueChanged<bool> setDrag,
     Widget fill,
     void Function(double, double) set, {
+    required FocusNode focusNode,
+    required String semanticValue,
+    required String increasedValue,
+    required String decreasedValue,
+    required VoidCallback onIncrease,
+    required VoidCallback onDecrease,
+    required KeyEventResult Function(FocusNode, KeyEvent) onKeyEvent,
     bool isCanvas = false,
     Color? thumbColor,
   }) {
+    final radius = BorderRadius.circular(isCanvas ? 8 : 6);
     return LayoutBuilder(
       builder: (context, box) {
         final width = box.maxWidth;
@@ -476,93 +528,112 @@ class _Picker extends State<AetherColorPicker> {
                 if (isCanvas) _canvasPreview,
               ]);
         return Semantics(
+          slider: true,
           label: name,
-          child: MouseRegion(
-            cursor: isCanvas
-                ? SystemMouseCursors.precise
-                : SystemMouseCursors.click,
-            child: RawGestureDetector(
-              gestures: {
-                EagerGestureRecognizer:
-                    GestureRecognizerFactoryWithHandlers<
-                      EagerGestureRecognizer
-                    >(EagerGestureRecognizer.new, (_) {}),
-              },
-              child: Listener(
-                key: ValueKey(name),
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: (e) {
-                  _finishTextEdit();
-                  _surfaceDirty = false;
-                  setDrag(true);
-                  move(e.localPosition);
-                },
-                onPointerMove: (e) => move(e.localPosition),
-                onPointerUp: (_) {
-                  setDrag(false);
-                  final dirty = _surfaceDirty;
-                  _surfaceDirty = false;
-                  _commitIf(dirty);
-                },
-                onPointerCancel: (_) {
-                  setDrag(false);
-                  _surfaceDirty = false;
-                },
-                child: SizedBox(
-                  height: height,
-                  width: width,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned.fill(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(isCanvas ? 8 : 6),
-                          child: RepaintBoundary(child: fill),
-                        ),
-                      ),
-                      ListenableBuilder(
-                        listenable: listenable,
-                        builder: (_, _) {
-                          final nx = xSpring.value.clamp(0.0, 1.0);
-                          final ny = (ySpring?.value ?? 0.5).clamp(0.0, 1.0);
-                          final left = isCanvas
-                              ? nx * width - 8.0
-                              : nx * math.max(0.0, width - 16.0);
-                          final top = isCanvas
-                              ? ny * height - 8.0
-                              : (height - 16.0) * 0.5;
-                          final resolvedFill =
-                              thumbColor ??
-                              (name == 'Hue'
-                                  ? hct
-                                        ? Color(Hct.from(hue, 80, 60).toInt())
-                                        : HSVColor.fromAHSV(
-                                            1,
-                                            hue,
-                                            1,
-                                            1,
-                                          ).toColor()
-                                  : isCanvas
-                                  ? color.withValues(alpha: 1)
-                                  : color);
-                          return Positioned(
-                            left: left,
-                            top: top,
-                            child: IgnorePointer(
-                              child: _elevationRing(
-                                fill: resolvedFill,
-                                scale: 1.0 + grabSpring.value * 0.22,
-                                elevation: isDragging ? 3 : 2,
-                                showPreview: isCanvas,
-                                previewProg: isCanvas
-                                    ? _canvasPreview.value.clamp(0.0, 1.0)
-                                    : 0.0,
-                              ),
+          value: semanticValue,
+          increasedValue: increasedValue,
+          decreasedValue: decreasedValue,
+          onIncrease: onIncrease,
+          onDecrease: onDecrease,
+          child: AetherFocusRing(
+            borderRadius: radius,
+            child: Focus(
+              focusNode: focusNode,
+              onKeyEvent: onKeyEvent,
+              child: MouseRegion(
+                cursor: isCanvas
+                    ? SystemMouseCursors.precise
+                    : SystemMouseCursors.click,
+                child: RawGestureDetector(
+                  gestures: {
+                    EagerGestureRecognizer:
+                        GestureRecognizerFactoryWithHandlers<
+                          EagerGestureRecognizer
+                        >(EagerGestureRecognizer.new, (_) {}),
+                  },
+                  child: Listener(
+                    key: ValueKey(name),
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (e) {
+                      _finishTextEdit();
+                      focusNode.requestFocus();
+                      _surfaceDirty = false;
+                      setDrag(true);
+                      move(e.localPosition);
+                    },
+                    onPointerMove: (e) => move(e.localPosition),
+                    onPointerUp: (_) {
+                      setDrag(false);
+                      final dirty = _surfaceDirty;
+                      _surfaceDirty = false;
+                      _commitIf(dirty);
+                    },
+                    onPointerCancel: (_) {
+                      setDrag(false);
+                      _surfaceDirty = false;
+                    },
+                    child: SizedBox(
+                      height: height,
+                      width: width,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned.fill(
+                            child: ClipRRect(
+                              borderRadius: radius,
+                              child: RepaintBoundary(child: fill),
                             ),
-                          );
-                        },
+                          ),
+                          ListenableBuilder(
+                            listenable: listenable,
+                            builder: (_, _) {
+                              final nx = xSpring.value.clamp(0.0, 1.0);
+                              final ny = (ySpring?.value ?? 0.5).clamp(
+                                0.0,
+                                1.0,
+                              );
+                              final left = isCanvas
+                                  ? nx * width - 8.0
+                                  : nx * math.max(0.0, width - 16.0);
+                              final top = isCanvas
+                                  ? ny * height - 8.0
+                                  : (height - 16.0) * 0.5;
+                              final resolvedFill =
+                                  thumbColor ??
+                                  (name == 'Hue'
+                                      ? hct
+                                            ? Color(
+                                                Hct.from(hue, 80, 60).toInt(),
+                                              )
+                                            : HSVColor.fromAHSV(
+                                                1,
+                                                hue,
+                                                1,
+                                                1,
+                                              ).toColor()
+                                      : isCanvas
+                                      ? color.withValues(alpha: 1)
+                                      : color);
+                              return Positioned(
+                                left: left,
+                                top: top,
+                                child: IgnorePointer(
+                                  child: _elevationRing(
+                                    fill: resolvedFill,
+                                    scale: 1.0 + grabSpring.value * 0.22,
+                                    elevation: isDragging ? 3 : 2,
+                                    showPreview: isCanvas,
+                                    previewProg: isCanvas
+                                        ? _canvasPreview.value.clamp(0.0, 1.0)
+                                        : 0.0,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -571,6 +642,126 @@ class _Picker extends State<AetherColorPicker> {
         );
       },
     );
+  }
+
+  void _stepPlane(double du, double dv) {
+    _finishTextEdit();
+    final prev = color;
+    adjust(hue, (u + du).clamp(0.0, 1.0), (v + dv).clamp(0.0, 1.0));
+    _commitIf(color != prev);
+  }
+
+  void _setPlaneBounds(double nextU, double nextV) {
+    _finishTextEdit();
+    final prev = color;
+    adjust(hue, nextU.clamp(0.0, 1.0), nextV.clamp(0.0, 1.0));
+    _commitIf(color != prev);
+  }
+
+  KeyEventResult _onPlaneKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final k = event.logicalKey;
+    final step = HardwareKeyboard.instance.isShiftPressed ? 0.10 : 0.01;
+    if (k == LogicalKeyboardKey.arrowLeft) {
+      _stepPlane(-step, 0);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowRight) {
+      _stepPlane(step, 0);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowUp) {
+      _stepPlane(0, step);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowDown) {
+      _stepPlane(0, -step);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.home) {
+      _setPlaneBounds(0.0, 0.0);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.end) {
+      _setPlaneBounds(1.0, 1.0);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _setHueValue(double nextHue) {
+    _finishTextEdit();
+    final prev = color;
+    adjust(nextHue.clamp(0.0, 360.0), u, v);
+    _commitIf(color != prev);
+  }
+
+  KeyEventResult _onHueKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final k = event.logicalKey;
+    final step = HardwareKeyboard.instance.isShiftPressed ? 10.0 : 1.0;
+    if (k == LogicalKeyboardKey.arrowLeft ||
+        k == LogicalKeyboardKey.arrowDown) {
+      _setHueValue(hue - step);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowRight || k == LogicalKeyboardKey.arrowUp) {
+      _setHueValue(hue + step);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.home) {
+      _setHueValue(0.0);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.end) {
+      _setHueValue(360.0);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _setAlphaValue(double nextAlpha) {
+    _finishTextEdit();
+    final prev = color;
+    final clamped = nextAlpha.clamp(0.0, 1.0);
+    setState(() {
+      color = color.withValues(alpha: clamped);
+      _hexInvalid = false;
+    });
+    _animateThumbs();
+    if (!_hexFocus.hasFocus) _hexController.text = _hex(color);
+    widget.onChanged(color);
+    _commitIf(color != prev);
+  }
+
+  KeyEventResult _onAlphaKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final k = event.logicalKey;
+    final step = HardwareKeyboard.instance.isShiftPressed ? 0.10 : 0.01;
+    if (k == LogicalKeyboardKey.arrowLeft ||
+        k == LogicalKeyboardKey.arrowDown) {
+      _setAlphaValue(color.a - step);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowRight || k == LogicalKeyboardKey.arrowUp) {
+      _setAlphaValue(color.a + step);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.home) {
+      _setAlphaValue(0.0);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.end) {
+      _setAlphaValue(1.0);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  String _planeSemanticsValue(double nextU, double nextV) {
+    final sVal = (nextU.clamp(0.0, 1.0) * (hct ? 120 : 100)).round();
+    final vVal = (nextV.clamp(0.0, 1.0) * 100).round();
+    return hct ? '$sVal, $vVal' : '$sVal%, $vVal%';
   }
 
   bool _isSwatchActive(int i) =>
@@ -653,6 +844,13 @@ class _Picker extends State<AetherColorPicker> {
             _setCanvasDrag,
             CustomPaint(painter: _Plane(hue, hct)),
             (x, y) => adjust(hue, x, 1 - y),
+            focusNode: _planeFocus,
+            semanticValue: _planeSemanticsValue(u, v),
+            increasedValue: _planeSemanticsValue(u + 0.01, v),
+            decreasedValue: _planeSemanticsValue(u - 0.01, v),
+            onIncrease: () => _stepPlane(0.01, 0),
+            onDecrease: () => _stepPlane(-0.01, 0),
+            onKeyEvent: _onPlaneKey,
             isCanvas: true,
           ),
           surface(
@@ -671,6 +869,13 @@ class _Picker extends State<AetherColorPicker> {
               ),
             ),
             (x, _) => adjust(x * 360, u, v),
+            focusNode: _hueFocus,
+            semanticValue: '${hue.round()}°',
+            increasedValue: '${math.min(360, hue.round() + 1)}°',
+            decreasedValue: '${math.max(0, hue.round() - 1)}°',
+            onIncrease: () => _setHueValue(hue + 1),
+            onDecrease: () => _setHueValue(hue - 1),
+            onKeyEvent: _onHueKey,
           ),
           if (widget.alphaEnabled)
             surface(
@@ -705,6 +910,13 @@ class _Picker extends State<AetherColorPicker> {
                 if (!_hexFocus.hasFocus) _hexController.text = _hex(color);
                 widget.onChanged(color);
               },
+              focusNode: _alphaFocus,
+              semanticValue: '${(color.a * 100).round()}%',
+              increasedValue: '${math.min(100, (color.a * 100).round() + 1)}%',
+              decreasedValue: '${math.max(0, (color.a * 100).round() - 1)}%',
+              onIncrease: () => _setAlphaValue(color.a + 0.01),
+              onDecrease: () => _setAlphaValue(color.a - 0.01),
+              onKeyEvent: _onAlphaKey,
             ),
           if (widget.showSliders)
             Column(
@@ -845,7 +1057,10 @@ class _Picker extends State<AetherColorPicker> {
                               box.maxWidth,
                               cols,
                             );
-                            setState(() => _pressedSwatchIdx = idx);
+                            setState(() {
+                              _pressedSwatchIdx = idx;
+                              if (idx >= 0) _focusedSwatchIdx = idx;
+                            });
                             if (idx >= 0) {
                               _finishTextEdit();
                               _swatchDirty = false;
@@ -914,6 +1129,30 @@ class _Picker extends State<AetherColorPicker> {
                                             4.5
                                         ? Colors.white
                                         : const Color(0xFF111827);
+                                    final rovingIdx = _focusedSwatchIdx.clamp(
+                                      0,
+                                      widget.swatches.length - 1,
+                                    );
+                                    void selectSwatch() {
+                                      _finishTextEdit();
+                                      if (normalized != color) {
+                                        emit(normalized);
+                                        _commitIf(true);
+                                      }
+                                    }
+
+                                    void moveSwatchFocus(int nextIdx) {
+                                      if (nextIdx == i ||
+                                          nextIdx < 0 ||
+                                          nextIdx >= _swatchNodes.length) {
+                                        return;
+                                      }
+                                      setState(
+                                        () => _focusedSwatchIdx = nextIdx,
+                                      );
+                                      _swatchNodes[nextIdx].requestFocus();
+                                    }
+
                                     return SizedBox(
                                       width: cellW,
                                       height: 38,
@@ -921,77 +1160,155 @@ class _Picker extends State<AetherColorPicker> {
                                         button: true,
                                         label: _hex(normalized),
                                         selected: isActive,
-                                        onTap: () {
-                                          _finishTextEdit();
-                                          if (normalized != color) {
-                                            emit(normalized);
-                                            _commitIf(true);
-                                          }
-                                        },
-                                        child: MouseRegion(
-                                          cursor: SystemMouseCursors.click,
-                                          child: Center(
-                                            child: ListenableBuilder(
-                                              listenable: _swatchGrab,
-                                              builder: (_, child) => isActive
-                                                  ? Transform.scale(
-                                                      scale:
-                                                          1.0 +
-                                                          _swatchGrab.value *
-                                                              0.12,
-                                                      child: child,
-                                                    )
-                                                  : AnimatedScale(
-                                                      scale: isPressed
-                                                          ? 0.92
-                                                          : 1.0,
-                                                      duration:
-                                                          AetherTheme.motionOf(
-                                                            context,
-                                                          ).reduceMotion
-                                                          ? Duration.zero
-                                                          : const Duration(
-                                                              milliseconds: 100,
-                                                            ),
-                                                      curve:
-                                                          Curves.easeOutCubic,
-                                                      child: child,
+                                        onTap: selectSwatch,
+                                        child: Focus(
+                                          focusNode: _swatchNodes[i],
+                                          skipTraversal: i != rovingIdx,
+                                          onFocusChange: (hasFocus) {
+                                            setState(() {
+                                              if (hasFocus) {
+                                                _focusedSwatchIdx = i;
+                                              }
+                                            });
+                                          },
+                                          onKeyEvent: (_, event) {
+                                            if (event is KeyUpEvent) {
+                                              return KeyEventResult.ignored;
+                                            }
+                                            final k = event.logicalKey;
+                                            if (k ==
+                                                LogicalKeyboardKey.arrowRight) {
+                                              moveSwatchFocus(
+                                                math.min(
+                                                  widget.swatches.length - 1,
+                                                  i + 1,
+                                                ),
+                                              );
+                                              return KeyEventResult.handled;
+                                            }
+                                            if (k ==
+                                                LogicalKeyboardKey.arrowLeft) {
+                                              moveSwatchFocus(
+                                                math.max(0, i - 1),
+                                              );
+                                              return KeyEventResult.handled;
+                                            }
+                                            if (k ==
+                                                LogicalKeyboardKey.arrowDown) {
+                                              if (i + cols <
+                                                  widget.swatches.length) {
+                                                moveSwatchFocus(i + cols);
+                                              }
+                                              return KeyEventResult.handled;
+                                            }
+                                            if (k ==
+                                                LogicalKeyboardKey.arrowUp) {
+                                              if (i - cols >= 0) {
+                                                moveSwatchFocus(i - cols);
+                                              }
+                                              return KeyEventResult.handled;
+                                            }
+                                            if (k == LogicalKeyboardKey.home) {
+                                              moveSwatchFocus(0);
+                                              return KeyEventResult.handled;
+                                            }
+                                            if (k == LogicalKeyboardKey.end) {
+                                              moveSwatchFocus(
+                                                widget.swatches.length - 1,
+                                              );
+                                              return KeyEventResult.handled;
+                                            }
+                                            if (event is KeyDownEvent &&
+                                                (k ==
+                                                        LogicalKeyboardKey
+                                                            .enter ||
+                                                    k ==
+                                                        LogicalKeyboardKey
+                                                            .numpadEnter ||
+                                                    k ==
+                                                        LogicalKeyboardKey
+                                                            .space)) {
+                                              selectSwatch();
+                                              return KeyEventResult.handled;
+                                            }
+                                            return KeyEventResult.ignored;
+                                          },
+                                          child: MouseRegion(
+                                            cursor: SystemMouseCursors.click,
+                                            child: Center(
+                                              child: AetherFocusRing(
+                                                focused:
+                                                    _swatchNodes[i].hasFocus,
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      shapes.sm,
                                                     ),
-                                              child: Container(
-                                                width: 26,
-                                                height: 26,
-                                                decoration: BoxDecoration(
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                        shapes.sm,
+                                                child: ListenableBuilder(
+                                                  listenable: _swatchGrab,
+                                                  builder: (_, child) =>
+                                                      isActive
+                                                      ? Transform.scale(
+                                                          scale:
+                                                              1.0 +
+                                                              _swatchGrab
+                                                                      .value *
+                                                                  0.12,
+                                                          child: child,
+                                                        )
+                                                      : AnimatedScale(
+                                                          scale: isPressed
+                                                              ? 0.92
+                                                              : 1.0,
+                                                          duration:
+                                                              AetherTheme.motionOf(
+                                                                context,
+                                                              ).reduceMotion
+                                                              ? Duration.zero
+                                                              : const Duration(
+                                                                  milliseconds:
+                                                                      100,
+                                                                ),
+                                                          curve: Curves
+                                                              .easeOutCubic,
+                                                          child: child,
+                                                        ),
+                                                  child: Container(
+                                                    width: 26,
+                                                    height: 26,
+                                                    decoration: BoxDecoration(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            shapes.sm,
+                                                          ),
+                                                      color: normalized,
+                                                      border: Border.all(
+                                                        color: isActive
+                                                            ? c.primary
+                                                            : (dark
+                                                                  ? const Color(
+                                                                      0x28FFFFFF,
+                                                                    )
+                                                                  : const Color(
+                                                                      0x22000000,
+                                                                    )),
+                                                        width: isActive
+                                                            ? 2
+                                                            : AetherTheme.layoutOf(
+                                                                context,
+                                                              ).hairline,
                                                       ),
-                                                  color: normalized,
-                                                  border: Border.all(
-                                                    color: isActive
-                                                        ? c.primary
-                                                        : (dark
-                                                              ? const Color(
-                                                                  0x28FFFFFF,
-                                                                )
-                                                              : const Color(
-                                                                  0x22000000,
-                                                                )),
-                                                    width: isActive
-                                                        ? 2
-                                                        : AetherTheme.layoutOf(
-                                                            context,
-                                                          ).hairline,
+                                                    ),
+                                                    child: isActive
+                                                        ? Center(
+                                                            child: AetherIcon(
+                                                              AetherIcons.check,
+                                                              size: 14,
+                                                              color: checkColor,
+                                                            ),
+                                                          )
+                                                        : null,
                                                   ),
                                                 ),
-                                                child: isActive
-                                                    ? Center(
-                                                        child: AetherIcon(
-                                                          AetherIcons.check,
-                                                          size: 14,
-                                                          color: checkColor,
-                                                        ),
-                                                      )
-                                                    : null,
                                               ),
                                             ),
                                           ),
@@ -1469,94 +1786,99 @@ class _Well extends State<AetherColorWell> {
       trigger: (_, open) => Semantics(
         button: true,
         label: widget.isDefault ? widget.clearLabel : _hex(color),
-        child: Focus(
-          onFocusChange: (v) {
-            setState(() => focused = v);
-            _syncActive();
-          },
-          onKeyEvent: (_, event) {
-            if (event is KeyDownEvent &&
-                (event.logicalKey == LogicalKeyboardKey.enter ||
-                    event.logicalKey == LogicalKeyboardKey.numpadEnter ||
-                    event.logicalKey == LogicalKeyboardKey.space ||
-                    (event.logicalKey == LogicalKeyboardKey.arrowDown &&
-                        !opened))) {
-              open();
-              return KeyEventResult.handled;
-            }
-            return KeyEventResult.ignored;
-          },
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onEnter: (_) => setState(() => hovered = true),
-            onExit: (_) {
-              setState(() => hovered = false);
-              _setPressed(false);
+        child: AetherFocusRing(
+          focused: focused,
+          invalid: widget.invalid,
+          borderRadius: BorderRadius.circular(baseRadius),
+          child: Focus(
+            onFocusChange: (v) {
+              setState(() => focused = v);
+              _syncActive();
             },
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              excludeFromSemantics: true,
-              onTapDown: (_) => _setPressed(true),
-              onTapUp: (_) => _setPressed(false),
-              onTapCancel: () => _setPressed(false),
-              onTap: open,
-              child: ListenableBuilder(
-                listenable: Listenable.merge([
-                  _focusExpand,
-                  _press,
-                  _bgColor!,
-                  _borderColor!,
-                  _stateOpacity,
-                ]),
-                builder: (_, child) {
-                  final scale = 1.0 - _press.value * 0.025;
-                  final exp = _focusExpand.value * 2.0;
-                  final bgR = baseRadius + math.max(0.0, exp) * 0.5;
-                  return Transform.scale(
-                    scale: scale,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned(
-                          left: -exp,
-                          top: -exp,
-                          right: -exp,
-                          bottom: -exp,
-                          child: IgnorePointer(
-                            child: CustomPaint(
-                              painter: _WellFocusHaloPainter(
-                                spread: math.max(0.0, _focusExpand.value),
-                                radius: bgR,
-                                haloColor: haloColor,
-                              ),
-                              child: AetherSurfaceBox(
-                                lab: lab,
-                                borderRadius: BorderRadius.circular(bgR),
-                                fill: _bgColor!.value,
-                                borderColor: _borderColor!.value,
-                                borderWidth: line,
-                                height: .65,
-                                travel: pressed ? -0.8 : 0.0,
-                                child: CustomPaint(
-                                  painter: _WellStatePainter(
-                                    opacity: _stateOpacity.value,
-                                    color: c.onSurface,
-                                    radius: BorderRadius.circular(bgR),
+            onKeyEvent: (_, event) {
+              if (event is KeyDownEvent &&
+                  (event.logicalKey == LogicalKeyboardKey.enter ||
+                      event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+                      event.logicalKey == LogicalKeyboardKey.space ||
+                      (event.logicalKey == LogicalKeyboardKey.arrowDown &&
+                          !opened))) {
+                open();
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              onEnter: (_) => setState(() => hovered = true),
+              onExit: (_) {
+                setState(() => hovered = false);
+                _setPressed(false);
+              },
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                onTapDown: (_) => _setPressed(true),
+                onTapUp: (_) => _setPressed(false),
+                onTapCancel: () => _setPressed(false),
+                onTap: open,
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([
+                    _focusExpand,
+                    _press,
+                    _bgColor!,
+                    _borderColor!,
+                    _stateOpacity,
+                  ]),
+                  builder: (_, child) {
+                    final scale = 1.0 - _press.value * 0.025;
+                    final exp = _focusExpand.value * 2.0;
+                    final bgR = baseRadius + math.max(0.0, exp) * 0.5;
+                    return Transform.scale(
+                      scale: scale,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned(
+                            left: -exp,
+                            top: -exp,
+                            right: -exp,
+                            bottom: -exp,
+                            child: IgnorePointer(
+                              child: CustomPaint(
+                                painter: _WellFocusHaloPainter(
+                                  spread: math.max(0.0, _focusExpand.value),
+                                  radius: bgR,
+                                  haloColor: haloColor,
+                                ),
+                                child: AetherSurfaceBox(
+                                  lab: lab,
+                                  borderRadius: BorderRadius.circular(bgR),
+                                  fill: _bgColor!.value,
+                                  borderColor: _borderColor!.value,
+                                  borderWidth: line,
+                                  height: .65,
+                                  travel: pressed ? -0.8 : 0.0,
+                                  child: CustomPaint(
+                                    painter: _WellStatePainter(
+                                      opacity: _stateOpacity.value,
+                                      color: c.onSurface,
+                                      radius: BorderRadius.circular(bgR),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        child!,
-                      ],
-                    ),
-                  );
-                },
-                child: SizedBox(
-                  height: h,
-                  width: widget.showHex ? null : h,
-                  child: triggerContent,
+                          child!,
+                        ],
+                      ),
+                    );
+                  },
+                  child: SizedBox(
+                    height: h,
+                    width: widget.showHex ? null : h,
+                    child: triggerContent,
+                  ),
                 ),
               ),
             ),
