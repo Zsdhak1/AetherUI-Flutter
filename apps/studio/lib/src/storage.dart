@@ -1,4 +1,9 @@
+import 'dart:async';
+import 'dart:collection';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:aether_designer/aether_designer.dart';
 
@@ -66,4 +71,481 @@ Directory chooseHome(List<Directory> roots) {
   }
   // The editor can still work in memory and save to a manually selected file.
   return roots.first;
+}
+
+/// Dedicated long-lived persistence worker isolate for Studio.
+///
+/// Offloads JSON serialization, atomic `flush: true` disk writes, file reads,
+/// `jsonDecode`, and snapshot directory scans off the Flutter UI isolate.
+/// Draft writes are coalesced by sequence number while explicit snapshots,
+/// manual saves, reads, and flushes execute in strict FIFO order.
+class StudioPersistenceWorker {
+  static const int maxDesignBytes = 40000000;
+
+  ReceivePort? _responses;
+  Isolate? _isolate;
+  SendPort? _readyPort;
+  Completer<SendPort>? _workerPort;
+  final List<Map<String, Object?>> _preStartQueue = [];
+  final Map<int, Completer<Object?>> _pending = {};
+  int _nextId = 0;
+  int _pendingWriteCount = 0;
+  bool _closed = false;
+  Future<void>? _closing;
+
+  bool get isClosed => _closed;
+  bool get hasPendingWrites => _pendingWriteCount > 0;
+
+  /// Pre-warms the background worker isolate without blocking the caller.
+  void start() {
+    if (_closed || _workerPort != null) return;
+    unawaited(_ensurePort().then((_) {}, onError: (Object _) {}));
+  }
+
+  Future<SendPort> _ensurePort() {
+    if (_closed) {
+      return Future<SendPort>.error(
+        StateError('StudioPersistenceWorker is closed'),
+      );
+    }
+    final existing = _workerPort;
+    if (existing != null) return existing.future;
+    final portCompleter = Zone.root.run(Completer<SendPort>.new);
+    _workerPort = portCompleter;
+    final responses = Zone.root.run(ReceivePort.new);
+    _responses = responses;
+    Zone.root.run(() {
+      responses.listen((dynamic raw) {
+        if (raw is SendPort) {
+          _readyPort = raw;
+          if (_preStartQueue.isNotEmpty) {
+            for (final queued in _preStartQueue) {
+              raw.send(queued);
+            }
+            _preStartQueue.clear();
+          }
+          if (!portCompleter.isCompleted) portCompleter.complete(raw);
+          return;
+        }
+        if (raw is! Map) return;
+        final id = raw['id'] as int?;
+        if (id == null) return;
+        final completer = _pending.remove(id);
+        if (completer == null || completer.isCompleted) return;
+        if (raw['ok'] == true) {
+          completer.complete(raw['result']);
+        } else {
+          completer.completeError(_decodeError(raw));
+        }
+      });
+      unawaited(
+        Isolate.spawn(
+          _persistenceWorkerMain,
+          responses.sendPort,
+          debugName: 'StudioPersistenceWorker',
+        ).then(
+          (isolate) {
+            _isolate = isolate;
+          },
+          onError: (Object err, StackTrace st) {
+            responses.close();
+            _responses = null;
+            _workerPort = null;
+            _readyPort = null;
+            _preStartQueue.clear();
+            for (final c in _pending.values) {
+              if (!c.isCompleted) c.completeError(err, st);
+            }
+            _pending.clear();
+            if (!portCompleter.isCompleted) {
+              portCompleter.completeError(err, st);
+            }
+          },
+        ),
+      );
+    });
+    return portCompleter.future;
+  }
+
+  Object _decodeError(Map<dynamic, dynamic> raw) {
+    final kind = raw['errorType'] as String?;
+    final message = raw['message'] as String? ?? 'Unknown persistence error';
+    switch (kind) {
+      case 'format':
+        return FormatException(message);
+      case 'fs':
+        final path = raw['path'] as String?;
+        final osMsg = raw['osError'] as String?;
+        final osCode = raw['errorCode'] as int?;
+        return FileSystemException(
+          message,
+          path ?? '',
+          osMsg != null ? OSError(osMsg, osCode ?? 0) : null,
+        );
+      default:
+        return StateError(message);
+    }
+  }
+
+  Future<Object?> _send(Map<String, Object?> payload, {bool isWrite = false}) {
+    if (_closed) {
+      return Future<Object?>.error(
+        StateError('StudioPersistenceWorker is closed'),
+      );
+    }
+    if (isWrite) _pendingWriteCount++;
+    final id = ++_nextId;
+    final completer = Completer<Object?>();
+    _pending[id] = completer;
+    final msg = <String, Object?>{...payload, 'id': id};
+    final ready = _readyPort;
+    if (ready != null) {
+      ready.send(msg);
+    } else {
+      _preStartQueue.add(msg);
+      unawaited(_ensurePort().then((_) {}, onError: (Object _) {}));
+    }
+    return completer.future.whenComplete(() {
+      if (isWrite) _pendingWriteCount--;
+    });
+  }
+
+  /// Enqueues an atomic draft write. Returns `true` if written to disk or
+  /// `false` if skipped because a newer sequence number superseded it.
+  Future<bool> writeDraft(File file, Json json, {required int seq}) async {
+    final res = await _send({
+      'op': 'writeDraft',
+      'path': file.path,
+      'json': json,
+      'seq': seq,
+    }, isWrite: true);
+    return res == true;
+  }
+
+  /// Enqueues an explicit snapshot write in strict FIFO order (never skipped).
+  Future<void> writeSnapshot(File file, Json json) async {
+    await _send({
+      'op': 'writeSnapshot',
+      'path': file.path,
+      'json': json,
+    }, isWrite: true);
+  }
+
+  /// Enqueues an explicit JSON file write in strict FIFO order (never skipped).
+  Future<void> writeJson(File file, Json json) async {
+    await _send({
+      'op': 'writeJson',
+      'path': file.path,
+      'json': json,
+    }, isWrite: true);
+  }
+
+  /// Enqueues an explicit UTF-8 string file write in strict FIFO order.
+  Future<void> writeString(File file, String text) async {
+    await _send({
+      'op': 'writeString',
+      'path': file.path,
+      'text': text,
+    }, isWrite: true);
+  }
+
+  /// Enqueues an explicit binary file write using `TransferableTypedData`.
+  Future<void> writeBytes(File file, Uint8List bytes) async {
+    await _send({
+      'op': 'writeBytes',
+      'path': file.path,
+      'data': TransferableTypedData.fromList([bytes]),
+    }, isWrite: true);
+  }
+
+  /// Reads and JSON-decodes a design file on the worker isolate while enforcing
+  /// the 40 MB size cap. Returns `null` if [allowMissing] is true and the file
+  /// does not exist.
+  Future<Object?> readDesignJson(File file, {bool allowMissing = false}) {
+    return _send({
+      'op': 'readDesign',
+      'path': file.path,
+      'maxBytes': maxDesignBytes,
+      'allowMissing': allowMissing,
+    });
+  }
+
+  /// Reads, JSON-decodes, and validates a design file on the worker isolate
+  /// while enforcing the 40 MB size cap. Returns `null` if [allowMissing] is
+  /// true and the file does not exist.
+  Future<Design?> readDesign(File file, {bool allowMissing = false}) async {
+    final result = await _send({
+      'op': 'readDesignParsed',
+      'path': file.path,
+      'maxBytes': maxDesignBytes,
+      'allowMissing': allowMissing,
+    });
+    if (result == null && allowMissing) return null;
+    return result! as Design;
+  }
+
+  /// Copies [source] to [destinationPath] on the worker isolate.
+  Future<void> copyFile(File source, String destinationPath) async {
+    await _send({
+      'op': 'copyFile',
+      'source': source.path,
+      'destination': destinationPath,
+    }, isWrite: true);
+  }
+
+  /// Lists `.aether` snapshot files in [dir] sorted descending by path.
+  Future<List<File>> listSnapshots(Directory dir) async {
+    final raw = await _send({'op': 'listSnapshots', 'dirPath': dir.path});
+    return [for (final p in (raw! as List).cast<String>()) File(p)];
+  }
+
+  /// Waits until all previously enqueued operations have completed in order.
+  Future<void> flush() async {
+    if (_closing != null) {
+      await _closing;
+      return;
+    }
+    if (_workerPort == null) return;
+    await _send({'op': 'flush'});
+  }
+
+  /// Drains all previously enqueued operations, shuts down the worker isolate,
+  /// and closes the response port.
+  Future<void> close() {
+    if (_closing != null) return _closing!;
+    _closed = true;
+    final completer = Zone.root.run(Completer<void>.new);
+    _closing = completer.future;
+    Zone.root.run(() => unawaited(_shutdown(completer)));
+    return _closing!;
+  }
+
+  Future<void> _shutdown(Completer<void> done) async {
+    try {
+      final portCompleter = _workerPort;
+      if (portCompleter != null) {
+        final id = ++_nextId;
+        final ack = Zone.root.run(Completer<Object?>.new);
+        _pending[id] = ack;
+        final msg = <String, Object?>{'op': 'close', 'id': id};
+        final ready = _readyPort;
+        if (ready != null) {
+          ready.send(msg);
+        } else {
+          _preStartQueue.add(msg);
+          await portCompleter.future;
+        }
+        await ack.future;
+      }
+    } catch (_) {
+      // Best-effort shutdown.
+    } finally {
+      for (final c in _pending.values) {
+        if (!c.isCompleted) {
+          c.completeError(StateError('StudioPersistenceWorker closed'));
+        }
+      }
+      _pending.clear();
+      _preStartQueue.clear();
+      _readyPort = null;
+      _responses?.close();
+      _responses = null;
+      _isolate?.kill(priority: Isolate.beforeNextEvent);
+      _isolate = null;
+      if (!done.isCompleted) done.complete();
+    }
+  }
+}
+
+void _persistenceWorkerMain(SendPort replyPort) {
+  final inbox = ReceivePort();
+  final queue = Queue<Map<String, Object?>>();
+  final latestDraftSeq = <String, int>{};
+  var draining = false;
+
+  Future<void> drain() async {
+    if (draining) return;
+    draining = true;
+    try {
+      while (queue.isNotEmpty) {
+        // Yield one event-loop turn so any draft messages that arrived while
+        // the previous disk write ran are ingested and update latestDraftSeq.
+        await Future<void>.delayed(Duration.zero);
+        if (queue.isEmpty) break;
+        final msg = queue.removeFirst();
+        final shouldClose = _handleWorkerMessage(
+          msg,
+          latestDraftSeq,
+          replyPort,
+          inbox,
+        );
+        if (shouldClose) {
+          queue.clear();
+          return;
+        }
+      }
+    } finally {
+      draining = false;
+    }
+  }
+
+  inbox.listen((dynamic raw) {
+    if (raw is! Map) return;
+    final msg = raw.cast<String, Object?>();
+    if (msg['op'] == 'writeDraft') {
+      final path = msg['path']! as String;
+      final seq = msg['seq']! as int;
+      final prev = latestDraftSeq[path];
+      if (prev == null || seq > prev) {
+        latestDraftSeq[path] = seq;
+      }
+    }
+    queue.addLast(msg);
+    unawaited(drain());
+  });
+
+  replyPort.send(inbox.sendPort);
+}
+
+bool _handleWorkerMessage(
+  Map<String, Object?> msg,
+  Map<String, int> latestDraftSeq,
+  SendPort replyPort,
+  ReceivePort inbox,
+) {
+  final id = msg['id']! as int;
+  final op = msg['op']! as String;
+  try {
+    switch (op) {
+      case 'writeDraft':
+        final path = msg['path']! as String;
+        final seq = msg['seq']! as int;
+        final latest = latestDraftSeq[path];
+        if (latest != null && seq < latest) {
+          replyPort.send(<String, Object?>{
+            'id': id,
+            'ok': true,
+            'result': false,
+          });
+          return false;
+        }
+        final bytes = utf8.encode(jsonEncode(msg['json']));
+        atomicWrite(File(path), bytes);
+        replyPort.send(<String, Object?>{'id': id, 'ok': true, 'result': true});
+        return false;
+      case 'writeSnapshot':
+      case 'writeJson':
+        final path = msg['path']! as String;
+        final bytes = utf8.encode(jsonEncode(msg['json']));
+        atomicWrite(File(path), bytes);
+        replyPort.send(<String, Object?>{'id': id, 'ok': true, 'result': null});
+        return false;
+      case 'writeString':
+        final path = msg['path']! as String;
+        final text = msg['text']! as String;
+        atomicWrite(File(path), utf8.encode(text));
+        replyPort.send(<String, Object?>{'id': id, 'ok': true, 'result': null});
+        return false;
+      case 'writeBytes':
+        final path = msg['path']! as String;
+        final data = msg['data']! as TransferableTypedData;
+        final bytes = data.materialize().asUint8List();
+        atomicWrite(File(path), bytes);
+        replyPort.send(<String, Object?>{'id': id, 'ok': true, 'result': null});
+        return false;
+      case 'readDesign':
+      case 'readDesignParsed':
+        final path = msg['path']! as String;
+        final maxBytes = msg['maxBytes']! as int;
+        final allowMissing = msg['allowMissing'] == true;
+        final file = File(path);
+        if (allowMissing && !file.existsSync()) {
+          replyPort.send(<String, Object?>{
+            'id': id,
+            'ok': true,
+            'result': null,
+          });
+          return false;
+        }
+        if (file.lengthSync() > maxBytes) {
+          throw const FormatException('文件超过 40 MB');
+        }
+        final decoded = jsonDecode(file.readAsStringSync());
+        final result = op == 'readDesignParsed'
+            ? Design.parse(decoded)
+            : decoded;
+        replyPort.send(<String, Object?>{
+          'id': id,
+          'ok': true,
+          'result': result,
+        });
+        return false;
+      case 'copyFile':
+        final source = msg['source']! as String;
+        final destination = msg['destination']! as String;
+        File(source).copySync(destination);
+        replyPort.send(<String, Object?>{'id': id, 'ok': true, 'result': null});
+        return false;
+      case 'listSnapshots':
+        final dir = Directory(msg['dirPath']! as String);
+        if (!dir.existsSync()) {
+          replyPort.send(<String, Object?>{
+            'id': id,
+            'ok': true,
+            'result': <String>[],
+          });
+          return false;
+        }
+        final paths =
+            dir
+                .listSync()
+                .whereType<File>()
+                .where((f) => f.path.endsWith('.aether'))
+                .map((f) => f.path)
+                .toList()
+              ..sort((a, b) => b.compareTo(a));
+        replyPort.send(<String, Object?>{
+          'id': id,
+          'ok': true,
+          'result': paths,
+        });
+        return false;
+      case 'flush':
+        replyPort.send(<String, Object?>{'id': id, 'ok': true, 'result': null});
+        return false;
+      case 'close':
+        inbox.close();
+        replyPort.send(<String, Object?>{'id': id, 'ok': true, 'result': null});
+        return true;
+      default:
+        throw StateError('Unknown persistence operation: $op');
+    }
+  } on FormatException catch (e) {
+    replyPort.send(<String, Object?>{
+      'id': id,
+      'ok': false,
+      'errorType': 'format',
+      'message': e.message,
+    });
+    return false;
+  } on FileSystemException catch (e) {
+    replyPort.send(<String, Object?>{
+      'id': id,
+      'ok': false,
+      'errorType': 'fs',
+      'message': e.message,
+      'path': e.path,
+      'osError': e.osError?.message,
+      'errorCode': e.osError?.errorCode,
+    });
+    return false;
+  } catch (e) {
+    replyPort.send(<String, Object?>{
+      'id': id,
+      'ok': false,
+      'errorType': 'error',
+      'message': e.toString(),
+    });
+    return false;
+  }
 }

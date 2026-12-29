@@ -111,7 +111,9 @@ void main() {
       final draft = File('${dir.path}/draft.aether');
       final doc = Design(pages: [Sheet('自动恢复')]);
       atomicWrite(draft, utf8.encode(doc.encode()));
-      await t.pumpWidget(StudioApp(home: dir));
+      final worker = StudioPersistenceWorker();
+      await t.pumpWidget(StudioApp(home: dir, persistence: worker));
+      await t.runAsync(worker.flush);
       await settle(t);
       expect(
         t.widget<DesignSurface>(find.byType(DesignSurface)).page.name,

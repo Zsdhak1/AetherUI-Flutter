@@ -686,6 +686,7 @@ extension _Shell on _StudioState {
   );
   void history() {
     final frames = [e.current, ...e.past.reversed];
+    final snapshotsFuture = listSavedFrames();
     unawaited(
       popup(
         '版本历史',
@@ -695,26 +696,38 @@ extension _Shell on _StudioState {
               alignment: Alignment.centerLeft,
               child: button('保存当前快照', () {
                 Navigator.of(context, rootNavigator: true).pop();
-                guard(() {
-                  snapshot(e.current.doc, '手动');
-                  tell('已保存本地快照');
-                });
+                unawaited(
+                  snapshotAsync(e.current.doc, '手动').then(
+                    (_) => tell('已保存本地快照'),
+                    onError: (Object err) => tell('$err'),
+                  ),
+                );
               }, icon: I.save),
             ),
-            if (savedFrames.isNotEmpty) ...[
-              heading('本地快照 · 最近 10 项'),
-              for (final file in savedFrames.take(10))
-                ListTile(
-                  title: Text(
-                    file.uri.pathSegments.last,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  trailing: button('恢复', () {
-                    Navigator.of(context, rootNavigator: true).pop();
-                    guard(() => recoverSnapshot(file));
-                  }),
-                ),
-            ],
+            FutureBuilder<List<File>>(
+              future: snapshotsFuture,
+              builder: (ctx, snap) {
+                final files = snap.data ?? const <File>[];
+                if (files.isEmpty) return const SizedBox.shrink();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    heading('本地快照 · 最近 10 项'),
+                    for (final file in files.take(10))
+                      ListTile(
+                        title: Text(
+                          file.uri.pathSegments.last,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        trailing: button('恢复', () {
+                          Navigator.of(context, rootNavigator: true).pop();
+                          unawaited(recoverSnapshot(file));
+                        }),
+                      ),
+                  ],
+                );
+              },
+            ),
             heading('本次会话'),
             for (final f in frames)
               ListTile(
