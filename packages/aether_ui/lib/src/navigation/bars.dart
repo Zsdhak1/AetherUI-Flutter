@@ -419,7 +419,8 @@ class _BreadcrumbSegmentState extends State<_BreadcrumbSegment> {
   }
 
   @override
-  Widget build(BuildContext context) => MouseRegion(
+  Widget build(BuildContext context) => AetherInteractiveSurface.hover(
+    enabled: widget.interactive,
     cursor: widget.interactive ? SystemMouseCursors.click : MouseCursor.defer,
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,

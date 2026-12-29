@@ -157,7 +157,7 @@ class AetherDoubleSpinBox extends StatefulWidget {
 }
 
 class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
-    with _Springs<AetherDoubleSpinBox> {
+    with AetherMotionChannelsMixin<AetherDoubleSpinBox> {
   final editor = AetherTextFieldController();
   late final node = FocusNode(onKeyEvent: key)..addListener(focus);
   late final kick = spring()..updateSpec(AetherMotionTokens.valueKick);
@@ -419,7 +419,7 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
         suffix: w.suffix,
         inputOverlay: !bodyScrub
             ? null
-            : MouseRegion(
+            : AetherInteractiveSurface.hover(
                 cursor: SystemMouseCursors.resizeLeftRight,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -432,7 +432,7 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
               ),
         prefixWidget: !w.scrubbable
             ? null
-            : MouseRegion(
+            : AetherInteractiveSurface.hover(
                 cursor: prefixScrub
                     ? SystemMouseCursors.resizeLeftRight
                     : MouseCursor.defer,
@@ -511,7 +511,7 @@ class _SpinStepButton extends StatefulWidget {
 }
 
 class _SpinStepButtonState extends State<_SpinStepButton>
-    with _Springs<_SpinStepButton> {
+    with AetherMotionChannelsMixin<_SpinStepButton> {
   late final _press = spring();
   bool _hovered = false, _pressed = false;
 
@@ -553,11 +553,11 @@ class _SpinStepButtonState extends State<_SpinStepButton>
       label: widget.semanticLabel,
       onTap: enabled ? widget.onSemanticTap : null,
       excludeSemantics: true,
-      child: MouseRegion(
+      child: AetherInteractiveSurface.hover(
+        enabled: enabled,
         cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) {
-          if (_hovered) setState(() => _hovered = false);
+        onHoverChanged: (hovered) {
+          if (_hovered != hovered) setState(() => _hovered = hovered);
         },
         child: Listener(
           behavior: HitTestBehavior.opaque,

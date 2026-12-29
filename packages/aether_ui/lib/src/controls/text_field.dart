@@ -108,7 +108,9 @@ class AetherTextField extends StatefulWidget {
 }
 
 class _FieldState extends State<AetherTextField>
-    with SingleTickerProviderStateMixin, _Springs<AetherTextField> {
+    with
+        SingleTickerProviderStateMixin,
+        AetherMotionChannelsMixin<AetherTextField> {
   late final owned = TextEditingController(text: widget.initialValue);
   final localFocus = FocusNode();
   TextEditingController get editor => widget.controller ?? owned;

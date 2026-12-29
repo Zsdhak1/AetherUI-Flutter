@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../aether_ui.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
+import '../interaction/interactive_surface.dart';
 
 enum AetherDateTimeMode { date, time, dateTime }
 
@@ -470,14 +471,14 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
               }
               return KeyEventResult.ignored;
             },
-            child: MouseRegion(
+            child: AetherInteractiveSurface.hover(
+              enabled: widget.enabled,
               cursor: widget.enabled
                   ? SystemMouseCursors.click
                   : SystemMouseCursors.basic,
-              onEnter: (_) => setState(() => _hovered = true),
-              onExit: (_) => setState(() {
-                _hovered = false;
-                _pressed = false;
+              onHoverChanged: (hovered) => setState(() {
+                _hovered = hovered;
+                if (!hovered) _pressed = false;
               }),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -588,15 +589,15 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
                                     return Semantics(
                                       button: true,
                                       label: widget.clearLabel,
-                                      child: MouseRegion(
+                                      child: AetherInteractiveSurface.hover(
                                         cursor: SystemMouseCursors.click,
-                                        onEnter: (_) => setState(
-                                          () => _clearHovered = true,
-                                        ),
-                                        onExit: (_) => setState(() {
-                                          _clearHovered = false;
-                                          _clearPressed = false;
-                                        }),
+                                        onHoverChanged: (hovered) =>
+                                            setState(() {
+                                              _clearHovered = hovered;
+                                              if (!hovered) {
+                                                _clearPressed = false;
+                                              }
+                                            }),
                                         child: GestureDetector(
                                           behavior: HitTestBehavior.opaque,
                                           onTapDown: (_) => setState(
@@ -1144,72 +1145,69 @@ class _YmTogglePill extends StatefulWidget {
 }
 
 class _YmTogglePillState extends State<_YmTogglePill> {
-  bool _hovered = false, _pressed = false;
   @override
   Widget build(BuildContext context) {
     final c = widget.colors;
     final fg = widget.expanded ? c.onPrimaryContainer : c.onSurface;
     final r = BorderRadius.circular(widget.radius);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() {
-        _hovered = false;
-        _pressed = false;
-      }),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTapCancel: () => setState(() => _pressed = false),
-        onTap: widget.onTap,
-        child: AetherAnimatedColor(
-          color: widget.expanded ? c.primaryContainer : Colors.transparent,
-          duration: const Duration(milliseconds: 120),
-          reduceMotion: widget.reduceMotion,
-          builder: (_, bg, child) => Container(
-            height: 28,
-            decoration: BoxDecoration(color: bg, borderRadius: r),
-            child: AetherStateLayer(
-              hovered: _hovered,
-              pressed: _pressed,
-              color: fg,
-              borderRadius: r,
-              child: child,
+    return Semantics(
+      button: true,
+      expanded: widget.expanded,
+      label: widget.label,
+      child: AetherInteractiveSurface(
+        activate: widget.onTap,
+        excludeFromSemantics: true,
+        builder: (hovered, pressed, focused) => AetherFocusRing(
+          focused: focused,
+          borderRadius: r,
+          child: AetherAnimatedColor(
+            color: widget.expanded ? c.primaryContainer : Colors.transparent,
+            duration: const Duration(milliseconds: 120),
+            reduceMotion: widget.reduceMotion,
+            builder: (_, bg, child) => Container(
+              height: 28,
+              decoration: BoxDecoration(color: bg, borderRadius: r),
+              child: AetherStateLayer(
+                hovered: hovered,
+                pressed: pressed,
+                color: fg,
+                borderRadius: r,
+                child: child,
+              ),
             ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 4,
-              children: [
-                Flexible(
-                  child: Text(
-                    widget.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: fg,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 4,
+                children: [
+                  Flexible(
+                    child: Text(
+                      widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: fg,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
-                ),
-                AnimatedRotation(
-                  turns: widget.expanded ? 0.5 : 0.0,
-                  duration: widget.reduceMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 160),
-                  curve: Curves.easeOutCubic,
-                  child: AetherIcon(
-                    AetherIcons.expandMore,
-                    size: 14,
-                    color: widget.expanded
-                        ? c.onPrimaryContainer
-                        : c.onSurfaceVariant,
+                  AnimatedRotation(
+                    turns: widget.expanded ? 0.5 : 0.0,
+                    duration: widget.reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 160),
+                    curve: Curves.easeOutCubic,
+                    child: AetherIcon(
+                      AetherIcons.expandMore,
+                      size: 14,
+                      color: widget.expanded
+                          ? c.onPrimaryContainer
+                          : c.onSurfaceVariant,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -1449,7 +1447,7 @@ class _Grid extends State<_CalendarGrid> {
                     child: Semantics(
                       selected: i == index,
                       button: true,
-                      child: MouseRegion(
+                      child: AetherInteractiveSurface.hover(
                         cursor: SystemMouseCursors.click,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
@@ -1651,7 +1649,7 @@ class _Time extends State<_TimeColumn> {
                 },
                 onPointerUp: (e) => stop(e.pointer),
                 onPointerCancel: (e) => stop(e.pointer),
-                child: MouseRegion(
+                child: AetherInteractiveSurface.hover(
                   cursor: SystemMouseCursors.click,
                   child: CellHover(
                     controller: _hover,
@@ -1807,10 +1805,16 @@ class _AmPmTrackState extends State<_AmPmTrack> {
               ),
             ),
           ),
-          MouseRegion(
+          AetherInteractiveSurface.hover(
             cursor: SystemMouseCursors.click,
-            onEnter: (_) => _hover.pointerEnter(),
-            onHover: (e) {
+            onHoverChanged: (hovered) {
+              if (hovered) {
+                _hover.pointerEnter();
+              } else {
+                _hover.pointerExit();
+              }
+            },
+            onPointerHover: (e) {
               final idx = e.localPosition.dy < 34 ? 0 : 1;
               _hover.hover(
                 idx,
@@ -1819,7 +1823,6 @@ class _AmPmTrackState extends State<_AmPmTrack> {
                 selected: idx == widget.selectedIndex,
               );
             },
-            onExit: (_) => _hover.pointerExit(),
             child: RawGestureDetector(
               gestures: {
                 EagerGestureRecognizer:

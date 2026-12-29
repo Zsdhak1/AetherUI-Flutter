@@ -102,7 +102,7 @@ class AetherProgressBar extends StatefulWidget {
 class _ProgressState extends State<AetherProgressBar>
     with
         SingleTickerProviderStateMixin,
-        _Springs<AetherProgressBar>,
+        AetherMotionChannelsMixin<AetherProgressBar>,
         RuntimeShader<AetherProgressBar> {
   double get fraction => (widget.value ?? 0).clamp(0.0, 1.0);
   late final progress = spring(fraction);
@@ -616,7 +616,7 @@ class AetherBusyIndicator extends StatefulWidget {
 class _BusyState extends State<AetherBusyIndicator>
     with
         SingleTickerProviderStateMixin,
-        _Springs<AetherBusyIndicator>,
+        AetherMotionChannelsMixin<AetherBusyIndicator>,
         RuntimeShader<AetherBusyIndicator> {
   double get _fraction => (widget.value ?? 0.0).clamp(0.0, 1.0);
   bool get _indeterminate => widget.value == null;

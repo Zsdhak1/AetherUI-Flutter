@@ -45,7 +45,7 @@ class AetherListItem extends StatefulWidget {
 }
 
 class _ListItemState extends State<AetherListItem>
-    with _Springs<AetherListItem> {
+    with AetherMotionChannelsMixin<AetherListItem> {
   late final _press = spring(1.0);
   late final _indicator = spring(
     widget.showSelectedIndicator && widget.selected ? 1.0 : 0.0,
@@ -165,7 +165,7 @@ class _ListItemState extends State<AetherListItem>
       selected: widget.selected,
       button: effectiveEnabled,
       enabled: widget.enabled,
-      child: _Action(
+      child: AetherInteractiveSurface(
         activate: effectiveEnabled ? widget.onPressed : null,
         builder: (hover, pressed, focused) {
           final showState = !widget.sharedHover && effectiveEnabled;
@@ -568,7 +568,7 @@ class AetherExpander extends StatefulWidget {
 }
 
 class _ExpanderState extends State<AetherExpander>
-    with _Springs<AetherExpander> {
+    with AetherMotionChannelsMixin<AetherExpander> {
   static final _chevronPair = (
     enter: AetherSpringSpec.withStiffnessAndDampingRatio(
       stiffness: 560,
@@ -663,7 +663,7 @@ class _ExpanderState extends State<AetherExpander>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Action(
+          AetherInteractiveSurface(
             activate: widget.enabled
                 ? () {
                     final next = !open;

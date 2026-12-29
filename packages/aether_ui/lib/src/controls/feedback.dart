@@ -54,7 +54,7 @@ class AetherInlineAlert extends StatefulWidget {
 }
 
 class _InlineAlertState extends State<AetherInlineAlert>
-    with _Springs<AetherInlineAlert> {
+    with AetherMotionChannelsMixin<AetherInlineAlert> {
   bool _internallyClosed = false;
   bool _wasOpen = true;
   bool get _effectiveOpen => widget.open && !_internallyClosed;
@@ -240,7 +240,7 @@ class AetherEmptyState extends StatefulWidget {
 }
 
 class _EmptyStateState extends State<AetherEmptyState>
-    with _Springs<AetherEmptyState> {
+    with AetherMotionChannelsMixin<AetherEmptyState> {
   late final _entrance = spring(0.0)
     ..updateSpec(
       AetherSpringSpec.withStiffnessAndDampingRatio(
@@ -401,7 +401,9 @@ class AetherToastBanner extends StatefulWidget {
 }
 
 class _ToastBannerState extends State<AetherToastBanner>
-    with SingleTickerProviderStateMixin, _Springs<AetherToastBanner> {
+    with
+        SingleTickerProviderStateMixin,
+        AetherMotionChannelsMixin<AetherToastBanner> {
   late final _openSpring = spring(widget._managedByQueue ? 1.0 : 0.0)
     ..addListener(_checkDismissed);
   late final _iconSpring = spring(0.55)
@@ -837,28 +839,20 @@ class _ToastBannerState extends State<AetherToastBanner>
       },
     );
 
-    final interactive = MouseRegion(
+    final interactive = AetherInteractiveSurface.hover(
       cursor: _dragging ? SystemMouseCursors.grabbing : MouseCursor.defer,
-      onEnter: (e) {
-        _pointerPos = e.localPosition;
-        _pointerNotifier.value = e.localPosition;
-        setState(() => _hovered = true);
+      onHoverChanged: (hovered) {
+        if (_hovered != hovered) setState(() => _hovered = hovered);
         _syncHoverVisuals(dark);
         _syncCountdownTicker();
       },
-      onHover: (e) {
+      onPointerEnter: (e) {
         _pointerPos = e.localPosition;
         _pointerNotifier.value = e.localPosition;
-        if (!_hovered) {
-          setState(() => _hovered = true);
-          _syncHoverVisuals(dark);
-          _syncCountdownTicker();
-        }
       },
-      onExit: (_) {
-        setState(() => _hovered = false);
-        _syncHoverVisuals(dark);
-        _syncCountdownTicker();
+      onPointerHover: (e) {
+        _pointerPos = e.localPosition;
+        _pointerNotifier.value = e.localPosition;
       },
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
@@ -1313,7 +1307,8 @@ class _ToastSlot extends StatefulWidget {
   State<_ToastSlot> createState() => _ToastState();
 }
 
-class _ToastState extends State<_ToastSlot> with _Springs<_ToastSlot> {
+class _ToastState extends State<_ToastSlot>
+    with AetherMotionChannelsMixin<_ToastSlot> {
   late final slide = spring(0.0);
   late final _ySpring = spring(widget.targetY)
     ..updateSpec(

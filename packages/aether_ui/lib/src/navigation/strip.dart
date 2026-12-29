@@ -624,7 +624,8 @@ class _StripState extends State<_Strip> {
       selected: visual,
       button: true,
       enabled: enabled,
-      child: MouseRegion(
+      child: AetherInteractiveSurface.hover(
+        enabled: enabled,
         cursor: !enabled
             ? MouseCursor.defer
             : (_dragging

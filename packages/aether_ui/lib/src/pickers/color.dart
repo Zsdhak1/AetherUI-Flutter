@@ -10,6 +10,7 @@ import '../../aether_ui.dart';
 import '../../surface_lab.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
+import '../interaction/interactive_surface.dart';
 
 enum AetherColorSpace { hsv, hct, rgb }
 
@@ -477,7 +478,7 @@ class _Picker extends State<AetherColorPicker> {
               ]);
         return Semantics(
           label: name,
-          child: MouseRegion(
+          child: AetherInteractiveSurface.hover(
             cursor: isCanvas
                 ? SystemMouseCursors.precise
                 : SystemMouseCursors.click,
@@ -928,7 +929,7 @@ class _Picker extends State<AetherColorPicker> {
                                             _commitIf(true);
                                           }
                                         },
-                                        child: MouseRegion(
+                                        child: AetherInteractiveSurface.hover(
                                           cursor: SystemMouseCursors.click,
                                           child: Center(
                                             child: ListenableBuilder(
@@ -1486,12 +1487,11 @@ class _Well extends State<AetherColorWell> {
             }
             return KeyEventResult.ignored;
           },
-          child: MouseRegion(
+          child: AetherInteractiveSurface.hover(
             cursor: SystemMouseCursors.click,
-            onEnter: (_) => setState(() => hovered = true),
-            onExit: (_) {
-              setState(() => hovered = false);
-              _setPressed(false);
+            onHoverChanged: (h) {
+              if (hovered != h) setState(() => hovered = h);
+              if (!h) _setPressed(false);
             },
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
