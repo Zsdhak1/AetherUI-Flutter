@@ -240,12 +240,12 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = AetherTheme.of(context);
-    final colors = theme.colors;
-    final shapes = theme.shapes;
-    final metrics = theme.metrics;
-    final dark = theme.brightness == Brightness.dark;
-    final hairline = AetherTheme.layoutOf(context).hairline;
+    final colors = AetherTheme.colorsOf(context);
+    final shapes = AetherTheme.shapesOf(context);
+    final metrics = AetherTheme.metricsOf(context);
+    final typography = AetherTheme.typographyOf(context);
+    final dark = colors.scheme.brightness == Brightness.dark;
+    final hairline = AetherTheme.hairlineOf(context);
     final d = widget.normalized,
         clock = widget.mode != AetherDateTimeMode.date,
         date = widget.mode != AetherDateTimeMode.time;
@@ -570,7 +570,7 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
                                       label,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: theme.typography
+                                      style: typography
                                           .style(widget.size.body)
                                           .copyWith(
                                             color: !widget.enabled
@@ -2139,11 +2139,11 @@ class _AmPmTrackState extends State<_AmPmTrack> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = AetherTheme.of(context);
-    final c = theme.colors;
-    final shapes = theme.shapes;
-    final dark = theme.brightness == Brightness.dark;
-    final hairline = AetherTheme.layoutOf(context).hairline;
+    final c = AetherTheme.colorsOf(context);
+    final shapes = AetherTheme.shapesOf(context);
+    final dark = c.scheme.brightness == Brightness.dark;
+    final highContrast = AetherTheme.contrastOf(context) >= 0.8;
+    final hairline = AetherTheme.hairlineOf(context);
     final pillRadius = BorderRadius.circular(math.max(3.0, shapes.sm - 2));
     return SizedBox(
       width: 50,
@@ -2234,7 +2234,7 @@ class _AmPmTrackState extends State<_AmPmTrack> {
                               ? c.surfaceContainerLowest
                               : c.surfaceContainerHigh,
                           borderRadius: BorderRadius.circular(shapes.sm),
-                          border: theme.contrastLevel >= 0.8
+                          border: highContrast
                               ? Border.all(
                                   color: c.outlineVariant,
                                   width: hairline,

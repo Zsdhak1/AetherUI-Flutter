@@ -8,13 +8,15 @@ import 'package:aether_designer/aether_designer.dart';
 import 'package:aether_ui/aether_ui.dart';
 import 'package:aether_window/aether_window.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'src/bridge.dart';
 import 'src/canvas.dart';
+import 'src/clipboard.dart';
 import 'src/example.dart';
+import 'src/export.dart';
 import 'src/templates.dart';
 
 part 'src/arrangement.dart';
@@ -89,11 +91,57 @@ class _StudioState extends State<Studio> {
   late final Editor e;
   late final StudioBridge bridge;
   final art = GlobalKey<ArtboardState>();
+  final palette = AetherOverlayController();
   final captureKey = GlobalKey();
   final zoom = ValueNotifier<double>(1);
-  final liveBounds=ValueNotifier<Rect?>(null);
+  final liveBounds = ValueNotifier<Rect?>(null);
   final paneScroll = ScrollController();
   final tabs = ScrollController();
+  static const pageTabWidth = 164.0;
+  final pageCameras = <String, ({double? scale, Offset pan})>{};
+  final pageSelections = <String, Set<String>>{};
+  String? pageDragToken;
+  (String, int)? revealedPage;
+
+  void navigatePage(String id) => guard(() {
+    if (id == e.current.pageId || reviewing || e.busy) return;
+    final next = e.current.doc.pages.where((p) => p.id == id).firstOrNull;
+    if (next == null) return;
+    pageSelections[e.current.pageId] = {...e.current.selection};
+    final valid = next.layers.map((l) => l.id).toSet();
+    e.switchPage(
+      id,
+      selection: (pageSelections[id] ?? {}).where(valid.contains),
+    );
+  });
+
+  void cyclePage(int delta) {
+    final pages = e.current.doc.pages;
+    final index = pages.indexWhere((p) => p.id == e.current.pageId);
+    final next = index + delta;
+    if (next >= 0 && next < pages.length) navigatePage(pages[next].id);
+  }
+
+  void revealPageTab() {
+    final index = e.visible.doc.pages.indexWhere((p) => p.id == e.page.id);
+    final target = (e.page.id, index);
+    if (index < 0 || revealedPage == target) return;
+    revealedPage = target;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !tabs.hasClients || revealedPage != target) return;
+      final position = tabs.position;
+      if (!position.hasContentDimensions) return;
+      final start = index * pageTabWidth;
+      final end = start + pageTabWidth;
+      final offset = start < position.pixels
+          ? start
+          : end > position.pixels + position.viewportDimension
+          ? end - position.viewportDimension
+          : position.pixels;
+      tabs.jumpTo(offset.clamp(0.0, position.maxScrollExtent));
+    });
+  }
+
   final notices = GlobalKey<ScaffoldMessengerState>();
   late final File draft;
   RandomAccessFile? draftLock;
@@ -110,7 +158,7 @@ class _StudioState extends State<Studio> {
 
   void snapshot(Design doc, String reason) {
     final stamp = DateTime.now().toIso8601String().replaceAll(':', '-');
-    final file = File('${snapshots.path}/$stamp-$reason.aether');
+    final file = File('${snapshots.path}/$stamp-$reason-${uid()}.aether');
     atomicWrite(file, utf8.encode(doc.encode()));
   }
 
@@ -133,19 +181,23 @@ class _StudioState extends State<Studio> {
         } on FileSystemException {
           handle.closeSync();
           notice = '另一实例正在编辑。本窗口草稿保存至 snapshots';
-          return File(
-            '${snapshots.path}/${DateTime.now().toIso8601String().replaceAll(':', '-')}-$pid.aether',
-          );
+          return isolatedDraft();
         }
       } on FileSystemException {
-        notice = '无法锁定恢复文件，请及时另存为';
+        notice = '无法锁定恢复文件，使用独立草稿，请及时另存为';
+        return isolatedDraft();
       }
     }
     return File('${dir.path}/draft.aether');
   }
 
+  File isolatedDraft() => File(
+    '${snapshots.path}/${DateTime.now().toIso8601String().replaceAll(':', '-')}-$pid-${uid()}.aether',
+  );
+
   Design? recorded, saved;
   String? path;
+  DesignFileRevision? savedFileRevision;
   String unnamed = '示例 · 工作站';
   bool snap = true,
       grid = false,
@@ -155,12 +207,17 @@ class _StudioState extends State<Studio> {
   bool left = true, right = true, loading = false;
   int tab = 0;
   String filter = '', notice = '';
-  List<Json> clipboard = [];
+  StudioFragment? clipboard;
+  String? clipboardSerial, pastePageId;
+  Future<void> clipboardWrite = Future.value();
+  int clipboardGeneration = 0;
+  bool clipboardWriteFailed = false, readingClipboard = false;
   int pasteCount = 0;
   String? repeatToken;
   Offset repeatOffset = const Offset(16, 16);
   String alignmentRef = 'selection';
   String? keyLayer;
+  String? flowMember;
   String get referenceId {
     if (e.visible.selection.contains(keyLayer)) return keyLayer!;
     return e.visible.selection.firstOrNull ?? '';
@@ -205,6 +262,28 @@ class _StudioState extends State<Studio> {
     run('duplicate', {'dx': delta.dx, 'dy': delta.dy});
   }
 
+  void moveFlowChild(String member, int delta) {
+    if (reviewing ||
+        e.busy ||
+        e.current.selection.length != 1 ||
+        !e.current.selection.contains(member)) {
+      return;
+    }
+    final layer = e.selected.single;
+    final flow = e.page.flows[layer.group];
+    if (flow == null || !canReorderFlow(e.page, flow)) return;
+    final previous = flow.members.indexOf(member);
+    final next = previous + delta;
+    if (next < 0 || next >= flow.members.length) return;
+    final order = [...flow.members]..removeAt(previous);
+    order.insert(next, member);
+    run('flow', {
+      'action': 'set',
+      'ids': flow.members,
+      'members': order,
+    }, '自动布局排序');
+  }
+
   void cycleSelection(bool backwards) {
     final ids = layoutUnits(e.page.layers.where((l) => !l.hidden && !l.locked))
         .map((u) => u.members.first.id)
@@ -222,6 +301,9 @@ class _StudioState extends State<Studio> {
   Json? brush;
   final search = TextEditingController();
   final layerFilter = TextEditingController();
+  String? layerDragToken;
+  final collapsedLayerGroups = <(String, String)>{};
+  (String, String)? layerRangeAnchor;
   bool get typing {
     final ctx = FocusManager.instance.primaryFocus?.context;
     return ctx?.widget is EditableText ||
@@ -266,18 +348,20 @@ class _StudioState extends State<Studio> {
       () => capture(previewSize: true),
       home: widget.home,
       fallback: widget.roots,
-      editing: () => typing || ModalRoute.of(context)?.isCurrent == false,
+      editing: () =>
+          typing ||
+          palette.isOpen ||
+          ModalRoute.of(context)?.isCurrent == false,
     );
     e.addListener(changed);
     HardwareKeyboard.instance.addHandler(keys);
   }
 
-  Design readDesign(File f) {
-    if (f.lengthSync() > 40000000) invalid('文件超过 40 MB');
-    return Design.parse(jsonDecode(f.readAsStringSync()));
-  }
+  Design readDesign(File f) => DesignFileRevision.read(f).decode();
 
   void changed() {
+    if (reviewing && palette.isOpen) palette.close();
+    revealPageTab();
     if (recorded != e.current.doc) {
       try {
         if (widget.initial == null && e.current.ai && recorded != null) {
@@ -285,7 +369,9 @@ class _StudioState extends State<Studio> {
         }
         atomicWrite(draft, utf8.encode(e.current.doc.encode()));
         recorded = e.current.doc;
-        notice = widget.home.path == widget.roots.first.path
+        notice = draft.parent.path != widget.home.path
+            ? '独立草稿已保存，请另存设计'
+            : widget.home.path == widget.roots.first.path
             ? '草稿已保存'
             : '备用草稿已保存，请另存设计';
       } catch (err) {
@@ -371,19 +457,12 @@ class _StudioState extends State<Studio> {
     if (l != null) 'ids': [l.id],
   }, '修改属性');
   void pageAction(String action, [Json args = const {}]) {
-    run('page', {'action': action, ...args}, '页面 · ${pageLabels[action]}');
-    if (action == 'add' || action == 'duplicate' || action == 'move') {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && tabs.hasClients) {
-          tabs.jumpTo(
-            (e.current.doc.pages.indexOf(e.page) * 112.0).clamp(
-              0.0,
-              tabs.position.maxScrollExtent,
-            ),
-          );
-        }
-      });
+    if (!reviewing &&
+        !e.busy &&
+        (action == 'add' || action == 'duplicate' || action == 'delete')) {
+      pageSelections[e.current.pageId] = {...e.current.selection};
     }
+    run('page', {'action': action, ...args}, '页面 · ${pageLabels[action]}');
   }
 
   void insert(String type, [Offset? point]) {
@@ -413,22 +492,62 @@ class _StudioState extends State<Studio> {
     update(() => hand = false);
   }
 
-  Future<Uint8List> capture({bool previewSize = false}) async {
+  bool capturing = false;
+
+  Future<Uint8List> capture({
+    bool previewSize = false,
+    double scale = 1,
+  }) async {
     if (preview) invalid('请退出播放后再获取画布');
-    WidgetsBinding.instance.scheduleFrame();
-    await WidgetsBinding.instance.endOfFrame;
-    final b = captureKey.currentContext?.findRenderObject();
-    if (b is! RenderRepaintBoundary || !b.hasSize) invalid('画布不可用');
-    final ratio = previewSize ? math.min(1.0, 1440 / b.size.longestSide) : 1.0;
-    final img = await b.toImage(pixelRatio: ratio);
+    if (capturing) invalid('正在渲染其他页面，请稍后重试');
+    final design = e.visible.doc;
+    final page = e.page;
+    final ratio = previewSize
+        ? math.min(1.0, 1440 / page.size.longestSide)
+        : scale;
+    capturing = true;
     try {
-      final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
-      if (bytes == null) invalid('PNG 编码失败');
-      return bytes.buffer.asUint8List();
+      return await captureDesignPage(context, design, page, ratio);
     } finally {
-      img.dispose();
+      capturing = false;
     }
   }
+
+  Future<void> exportAllPng(double scale) => asyncTask(() async {
+    if (capturing) invalid('正在渲染其他页面，请稍后重试');
+    final design = e.current.doc;
+    for (final page in design.pages) {
+      pngSize(page, scale);
+    }
+    final parent = await getDirectoryPath();
+    if (parent == null || !mounted) return;
+    final directory = createPngExportDirectory(parent);
+    final written = <File>[];
+    capturing = true;
+    try {
+      for (final (i, page) in design.pages.indexed) {
+        if (!mounted) invalid('编辑器已关闭');
+        final file = File(
+          '${directory.path}${Platform.pathSeparator}${exportPageName(page, i)}',
+        );
+        final bytes = await captureDesignPage(context, design, page, scale);
+        atomicWrite(file, bytes);
+        written.add(file);
+      }
+    } catch (_) {
+      // Remove only files we created; never delete or overwrite unrelated data.
+      for (final file in written) {
+        if (file.existsSync()) file.deleteSync();
+      }
+      if (directory.existsSync() && directory.listSync().isEmpty) {
+        directory.deleteSync();
+      }
+      rethrow;
+    } finally {
+      capturing = false;
+    }
+    tell('已导出 ${written.length} 张 PNG · ${directory.path}');
+  });
 
   Future<void> asyncTask(Future<void> Function() fn) async {
     if (loading || e.busy || reviewing || preview) return;
@@ -444,49 +563,75 @@ class _StudioState extends State<Studio> {
     }
   }
 
-  Future<void> save([String ext = 'aether', bool choose = false]) => asyncTask(
-    () async {
-      String? dest = ext == 'aether' && !choose ? path : null;
-      final fileType = XTypeGroup(label: ext.toUpperCase(), extensions: [ext]);
-      dest ??= (await getSaveLocation(
-        suggestedName: '${e.page.name}.$ext',
-        acceptedTypeGroups: [fileType],
-      ))?.path;
-      if (dest == null || !mounted) return;
-      if (!dest.toLowerCase().endsWith('.$ext')) {
-        dest += '.$ext';
-        if (File(dest).existsSync() &&
-            await showAetherConfirmDialog(
-                  context: context,
-                  title: '文件已存在',
-                  message: '覆盖 $dest？',
-                  confirmText: '覆盖',
-                  cancelText: '取消',
-                ) !=
-                true) {
-          return;
-        }
+  Future<void> save([
+    String ext = 'aether',
+    bool choose = false,
+    double pngScale = 1,
+  ]) => asyncTask(() async {
+    String? dest = ext == 'aether' && !choose ? path : null;
+    if (ext == 'png') pngSize(e.page, pngScale);
+    final fileType = XTypeGroup(label: ext.toUpperCase(), extensions: [ext]);
+    final trackedPath = path;
+    final revision = savedFileRevision;
+    if (dest != null && revision != null && !revision.matches(File(dest))) {
+      if (await showAetherConfirmDialog(
+                context: context,
+                title: '检测到外部文件变更',
+                message: '原设计文件已被其他程序修改或删除。为保护两个版本，请另存为其他文件。',
+                confirmText: '另存为',
+                cancelText: '取消',
+              ) !=
+              true ||
+          !mounted) {
+        return;
       }
-      final bytes = switch (ext) {
-        'png' => await capture(),
-        'dart' => utf8.encode(e.exportDart()),
-        _ => utf8.encode(e.current.doc.encode()),
-      };
-      atomicWrite(File(dest), bytes);
-      if (ext == 'aether') {
-        path = dest;
-        saved = e.current.doc;
+      dest = null;
+    }
+    dest ??= (await getSaveLocation(
+      suggestedName: '${e.page.name}.$ext',
+      acceptedTypeGroups: [fileType],
+    ))?.path;
+    if (dest == null || !mounted) return;
+    if (!dest.toLowerCase().endsWith('.$ext')) {
+      dest += '.$ext';
+      if (File(dest).existsSync() &&
+          await showAetherConfirmDialog(
+                context: context,
+                title: '文件已存在',
+                message: '覆盖 $dest？',
+                confirmText: '覆盖',
+                cancelText: '取消',
+              ) !=
+              true) {
+        return;
       }
-      tell('已保存  $dest');
-    },
-  );
+    }
+    final bytes = switch (ext) {
+      'png' => await capture(scale: pngScale),
+      'dart' => utf8.encode(e.exportDart()),
+      _ => utf8.encode(e.current.doc.encode()),
+    };
+    final expected =
+        ext == 'aether' &&
+            trackedPath != null &&
+            sameDesignPath(trackedPath, dest)
+        ? revision
+        : null;
+    atomicWrite(File(dest), bytes, expected: expected);
+    if (ext == 'aether') {
+      path = dest;
+      saved = e.current.doc;
+      savedFileRevision = DesignFileRevision(bytes);
+    }
+    tell('已保存  $dest');
+  });
   Future<void> replace(String kind) => asyncTask(() async {
     if (dirty &&
         await showAetherConfirmDialog(
               context: context,
               title: '替换当前画布？',
-              message: '当前设计还未保存为文件。继续会覆盖恢复草稿。',
-              confirmText: '继续',
+              message: '当前设计尚未保存。继续前将创建本地恢复快照，可从版本历史找回。',
+              confirmText: '备份并继续',
               cancelText: '取消',
             ) !=
             true) {
@@ -494,6 +639,7 @@ class _StudioState extends State<Studio> {
     }
     Design design;
     String? next;
+    DesignFileRevision? nextRevision;
     if (kind == 'open') {
       final f = await openFile(
         acceptedTypeGroups: [
@@ -501,8 +647,12 @@ class _StudioState extends State<Studio> {
         ],
       );
       if (f == null) return;
-      design = readDesign(File(f.path));
-      if (f.path.toLowerCase().endsWith('.aether')) next = f.path;
+      final revision = DesignFileRevision.read(File(f.path));
+      design = revision.decode();
+      if (f.path.toLowerCase().endsWith('.aether')) {
+        next = f.path;
+        nextRevision = revision;
+      }
     } else {
       design = kind == 'example'
           ? example()
@@ -511,7 +661,18 @@ class _StudioState extends State<Studio> {
           : Design();
     }
     if (!mounted) return;
+    // The replacement is now known to be valid. Back up the dirty design
+    // before changing any state or overwriting its recovery draft. A failed
+    // snapshot aborts the replacement so the user can first save elsewhere.
+    if (dirty) {
+      try {
+        snapshot(e.current.doc, '切换前');
+      } catch (_) {
+        invalid('无法创建恢复快照，当前设计未替换；请先另存为文件');
+      }
+    }
     path = next;
+    savedFileRevision = nextRevision;
     unnamed = kind == 'telemetry'
         ? '示例 · 关节监测'
         : kind == 'example'
@@ -521,6 +682,11 @@ class _StudioState extends State<Studio> {
         : '未命名设计';
     saved = kind == 'open' && next == null ? null : design;
     e.busy = false;
+    pageCameras.clear();
+    pageSelections.clear();
+    collapsedLayerGroups.clear();
+    layerRangeAnchor = null;
+    revealedPage = null;
     e.replace(design);
     art.currentState?.reset();
   });
@@ -562,39 +728,136 @@ class _StudioState extends State<Studio> {
       patch(props, l);
     }
   });
-  void copy() {
-    if (e.selected.isEmpty) return;
+  void copy() => guard(() {
+    if (e.selected.isEmpty || reviewing || e.busy) return;
+    final fragment = StudioFragment.fromSelection(e.page, e.current.selection);
+    publishClipboard(fragment, fragment.encode());
+  });
+
+  void cut() => guard(() {
+    if (e.selected.isEmpty || reviewing || e.busy) return;
+    final fragment = StudioFragment.fromSelection(e.page, e.current.selection);
+    final serial = fragment.encode();
+    final version = e.token;
+    run('delete');
+    if (version != e.token) publishClipboard(fragment, serial);
+  });
+
+  void publishClipboard(StudioFragment fragment, String serial) {
+    clipboard = fragment;
+    clipboardSerial = serial;
     pasteCount = 0;
-    clipboard = [for (final l in e.selected) l.clone().toJson()];
-    tell('已复制 ${clipboard.length} 个组件');
+    pastePageId = null;
+    final generation = ++clipboardGeneration;
+    clipboardWriteFailed = false;
+    tell('已复制 ${fragment.layers.length} 个组件');
+    // Preserve order if two copies are issued quickly.
+    clipboardWrite = clipboardWrite.then((_) async {
+      try {
+        await Clipboard.setData(ClipboardData(text: serial))
+            .timeout(const Duration(seconds: 2));
+      } catch (_) {
+        if (generation == clipboardGeneration) {
+          clipboardWriteFailed = true;
+          if (mounted) tell('已复制到本窗口；系统剪贴板不可用');
+        }
+      }
+    });
   }
 
   void paste({Offset? at, bool inPlace = false}) {
-    if (clipboard.isEmpty) return;
-    final r = bounds(clipboard.map(Layer.parse));
-    final step = (pasteCount + 1) * 16.0;
-    Offset offset = at != null
-        ? at - r.topLeft
-        : inPlace
-        ? Offset.zero
-        : Offset(step, step);
-    if (!inPlace) {
-      double fit(double value, double start, double length, double limit) {
-        if (length > limit) return -start;
-        if (value + start + length <= limit && value + start >= 0) return value;
-        return at != null
-            ? (value + start).clamp(0.0, limit - length) - start
-            : ((value + start) % (limit - length + 1)).floorToDouble() - start;
-      }
+    FocusManager.instance.primaryFocus?.unfocus();
+    unawaited(readAndPaste(at: at, inPlace: inPlace));
+  }
 
-      offset = Offset(
-        fit(offset.dx, r.left, r.width, e.page.width),
-        fit(offset.dy, r.top, r.height, e.page.height),
-      );
+  Future<void> readAndPaste({Offset? at, required bool inPlace}) async {
+    if (reviewing || e.busy || loading || preview || readingClipboard) return;
+    final version = e.token;
+    final pageId = e.current.pageId;
+    final generation = clipboardGeneration;
+    readingClipboard = true;
+    try {
+      await clipboardWrite;
+      String? serial;
+      var fallback = false;
+      try {
+        serial = (await Clipboard.getData(
+          Clipboard.kTextPlain,
+        ).timeout(const Duration(seconds: 2)))?.text;
+      } catch (_) {
+        // Only an unavailable platform gets the in-memory fallback.
+        fallback = true;
+        serial = clipboardSerial;
+      }
+      if (clipboardWriteFailed &&
+          (serial == null || !serial.startsWith(studioClipboardPrefix))) {
+        fallback = true;
+        serial = clipboardSerial;
+      }
+      if (!mounted) return;
+      if (version != e.token ||
+          pageId != e.current.pageId ||
+          generation != clipboardGeneration ||
+          reviewing ||
+          e.busy ||
+          loading ||
+          preview ||
+          typing) {
+        tell('画布已更新，请重新粘贴');
+        return;
+      }
+      if (serial == null || serial.isEmpty) invalid('剪贴板没有可粘贴的图层');
+      final fragment = serial == clipboardSerial && clipboard != null
+          ? clipboard!
+          : StudioFragment.decode(serial);
+      if (serial != clipboardSerial || pastePageId != pageId) pasteCount = 0;
+      clipboard = fragment;
+      clipboardSerial = serial;
+      pastePageId = pageId;
+      if (!fallback) clipboardWriteFailed = false;
+
+      final r = bounds(fragment.layers);
+      final step = (pasteCount + 1) * 16.0;
+      Offset offset = at != null
+          ? at - r.topLeft
+          : inPlace
+          ? Offset.zero
+          : Offset(step, step);
+      if (!inPlace) {
+        double fit(double value, double start, double length, double limit) {
+          if (length > limit) return -start;
+          if (value + start + length <= limit && value + start >= 0) {
+            return value;
+          }
+          return at != null
+              ? (value + start).clamp(0.0, limit - length) - start
+              : ((value + start) % (limit - length + 1)).floorToDouble() -
+                    start;
+        }
+
+        offset = Offset(
+          fit(offset.dx, r.left, r.width, e.page.width),
+          fit(offset.dy, r.top, r.height, e.page.height),
+        );
+      }
+      final previous = e.token;
+      run('paste', {
+        // Pasting is independent of the existing selection (including locks).
+        'ids': <String>[],
+        'layers': fragment.layers.map((l) => l.toJson()).toList(),
+        'dx': offset.dx, 'dy': offset.dy,
+        if (fragment.flows.isNotEmpty)
+          'flows': {
+            for (final entry in fragment.flows.entries)
+              entry.key: entry.value.toJson(),
+          },
+      });
+      if (!inPlace && at == null && previous != e.token) pasteCount++;
+    } catch (err) {
+      if (mounted) tell('$err');
+    } finally {
+      readingClipboard = false;
     }
-    final previous = e.token;
-    run('paste', {'layers': clipboard, 'dx': offset.dx, 'dy': offset.dy});
-    if (!inPlace && at == null && previous != e.token) pasteCount++;
   }
 
   void paintFormat() {
@@ -652,7 +915,9 @@ class _StudioState extends State<Studio> {
     update(() {
       preview = active;
       e.busy = active;
+      if (!active) revealedPage = null;
     });
+    if (!active) revealPageTab();
     windowTransition = windowTransition
         .then((_) => syncFullscreen(active))
         .catchError((Object error) {
@@ -678,6 +943,23 @@ class _StudioState extends State<Studio> {
       }
       return false;
     }
+    if (event is KeyDownEvent &&
+        k == LogicalKeyboardKey.keyK &&
+        HardwareKeyboard.instance.isControlPressed &&
+        !HardwareKeyboard.instance.isShiftPressed &&
+        !HardwareKeyboard.instance.isAltPressed &&
+        !e.busy &&
+        !reviewing &&
+        !loading) {
+      if (palette.isOpen) {
+        palette.close();
+      } else {
+        openPalette();
+      }
+      return true;
+    }
+    // The palette owns keyboard navigation and text while it is open.
+    if (palette.isOpen) return false;
     if (typing &&
         !e.busy &&
         !reviewing &&
@@ -726,14 +1008,22 @@ class _StudioState extends State<Studio> {
         case LogicalKeyboardKey.bracketRight:
           run('order', {'direction': shift ? 'front' : 'up'});
         case LogicalKeyboardKey.keyL:
-          if (e.selected.isNotEmpty)
+          if (e.selected.isNotEmpty) {
             patch({'locked': !e.selected.every((l) => l.locked)});
+          }
         case LogicalKeyboardKey.keyB:
           if (e.selected.isNotEmpty &&
-              e.selected.every((l) => l.type == 'text'))
+              e.selected.every((l) => l.type == 'text')) {
             patch({'bold': !e.selected.every((l) => l.flag('bold'))});
+          }
+        case LogicalKeyboardKey.pageUp:
+          cyclePage(-1);
+        case LogicalKeyboardKey.pageDown:
+          cyclePage(1);
         case LogicalKeyboardKey.digit1:
           art.currentState?.zoomToSelection();
+        case LogicalKeyboardKey.digit2:
+          art.currentState?.setScale(1);
         case LogicalKeyboardKey.equal:
         case LogicalKeyboardKey.numpadAdd:
           art.currentState?.scaleBy(1.25);
@@ -743,8 +1033,7 @@ class _StudioState extends State<Studio> {
         case LogicalKeyboardKey.keyC:
           copy();
         case LogicalKeyboardKey.keyX:
-          copy();
-          run('delete');
+          cut();
         case LogicalKeyboardKey.keyV:
           paste(inPlace: shift);
         case LogicalKeyboardKey.digit0:
@@ -761,16 +1050,32 @@ class _StudioState extends State<Studio> {
       LogicalKeyboardKey.arrowDown: Offset(0, 1),
     };
     if (arrows.containsKey(k) && e.selected.isNotEmpty) {
+      if (e.selected.length == 1) {
+        final layer = e.selected.single;
+        final flow = e.page.flows[layer.group];
+        if (flow != null) {
+          final d = arrows[k]!;
+          final delta = flow.axis == 'row' ? d.dx : d.dy;
+          if (delta != 0) moveFlowChild(layer.id, delta.toInt());
+          return true;
+        }
+      }
       final d = arrows[k]! * (shift ? 10.0 : 1.0);
-      run('move', {'dx': d.dx, 'dy': d.dy});
+      final token = e.token;
+      guard(() => e.nudge(d, repeat: event is KeyRepeatEvent));
+      if (token == repeatToken && e.token != token) {
+        repeatOffset += d;
+        repeatToken = e.token;
+      }
       return true;
     }
     switch (k) {
       case LogicalKeyboardKey.tab:
         cycleSelection(shift);
       case LogicalKeyboardKey.f2:
-        if (e.selected.length == 1 && !e.selected.single.locked)
+        if (e.selected.length == 1 && !e.selected.single.locked) {
           editLayer(e.selected.single);
+        }
       case LogicalKeyboardKey.escape:
         e.select({});
         update(() {
@@ -790,7 +1095,16 @@ class _StudioState extends State<Studio> {
   @override
   Widget build(BuildContext context) => ScaffoldMessenger(
     key: notices,
-    child: Scaffold(body: preview ? player() : shell()),
+    child: Scaffold(
+      body: AetherCommandPalette(
+        controller: palette,
+        searchHintText: '搜索命令、组件或页面',
+        emptyText: '没有匹配的命令',
+        enableShortcut: false,
+        model: commandModel(),
+        child: preview ? player() : shell(),
+      ),
+    ),
   );
 }
 
@@ -801,6 +1115,7 @@ const opLabels = {
   'paste': '粘贴',
   'move': '微调位置',
   'align': '对齐与分布',
+  'flow': '自动布局',
   'order': '调整层级',
   'group': '组合',
   'ungroup': '取消组合',

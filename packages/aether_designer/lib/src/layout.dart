@@ -20,22 +20,122 @@ List<LayoutUnit> layoutUnits(Iterable<Layer> layers) {
   return groups.values.map(LayoutUnit.new).toList();
 }
 
-/// Used by the inspector, drag preview and the command layer. Scaling a selection
-/// must not silently collapse a thin divider or flip an object across its pivot.
-Map<String, Rect> transformBounds(List<Layer> members, Rect from, Rect to) {
+/// Scale whole auto-layout groups in content space. The authored gap must
+/// occupy the same number of dp both before and after a resize.
+Size minimumBounds(
+  List<Layer> members,
+  Rect box,
+  Map<String, FlowLayout> flows,
+) {
+  double x = 0, y = 0;
+  for (final unit in layoutUnits(members)) {
+    final flow = flows[unit.members.first.group];
+    final complete = flow != null && flow.members.length == unit.members.length;
+    final gutter = complete ? flow.gap * (flow.members.length - 1) : 0.0;
+    final gx = flow?.axis == 'row' ? gutter : 0.0;
+    final gy = flow?.axis == 'column' ? gutter : 0.0;
+    for (final layer in unit.members) {
+      final minW = gx + (unit.rect.width - gx) * 4 / layer.rect.width;
+      final minH = gy + (unit.rect.height - gy) * 4 / layer.rect.height;
+      x = math.max(x, minW / unit.rect.width);
+      y = math.max(y, minH / unit.rect.height);
+    }
+  }
+  return Size(x * box.width, y * box.height);
+}
+
+Map<String, Rect> transformBounds(
+  List<Layer> members,
+  Rect from,
+  Rect to, {
+  Map<String, FlowLayout> flows = const {},
+}) {
   if (!to.isFinite || to.isEmpty) invalid('尺寸必须大于零');
+  if (from.size == to.size) {
+    final delta = to.topLeft - from.topLeft;
+    return {for (final l in members) l.id: l.rect.shift(delta)};
+  }
   final sx = to.width / from.width, sy = to.height / from.height;
   final result = <String, Rect>{};
-  for (final member in members) {
-    final r = member.rect;
-    final width = r.width * sx, height = r.height * sy;
-    if (width < 4 - 1e-7 || height < 4 - 1e-7) invalid('组内组件的宽高不能小于 4');
-    result[member.id] = Rect.fromLTWH(
-      to.left + (r.left - from.left) * sx,
-      to.top + (r.top - from.top) * sy,
-      math.max(4, width),
-      math.max(4, height),
-    );
+  for (final unit in layoutUnits(members)) {
+    final flow = flows[unit.members.first.group];
+    final complete = flow != null && flow.members.length == unit.members.length;
+    final gutter = complete ? flow.gap * (flow.members.length - 1) : 0.0;
+    final gx = flow?.axis == 'row' ? gutter : 0.0;
+    final gy = flow?.axis == 'column' ? gutter : 0.0;
+    final w = unit.rect.width, h = unit.rect.height;
+    if (w <= gx || h <= gy) invalid('自动布局范围不足，请调整间距');
+    final innerX = (w * sx - gx) / (w - gx);
+    final innerY = (h * sy - gy) / (h - gy);
+    for (final member in unit.members) {
+      final r = member.rect;
+      final width = r.width * innerX, height = r.height * innerY;
+      if (width < 4 - 1e-7 || height < 4 - 1e-7) invalid('固定间距下组件宽高不能小于 4');
+      result[member.id] = Rect.fromLTWH(
+        to.left + (r.left - from.left) * sx,
+        to.top + (r.top - from.top) * sy,
+        math.max(4, width),
+        math.max(4, height),
+      );
+    }
+  }
+  return result;
+}
+
+/// Compute the persistent row/column from the current group's top-left.
+/// Child sizes are preserved; changing one dimension reflows following members.
+Map<String, Rect> flowRects(
+  Sheet page,
+  FlowLayout flow, {
+  Offset? origin,
+  Map<String, Rect> overrides = const {},
+}) {
+  final byId = {for (final l in page.layers) l.id: l.rect};
+  final ordered = [
+    for (final id in flow.members)
+      (id, overrides[id] ?? byId[id] ?? invalid('自动布局成员不存在')),
+  ];
+  final extent = ordered
+      .map((item) => item.$2)
+      .reduce((a, b) => a.expandToInclude(b));
+  final topLeft = origin ?? extent.topLeft;
+  final row = flow.axis == 'row';
+  final crossExtent = ordered
+      .map((item) => row ? item.$2.height : item.$2.width)
+      .reduce(math.max);
+  var cursor = row ? topLeft.dx : topLeft.dy;
+  final result = <String, Rect>{};
+  for (final (id, r) in ordered) {
+    final free = crossExtent - (row ? r.height : r.width);
+    final offset = switch (flow.cross) {
+      'center' => free / 2,
+      'end' => free,
+      _ => 0.0,
+    };
+    final x = row ? cursor : topLeft.dx + offset;
+    final y = row ? topLeft.dy + offset : cursor;
+    result[id] = Rect.fromLTWH(x, y, r.width, r.height);
+    cursor += (row ? r.width : r.height) + flow.gap;
+  }
+  return result;
+}
+
+/// Responsive preview/export uses the same anchored child sizes and fixed-gap
+/// flow geometry as resizing the authored page in the editor.
+Map<String, Rect> responsiveRects(Sheet page, Size size) {
+  final delta = Size(size.width - page.width, size.height - page.height);
+  final authored = {for (final l in page.layers) l.id: l.rect};
+  final result = {for (final l in page.layers) l.id: anchored(l, delta)};
+  for (final flow in page.flows.values) {
+    final count = flow.members.where((id) => result[id] != authored[id]).length;
+    if (count == 0) continue;
+    final origin = count < flow.members.length
+        ? flow.members
+              .map((id) => authored[id]!)
+              .reduce((a, b) => a.expandToInclude(b))
+              .topLeft
+        : null;
+    result.addAll(flowRects(page, flow, origin: origin, overrides: result));
   }
   return result;
 }
@@ -47,12 +147,18 @@ double _gap(Object? value) {
 }
 
 /// Pure geometry. The caller enforces document locks before applying results.
-Map<String, Rect> arrange(List<Layer> layers, Size page, Json instruction) {
+Map<String, Rect> arrange(
+  List<Layer> layers,
+  Size page,
+  Json instruction, {
+  Map<String, FlowLayout> flows = const {},
+}) {
   if (layers.isEmpty) invalid('请先选择要排列的组件');
   final mode = str(instruction['mode']);
   final reference = str(instruction['reference'] ?? 'selection');
-  if (!const {'selection', 'page', 'key'}.contains(reference))
+  if (!const {'selection', 'page', 'key'}.contains(reference)) {
     invalid('无效的对齐参照');
+  }
   final units = layoutUnits(layers);
   final keyId = str(instruction['keyId'] ?? layers.first.id);
   final key =
@@ -77,7 +183,7 @@ Map<String, Rect> arrange(List<Layer> layers, Size page, Json instruction) {
       number(instruction['w'] ?? extent.width),
       number(instruction['h'] ?? extent.height),
     );
-    return transformBounds(layers, extent, r);
+    return transformBounds(layers, extent, r, flows: flows);
   }
   if ({'sameWidth', 'sameHeight', 'sameSize'}.contains(mode)) {
     if (units.length < 2) invalid('请至少选择两个对象');
@@ -90,7 +196,7 @@ Map<String, Rect> arrange(List<Layer> layers, Size page, Json instruction) {
         mode == 'sameHeight' ? r.width : key.rect.width,
         mode == 'sameWidth' ? r.height : key.rect.height,
       );
-      results.addAll(transformBounds(u.members, r, to));
+      results.addAll(transformBounds(u.members, r, to, flows: flows));
     }
     return results;
   }
@@ -101,8 +207,9 @@ Map<String, Rect> arrange(List<Layer> layers, Size page, Json instruction) {
         : mode == 'column'
         ? 1
         : instruction['columns'] ?? 2;
-    if (count is! int || count < 1 || count > units.length)
+    if (count is! int || count < 1 || count > units.length) {
       invalid('列数须为 1 到所选对象数之间的整数');
+    }
     final gx = _gap(instruction['gapX'] ?? 16),
         gy = _gap(instruction['gapY'] ?? 16);
     final sortBy = mode == 'row'
@@ -140,8 +247,9 @@ Map<String, Rect> arrange(List<Layer> layers, Size page, Json instruction) {
     'centersY',
   }.contains(mode)) {
     final fixed = mode.startsWith('gap');
-    if (units.length < (fixed || reference == 'page' ? 2 : 3))
+    if (units.length < (fixed || reference == 'page' ? 2 : 3)) {
       invalid('请增加选中对象，或使用指定间距');
+    }
     if (reference == 'key') invalid('分布时请选择选区或画布作为参照');
     final horizontal = mode.endsWith('X');
     final centers = mode.startsWith('centers');

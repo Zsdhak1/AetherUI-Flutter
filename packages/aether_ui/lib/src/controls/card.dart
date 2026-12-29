@@ -96,7 +96,7 @@ class _CardState extends State<AetherCard> with _Springs<AetherCard> {
         w.borderRadius ??
         BorderRadius.circular(w.compact ? shapes.sm : shapes.md);
     final pad = w.padding ?? EdgeInsets.all(w.compact ? 8 : 14);
-    final line = AetherTheme.layoutOf(context).hairline;
+    final line = AetherTheme.hairlineOf(context);
     final elevated = w.variant == AetherCardVariant.elevated;
     final allowHoverLift = !w.compact && w.elevateOnHover;
     final decorative = AetherTheme.performanceOf(context)

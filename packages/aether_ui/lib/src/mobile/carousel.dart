@@ -320,11 +320,12 @@ class AetherPageIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final theme = AetherTheme.of(context);
-    final colors = theme.colors;
-    final reduce = theme.motion.reduceMotion;
-    final reduceTransparency = theme.accessibility.reduceTransparency;
-    final hairline = AetherTheme.layoutOf(context).hairline;
+    final colors = AetherTheme.colorsOf(context);
+    final reduce = AetherTheme.motionOf(context).reduceMotion;
+    final reduceTransparency = AetherTheme.accessibilityOf(context)
+        .reduceTransparency;
+    final highContrast = AetherTheme.contrastOf(context) >= 0.8;
+    final hairline = AetherTheme.hairlineOf(context);
     Widget dots(int selected) {
       final flex = Flex(
         direction: axis,
@@ -359,7 +360,7 @@ class AetherPageIndicator extends StatelessWidget {
             alpha: reduceTransparency ? 1.0 : 0.88,
           ),
           borderRadius: BorderRadius.circular(18),
-          border: theme.contrastLevel >= 0.8
+          border: highContrast
               ? Border.all(color: colors.outlineVariant, width: hairline)
               : null,
         ),
