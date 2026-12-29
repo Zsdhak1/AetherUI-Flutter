@@ -351,6 +351,12 @@ class AetherBacklightState extends State<AetherBacklight>
   Ticker? _ticker;
   _Contour? _contour;
   ValueNotifier<double>? _phase;
+  (Color, bool)? _emitterKey;
+  Color? _emitterColor;
+  List<int>? _auroraTones;
+
+  @visibleForTesting
+  int debugHctComputations = 0;
 
   AetherBacklightStyle? _lastVisibleStyle;
   Duration _lastElapsed = Duration.zero;
@@ -491,6 +497,40 @@ class AetherBacklightState extends State<AetherBacklight>
     return _contour = _Contour(box, superellipse);
   }
 
+  Color _resolveEmitterColor(Color color, bool dark) {
+    final key = (color, dark);
+    if (_emitterKey != key) {
+      _emitterKey = key;
+      _auroraTones = null;
+      _emitterColor = _computeEmitterColor(color, dark);
+    }
+    return _emitterColor!;
+  }
+
+  Color _computeEmitterColor(Color color, bool dark) {
+    if (dark || color.a == 0) return color;
+    debugHctComputations++;
+    final hct = Hct.fromInt(color.toARGB32());
+    if (hct.chroma < 12) return color;
+    final vivid = Hct.from(
+      hct.hue,
+      math.max(hct.chroma * 1.30, 60.0),
+      hct.tone < 54.0 ? 54.0 : hct.tone.clamp(54.0, 64.0),
+    );
+    return Color(vivid.toInt()).withValues(alpha: color.a);
+  }
+
+  List<int> _readAuroraTones() {
+    final cached = _auroraTones;
+    if (cached != null) return cached;
+    debugHctComputations++;
+    final base = Hct.fromInt(_emitterColor!.toARGB32());
+    return _auroraTones = [
+      for (final delta in const [0, 32, -32])
+        Hct.from(base.hue + delta, base.chroma, base.tone).toInt(),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final style = _activeStyle;
@@ -511,6 +551,9 @@ class AetherBacklightState extends State<AetherBacklight>
         final scale = effectiveMode == AetherBacklightMode.pulse ? 1.40 : 1.10;
         pad = (style.spread * scale + widget.maxInflate).ceilToDouble();
       }
+      final color = style.resolveColor(colors);
+      final dark = colors.scheme.brightness == Brightness.dark;
+      final emitterColor = _resolveEmitterColor(color, dark);
       light = IgnorePointer(
         child: AetherViewportActivity(
           pauseAnimationsWhenHidden: widget.pauseAnimationsWhenHidden,
@@ -522,8 +565,10 @@ class AetherBacklightState extends State<AetherBacklight>
               phase: _phase ??= ValueNotifier<double>(0),
               style: style,
               mode: effectiveMode,
-              color: style.resolveColor(colors),
-              dark: colors.scheme.brightness == Brightness.dark,
+              color: color,
+              emitterColor: emitterColor,
+              tones: _readAuroraTones,
+              dark: dark,
               reduced: reduced,
               shader: shader,
               geometry: _geometry,
@@ -779,6 +824,8 @@ class _BacklightPainter extends CustomPainter {
     required this.style,
     required this.mode,
     required this.color,
+    required this.emitterColor,
+    required this.tones,
     required this.dark,
     required this.reduced,
     required this.shader,
@@ -794,33 +841,13 @@ class _BacklightPainter extends CustomPainter {
   final AetherBacklightStyle style;
   final AetherBacklightMode mode;
   final Color color;
+  final Color emitterColor;
+  final List<int> Function() tones;
   final bool dark, reduced;
   final ui.FragmentShader? shader;
   final _Contour Function(RRect, bool) geometry;
   final AetherBacklight surface;
   final double pad;
-
-  late final Color _emitterColor = _resolveEmitterColor();
-  Color _resolveEmitterColor() {
-    if (dark || color.a == 0) return color;
-    final hct = Hct.fromInt(color.toARGB32());
-    if (hct.chroma < 12) return color;
-    final vivid = Hct.from(
-      hct.hue,
-      math.max(hct.chroma * 1.30, 60.0),
-      hct.tone < 54.0 ? 54.0 : hct.tone.clamp(54.0, 64.0),
-    );
-    return Color(vivid.toInt()).withValues(alpha: color.a);
-  }
-
-  late final List<int> _tones = _analogous();
-  List<int> _analogous() {
-    final base = Hct.fromInt(_emitterColor.toARGB32());
-    return [
-      for (final delta in const [0, 32, -32])
-        Hct.from(base.hue + delta, base.chroma, base.tone).toInt(),
-    ];
-  }
 
   // Match Color.lerp's normalized sRGB interpolation before rounding to bytes.
   static int _lerpChannel(int a, int b, double t) {
@@ -892,7 +919,7 @@ class _BacklightPainter extends CustomPainter {
     final box = shape.box;
     final count = shape.count;
     final colors = mesh.colors;
-    final tint = _emitterColor.toARGB32() & 0xffffff;
+    final tint = emitterColor.toARGB32() & 0xffffff;
     // Canvas needs full precision until the radial gain has been applied.
     final sourceAlpha = mesh.gpu ? null : shape.sourceAlpha;
     void write(int i, int rgb, double energy) {
@@ -942,7 +969,7 @@ class _BacklightPainter extends CustomPainter {
           write(i, tint, .07 + .93 * (1 - _smooth(.5 * (x * x + y * y))));
         }
       case AetherBacklightMode.aurora:
-        final tones = _tones;
+        final tones = this.tones();
         for (var i = 0; i < count; i++) {
           final u = ((i / count - t) % 1) * 3;
           final index = u.floor();
@@ -1072,7 +1099,7 @@ class _BacklightPainter extends CustomPainter {
         flux.bind(
           program,
           box,
-          analytic ? _emitterColor : const Color(0xffffffff),
+          analytic ? emitterColor : const Color(0xffffffff),
           !analytic,
         );
         paint.shader = program;
@@ -1104,6 +1131,8 @@ class _BacklightPainter extends CustomPainter {
       old.style != style ||
       old.mode != mode ||
       old.color != color ||
+      old.emitterColor != emitterColor ||
+      old.tones != tones ||
       old.dark != dark ||
       old.reduced != reduced ||
       old.shader != shader ||

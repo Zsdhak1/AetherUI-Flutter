@@ -186,6 +186,7 @@ class _CardState extends State<AetherCard>
       final overlays = CustomPaint(
         painter: _Paint(
           [_selectionTint, _sheenOpacity, _scrimOpacity, _cursorPos],
+          key: (r, c.primary, decorative, c.scrim),
           (canvas, size) {
             final bounds = Offset.zero & size;
             final rrect = r.toRRect(bounds);

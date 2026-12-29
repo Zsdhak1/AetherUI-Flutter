@@ -316,6 +316,17 @@ class _ButtonState extends State<_ButtonSurface>
     super.dispose();
   }
 
+  double _liveRadiusBase = 0, _liveRadiusCompressed = 0, _liveRadiusMax = 0;
+  bool _liveUseScaledPill = false;
+
+  double _liveRadius() => _liveUseScaledPill && radius.value <= 0.001
+      ? 999.0
+      : (_liveRadiusBase +
+                (_liveRadiusCompressed - _liveRadiusBase) * radius.value)
+            .clamp(0.0, _liveRadiusMax);
+
+  BorderRadius _resolveLiveRadius() => BorderRadius.circular(_liveRadius());
+
   @override
   Widget build(BuildContext context) {
     final w = widget,
@@ -534,9 +545,10 @@ class _ButtonState extends State<_ButtonSurface>
               !flatToolbar &&
               w.pill &&
               MediaQuery.textScalerOf(context).scale(1.0) > 1.0;
-          double liveRadius() => useScaledPill && radius.value <= 0.001
-              ? 999.0
-              : (base + (compressed - base) * radius.value).clamp(0.0, h / 2);
+          _liveRadiusBase = base;
+          _liveRadiusCompressed = compressed;
+          _liveRadiusMax = h / 2;
+          _liveUseScaledPill = useScaledPill;
           final r = BorderRadius.circular(
             flatToolbar
                 ? 8.0
@@ -654,152 +666,184 @@ class _ButtonState extends State<_ButtonSurface>
               scale.value < 0 ? scale.value : scale.value * .45;
           RRect liveBox(Size size) => RRect.fromRectAndRadius(
             Offset.zero & size,
-            Radius.circular(liveRadius()),
+            Radius.circular(_liveRadius()),
           );
           final face = AetherFocusRing(
             focused: focused,
             invalid: w.tone == AetherTone.danger,
             borderRadius: r,
             radiusListenable: radius,
-            radiusResolver: () => BorderRadius.circular(liveRadius()),
+            radiusResolver: _resolveLiveRadius,
             child: CustomPaint(
               painter: lab == null && level == 0
                   ? null
-                  : _Paint([radius, scale, mag, ?lab?.pageLight?.scroll], (
-                      canvas,
-                      size,
-                    ) {
-                      final box = liveBox(size);
-                      if (lab == null && level > 0) {
-                        // Parent region translates by 1.0x; shifting by -0.30x yields 0.70x.
-                        _shadow(
+                  : _Paint(
+                      [radius, scale, mag, ?lab?.pageLight?.scroll],
+                      key: (
+                        lab,
+                        level,
+                        c.scheme.brightness,
+                        ink.bg,
+                        base,
+                        compressed,
+                        h,
+                        useScaledPill,
+                      ),
+                      (canvas, size) {
+                        final box = liveBox(size);
+                        if (lab == null && level > 0) {
+                          // Parent region translates by 1.0x; shifting by -0.30x yields 0.70x.
+                          _shadow(
+                            canvas,
+                            box.shift(mag.offset * -0.30),
+                            AetherElevationTokens(c.scheme.brightness)
+                                .shadows(level),
+                          );
+                        }
+                        final travel = liveTravel();
+                        lab?.cast(
                           canvas,
-                          box.shift(mag.offset * -0.30),
-                          AetherElevationTokens(c.scheme.brightness)
-                              .shadows(level),
+                          Path()..addRRect(box),
+                          fill: ink.bg,
+                          anchor: context,
+                          travel: lab.depth == null
+                              ? travel
+                              : math.min(0.0, travel),
+                          motion: Offset(0, -scale.value * 1.5),
                         );
-                      }
-                      final travel = liveTravel();
-                      lab?.cast(
-                        canvas,
-                        Path()..addRRect(box),
-                        fill: ink.bg,
-                        anchor: context,
-                        travel: lab.depth == null
-                            ? travel
-                            : math.min(0.0, travel),
-                        motion: Offset(0, -scale.value * 1.5),
-                      );
-                    }),
+                      },
+                    ),
               child: AetherBacklight(
                 style: w.backlight,
                 borderRadius: r,
                 radiusListenable: radius,
-                radiusResolver: () => BorderRadius.circular(liveRadius()),
+                radiusResolver: _resolveLiveRadius,
                 includeSemantics: !w.loading,
                 opaqueSurface: ink.bg.a > .05,
                 child: CustomPaint(
-                  painter: _Paint(paintChannels, (canvas, size) {
-                    final curR = liveRadius();
-                    final curBorderRadius = BorderRadius.circular(curR);
-                    final rect = Offset.zero & size;
-                    final box = liveBox(size);
-                    canvas.drawRRect(box, Paint()..color = ink.bg);
-                    lab?.rim(
-                      canvas,
-                      Path()..addRRect(box),
-                      travel: liveTravel(),
-                      anchor: context,
-                    );
-                    if (!flatToolbar && text && _textPillOpacity.value > .002) {
-                      final sc = _textPillScale.value;
-                      final pillRect = Rect.fromCenter(
-                        center: rect.center,
-                        width: rect.width * sc,
-                        height: rect.height * sc,
+                  painter: _Paint(
+                    paintChannels,
+                    key: (
+                      base,
+                      compressed,
+                      h,
+                      useScaledPill,
+                      ink.bg,
+                      ink.fg,
+                      lab,
+                      flatToolbar,
+                      text,
+                      decorative,
+                      w.icon,
+                      c.scrim,
+                      line,
+                    ),
+                    (canvas, size) {
+                      final curR = _liveRadius();
+                      final curBorderRadius = BorderRadius.circular(curR);
+                      final rect = Offset.zero & size;
+                      final box = liveBox(size);
+                      canvas.drawRRect(box, Paint()..color = ink.bg);
+                      lab?.rim(
+                        canvas,
+                        Path()..addRRect(box),
+                        travel: liveTravel(),
+                        anchor: context,
                       );
-                      canvas.drawRRect(
-                        RRect.fromRectAndRadius(
-                          pillRect,
-                          Radius.circular(curR * sc),
-                        ),
-                        Paint()
-                          ..color = ink.fg.withValues(
-                            alpha:
-                                ink.fg.a * _textPillOpacity.value.clamp(0, 1),
-                          ),
-                      );
-                    }
-                    if (!flatToolbar && !text && _hoverLift.value > .002) {
-                      canvas.drawRRect(
-                        box,
-                        Paint()
-                          ..color = ink.fg.withValues(
-                            alpha: ink.fg.a * _hoverLift.value.clamp(0, 1),
-                          ),
-                      );
-                    }
-                    if (decorative && !flatToolbar && _specular.value > .005) {
-                      final ptr = mag.localPosition;
-                      final Offset glowCenter;
-                      final double glowSize;
-                      if (w.icon) {
-                        final diam = math.min(size.width, size.height);
-                        glowSize = diam * .84;
-                        final maxD = diam * .06;
-                        glowCenter = Offset(
-                          size.width * .5 +
-                              ((ptr.dx - size.width * .5) * .20).clamp(
-                                -maxD,
-                                maxD,
-                              ),
-                          size.height * .5 +
-                              ((ptr.dy - size.height * .5) * .20).clamp(
-                                -maxD,
-                                maxD,
-                              ),
+                      if (!flatToolbar &&
+                          text &&
+                          _textPillOpacity.value > .002) {
+                        final sc = _textPillScale.value;
+                        final pillRect = Rect.fromCenter(
+                          center: rect.center,
+                          width: rect.width * sc,
+                          height: rect.height * sc,
                         );
-                      } else {
-                        glowSize = math.min(
-                          size.height * .90,
-                          size.width * .88,
-                        );
-                        final safeX = math.min(
-                          size.width * .5,
-                          math.max(curR, glowSize * .5),
-                        );
-                        final clampedDy = ((ptr.dy - size.height * .5) * .12)
-                            .clamp(-size.height * .04, size.height * .04);
-                        glowCenter = Offset(
-                          ptr.dx.clamp(
-                            safeX,
-                            math.max(safeX, size.width - safeX),
+                        canvas.drawRRect(
+                          RRect.fromRectAndRadius(
+                            pillRect,
+                            Radius.circular(curR * sc),
                           ),
-                          size.height * .5 + clampedDy,
+                          Paint()
+                            ..color = ink.fg.withValues(
+                              alpha:
+                                  ink.fg.a * _textPillOpacity.value.clamp(0, 1),
+                            ),
                         );
                       }
-                      drawAetherSpecularGlow(
-                        canvas,
-                        rect,
-                        curBorderRadius,
-                        center: glowCenter,
-                        radius: glowSize * .5,
-                        opacity: _specular.value.clamp(0, 1),
-                      );
-                    }
-                    if (!flatToolbar && _pressScrim.value > .002) {
-                      canvas.drawRRect(
-                        box,
-                        Paint()
-                          ..color = c.scrim.withValues(
-                            alpha: c.scrim.a * _pressScrim.value.clamp(0, 1),
-                          ),
-                      );
-                    }
-                    if (_borderColor.value.a > .002) {
-                      _stroke(canvas, box, _borderColor.value, line);
-                    }
-                  }),
+                      if (!flatToolbar && !text && _hoverLift.value > .002) {
+                        canvas.drawRRect(
+                          box,
+                          Paint()
+                            ..color = ink.fg.withValues(
+                              alpha: ink.fg.a * _hoverLift.value.clamp(0, 1),
+                            ),
+                        );
+                      }
+                      if (decorative &&
+                          !flatToolbar &&
+                          _specular.value > .005) {
+                        final ptr = mag.localPosition;
+                        final Offset glowCenter;
+                        final double glowSize;
+                        if (w.icon) {
+                          final diam = math.min(size.width, size.height);
+                          glowSize = diam * .84;
+                          final maxD = diam * .06;
+                          glowCenter = Offset(
+                            size.width * .5 +
+                                ((ptr.dx - size.width * .5) * .20).clamp(
+                                  -maxD,
+                                  maxD,
+                                ),
+                            size.height * .5 +
+                                ((ptr.dy - size.height * .5) * .20).clamp(
+                                  -maxD,
+                                  maxD,
+                                ),
+                          );
+                        } else {
+                          glowSize = math.min(
+                            size.height * .90,
+                            size.width * .88,
+                          );
+                          final safeX = math.min(
+                            size.width * .5,
+                            math.max(curR, glowSize * .5),
+                          );
+                          final clampedDy = ((ptr.dy - size.height * .5) * .12)
+                              .clamp(-size.height * .04, size.height * .04);
+                          glowCenter = Offset(
+                            ptr.dx.clamp(
+                              safeX,
+                              math.max(safeX, size.width - safeX),
+                            ),
+                            size.height * .5 + clampedDy,
+                          );
+                        }
+                        drawAetherSpecularGlow(
+                          canvas,
+                          rect,
+                          curBorderRadius,
+                          center: glowCenter,
+                          radius: glowSize * .5,
+                          opacity: _specular.value.clamp(0, 1),
+                        );
+                      }
+                      if (!flatToolbar && _pressScrim.value > .002) {
+                        canvas.drawRRect(
+                          box,
+                          Paint()
+                            ..color = c.scrim.withValues(
+                              alpha: c.scrim.a * _pressScrim.value.clamp(0, 1),
+                            ),
+                        );
+                      }
+                      if (_borderColor.value.a > .002) {
+                        _stroke(canvas, box, _borderColor.value, line);
+                      }
+                    },
+                  ),
                   child: flatToolbar
                       ? AetherStateLayer(
                           hovered: hover,

@@ -211,6 +211,12 @@ class _FieldState extends State<AetherTextField>
     node.requestFocus();
   }
 
+  BorderRadius _resolveBacklightRadius() => BorderRadius.circular(
+    widget.pill ? 999 : 8 + math.max(0.0, expand.value),
+  );
+
+  double _resolveBacklightInflate() => 2 * expand.value;
+
   @override
   Widget build(BuildContext context) {
     final w = widget,
@@ -379,15 +385,14 @@ class _FieldState extends State<AetherTextField>
                     style: w.backlight,
                     borderRadius: BorderRadius.circular(w.pill ? 999 : 8),
                     radiusListenable: expand,
-                    radiusResolver: () => BorderRadius.circular(
-                      w.pill ? 999 : 8 + math.max(0.0, expand.value),
-                    ),
-                    inflateResolver: () => 2 * expand.value,
+                    radiusResolver: _resolveBacklightRadius,
+                    inflateResolver: _resolveBacklightInflate,
                     maxInflate: 4.0,
                     opaqueSurface: true,
                     child: CustomPaint(
                       painter: _Paint(
                         [expand, bgColor, borderColor, ?lab?.pageLight?.scroll],
+                        key: (w.pill, accent, dark, lab, line),
                         (canvas, size) {
                           final spread = math.max(0.0, expand.value);
                           final rect = (Offset.zero & size).inflate(
