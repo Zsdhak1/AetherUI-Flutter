@@ -825,9 +825,12 @@ class _TabButtonState extends State<AetherTabButton> {
               ],
               if (isClosable || widget.modified) ...[
                 SizedBox(width: compact ? 2 : 4),
-                MouseRegion(
-                  onEnter: (_) => setState(() => _closeHover = true),
-                  onExit: (_) => setState(() => _closeHover = false),
+                AetherInteractiveSurface.hover(
+                  onHoverChanged: (hovered) {
+                    if (_closeHover != hovered) {
+                      setState(() => _closeHover = hovered);
+                    }
+                  },
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
@@ -900,12 +903,12 @@ class _TabButtonState extends State<AetherTabButton> {
     return Focus(
       canRequestFocus: effectiveEnabled,
       onFocusChange: (v) => setState(() => _localFocused = v),
-      child: MouseRegion(
+      child: AetherInteractiveSurface.hover(
+        enabled: effectiveEnabled,
         cursor: effectiveEnabled ? SystemMouseCursors.click : MouseCursor.defer,
-        onEnter: (_) => setState(() => _localHover = true),
-        onExit: (_) => setState(() {
-          _localHover = false;
-          _localPressed = false;
+        onHoverChanged: (hovered) => setState(() {
+          _localHover = hovered;
+          if (!hovered) _localPressed = false;
         }),
         child: Listener(
           onPointerDown: effectiveEnabled

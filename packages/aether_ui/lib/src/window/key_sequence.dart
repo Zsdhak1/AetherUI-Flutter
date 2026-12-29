@@ -10,6 +10,7 @@ import '../core/icon.dart';
 import '../core/motion_effects.dart';
 import '../core/state_layer.dart';
 import '../foundation/icons.dart';
+import '../interaction/interactive_surface.dart';
 import '../motion/controller.dart';
 import '../motion/spring_spec.dart';
 import '../theme/theme.dart';
@@ -347,11 +348,11 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
         button: true,
         enabled: widget.enabled,
         label: 'Record shortcut',
-        child: MouseRegion(
+        child: AetherInteractiveSurface.hover(
+          enabled: widget.enabled,
           cursor: widget.enabled ? SystemMouseCursors.click : MouseCursor.defer,
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) {
-            if (_hovered) setState(() => _hovered = false);
+          onHoverChanged: (hovered) {
+            if (_hovered != hovered) setState(() => _hovered = hovered);
           },
           child: GestureDetector(
             onTap: widget.enabled ? _record : null,
@@ -494,12 +495,13 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
                               child: Semantics(
                                 button: true,
                                 label: 'Clear shortcut',
-                                child: MouseRegion(
+                                child: AetherInteractiveSurface.hover(
                                   cursor: SystemMouseCursors.click,
-                                  onEnter: (_) =>
-                                      setState(() => _clearHovered = true),
-                                  onExit: (_) =>
-                                      setState(() => _clearHovered = false),
+                                  onHoverChanged: (hovered) {
+                                    if (_clearHovered != hovered) {
+                                      setState(() => _clearHovered = hovered);
+                                    }
+                                  },
                                   child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
                                     onTapDown: (_) =>

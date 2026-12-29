@@ -269,54 +269,26 @@ void _scale(
     );
 }
 
-class _ButtonState extends State<_ButtonSurface> with _Springs<_ButtonSurface> {
+class _ButtonState extends State<_ButtonSurface>
+    with AetherMotionChannelsMixin<_ButtonSurface> {
   late final scale = spring(),
       radius = spring(!widget.icon && widget.selected == true ? 1 : 0);
   AetherMagneticController? _mag;
-  final _borderColor = AetherTimedColor(Colors.transparent);
-  final _textPillOpacity = AetherTimedScalar(0);
-  final _textPillScale = AetherTimedScalar(0.90);
-  final _hoverLift = AetherTimedScalar(0);
-  final _specular = AetherTimedScalar(0);
-  final _pressScrim = AetherTimedScalar(0);
-  final _contentOpacity = AetherTimedScalar(1);
-  final _contentScale = AetherTimedScalar(1);
-  final _spinnerOpacity = AetherTimedScalar(0);
-  final _spinnerScale = AetherTimedScalar(0.72);
+  late final _borderColor = timedColor(Colors.transparent);
+  late final _textPillOpacity = timedScalar(0);
+  late final _textPillScale = timedScalar(0.90);
+  late final _hoverLift = timedScalar(0);
+  late final _specular = timedScalar(0);
+  late final _pressScrim = timedScalar(0);
+  late final _contentOpacity = timedScalar(1);
+  late final _contentScale = timedScalar(1);
+  late final _spinnerOpacity = timedScalar(0);
+  late final _spinnerScale = timedScalar(0.72);
   bool _borderPrimed = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    for (final t in <AetherTimedScalar>[
-      _textPillOpacity,
-      _textPillScale,
-      _hoverLift,
-      _specular,
-      _pressScrim,
-      _contentOpacity,
-      _contentScale,
-      _spinnerOpacity,
-      _spinnerScale,
-    ]) {
-      t.reduceMotion = reduced;
-    }
-    _borderColor.reduceMotion = reduced;
-  }
 
   @override
   void dispose() {
     _mag?.dispose();
-    _borderColor.dispose();
-    _textPillOpacity.dispose();
-    _textPillScale.dispose();
-    _hoverLift.dispose();
-    _specular.dispose();
-    _pressScrim.dispose();
-    _contentOpacity.dispose();
-    _contentScale.dispose();
-    _spinnerOpacity.dispose();
-    _spinnerScale.dispose();
     super.dispose();
   }
 
@@ -391,7 +363,7 @@ class _ButtonState extends State<_ButtonSurface> with _Springs<_ButtonSurface> {
       selected: w.selected,
       label: w.icon ? w.label : null,
       value: w.loading ? 'Loading' : null,
-      child: _Action(
+      child: AetherInteractiveSurface(
         activate: enabled ? w.onPressed : null,
         canRequestFocus: w.canRequestFocus,
         focusNode: w.focusNode,
@@ -918,7 +890,9 @@ class AetherExpressiveButton extends StatefulWidget {
 }
 
 class _ExpressiveState extends State<AetherExpressiveButton>
-    with SingleTickerProviderStateMixin, _Springs<AetherExpressiveButton> {
+    with
+        SingleTickerProviderStateMixin,
+        AetherMotionChannelsMixin<AetherExpressiveButton> {
   late final scale = spring(), pop = spring(1);
   final _shapeKey = GlobalKey<AetherExpressiveShapeState>();
   final _mag = AetherMagneticController(
@@ -929,10 +903,10 @@ class _ExpressiveState extends State<AetherExpressiveButton>
   final _pulsePhase = ValueNotifier<double>(0);
   late final _pulseTicker = createTicker(_onPulseTick);
   Duration _lastPulse = Duration.zero;
-  final _iconOpacity = AetherTimedScalar(1);
-  final _spinnerOpacity = AetherTimedScalar(0);
-  final _spinnerScale = AetherTimedScalar(0.72);
-  final _focusOpacity = AetherTimedScalar(0);
+  late final _iconOpacity = timedScalar(1);
+  late final _spinnerOpacity = timedScalar(0);
+  late final _spinnerScale = timedScalar(0.72);
+  late final _focusOpacity = timedScalar(0);
   ValueListenable<bool>? _keyboard;
   bool _focused = false;
   bool _visible = false;
@@ -972,10 +946,6 @@ class _ExpressiveState extends State<AetherExpressiveButton>
     _keyboard?.removeListener(_syncFocus);
     _keyboard = AetherTheme.inputOf(context).keyboardHighlight
       ..addListener(_syncFocus);
-    _iconOpacity.reduceMotion = reduced;
-    _spinnerOpacity.reduceMotion = reduced;
-    _spinnerScale.reduceMotion = reduced;
-    _focusOpacity.reduceMotion = reduced;
     _syncPulse();
     _syncFocus();
   }
@@ -997,10 +967,6 @@ class _ExpressiveState extends State<AetherExpressiveButton>
     _pulseTicker.dispose();
     _pulsePhase.dispose();
     _mag.dispose();
-    _iconOpacity.dispose();
-    _spinnerOpacity.dispose();
-    _spinnerScale.dispose();
-    _focusOpacity.dispose();
     super.dispose();
   }
 
@@ -1035,7 +1001,7 @@ class _ExpressiveState extends State<AetherExpressiveButton>
         enabled: enabled,
         toggled: w.active,
         label: w.semanticLabel ?? _icon(w).name,
-        child: _Action(
+        child: AetherInteractiveSurface(
           activate: enabled ? w.onPressed : null,
           focusNode: w.focusNode,
           shapeHit: true,
@@ -1462,7 +1428,8 @@ class _ToggleCell extends StatefulWidget {
   State<_ToggleCell> createState() => _ToggleCellState();
 }
 
-class _ToggleCellState extends State<_ToggleCell> with _Springs<_ToggleCell> {
+class _ToggleCellState extends State<_ToggleCell>
+    with AetherMotionChannelsMixin<_ToggleCell> {
   late final press = spring();
   bool _lastHover = false;
 
@@ -1475,7 +1442,7 @@ class _ToggleCellState extends State<_ToggleCell> with _Springs<_ToggleCell> {
       toggled: item.selected,
       enabled: widget.enabled,
       label: item.semanticLabel,
-      child: _Action(
+      child: AetherInteractiveSurface(
         excludeFromSemantics: true,
         activate: widget.enabled ? () => item.onChanged!(!item.selected) : null,
         haptic: AetherHapticStyle.selection,

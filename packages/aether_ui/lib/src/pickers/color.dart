@@ -10,6 +10,7 @@ import '../../aether_ui.dart';
 import '../../surface_lab.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
+import '../interaction/interactive_surface.dart';
 
 enum AetherColorSpace { hsv, hct, rgb }
 
@@ -1508,12 +1509,11 @@ class _Well extends State<AetherColorWell> {
             }
             return KeyEventResult.ignored;
           },
-          child: MouseRegion(
+          child: AetherInteractiveSurface.hover(
             cursor: SystemMouseCursors.click,
-            onEnter: (_) => setState(() => hovered = true),
-            onExit: (_) {
-              setState(() => hovered = false);
-              _setPressed(false);
+            onHoverChanged: (h) {
+              if (hovered != h) setState(() => hovered = h);
+              if (!h) _setPressed(false);
             },
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,

@@ -43,7 +43,7 @@ class AetherSegmentedControl<T> extends StatefulWidget {
 }
 
 class _SegmentState<T> extends State<AetherSegmentedControl<T>>
-    with _Springs<AetherSegmentedControl<T>> {
+    with AetherMotionChannelsMixin<AetherSegmentedControl<T>> {
   final hover = AetherHoverIndicatorController(hideOnSelected: true);
   final mag = AetherMagneticController(
     maxOffsetX: 2.2,

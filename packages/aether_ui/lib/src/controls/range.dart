@@ -38,7 +38,7 @@ class AetherRangeSlider extends StatefulWidget {
 }
 
 class _RangeState extends State<AetherRangeSlider>
-    with _Springs<AetherRangeSlider> {
+    with AetherMotionChannelsMixin<AetherRangeSlider> {
   final _ownedFirstFocus = FocusNode();
   final _secondFocus = FocusNode();
   FocusNode get _firstFocus => widget.focusNode ?? _ownedFirstFocus;

@@ -402,16 +402,12 @@ class _DrawerState extends State<AetherDrawer> {
                     : (_edge == AetherDrawerEdge.bottom ? null : 0),
                 width: _isHorizontalEdge ? null : 10,
                 height: _isHorizontalEdge ? 10 : null,
-                child: MouseRegion(
+                child: AetherInteractiveSurface.hover(
                   cursor: _isHorizontalEdge
                       ? SystemMouseCursors.resizeRow
                       : SystemMouseCursors.resizeColumn,
-                  onEnter: (_) {
-                    _resizeHover = true;
-                    _syncPill();
-                  },
-                  onExit: (_) {
-                    _resizeHover = false;
+                  onHoverChanged: (hovered) {
+                    _resizeHover = hovered;
                     _syncPill();
                   },
                   child: GestureDetector(
@@ -837,10 +833,13 @@ class _SidePanelState extends State<AetherSidePanel> {
           top: 0,
           bottom: 0,
           width: 8,
-          child: MouseRegion(
+          child: AetherInteractiveSurface.hover(
             cursor: SystemMouseCursors.resizeColumn,
-            onEnter: (_) => setState(() => _resizeHover = true),
-            onExit: (_) => setState(() => _resizeHover = false),
+            onHoverChanged: (hovered) {
+              if (_resizeHover != hovered) {
+                setState(() => _resizeHover = hovered);
+              }
+            },
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               dragStartBehavior: DragStartBehavior.down,
@@ -1642,18 +1641,15 @@ class _SplitHandleState extends State<_SplitHandle> {
       _gripOpacity,
       _gripColor,
     ]);
-    return MouseRegion(
+    return AetherInteractiveSurface.hover(
+      enabled: widget.canDrag,
       cursor: widget.canDrag
           ? (horizontal
                 ? SystemMouseCursors.resizeColumn
                 : SystemMouseCursors.resizeRow)
           : MouseCursor.defer,
-      onEnter: (_) {
-        _hovered = true;
-        _sync(context);
-      },
-      onExit: (_) {
-        _hovered = false;
+      onHoverChanged: (hovered) {
+        _hovered = hovered;
         _sync(context);
       },
       child: GestureDetector(
