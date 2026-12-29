@@ -170,6 +170,7 @@ Future<DateTime?> showAetherDatePicker({
 class AetherDateTimePickerState extends State<AetherDateTimePicker> {
   final handle = AetherOverlayController();
   final _focus = FocusNode();
+  final _clearFocus = FocusNode();
   final _shake = AetherShakeController(style: AetherShakeStyle.standard);
   late final _focusExpand = AetherSpringController(spec: _dtSpec(560, 0.52));
   late final _chevron = AetherSpringController(spec: _dtSpec(560, 0.56));
@@ -178,6 +179,7 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
   final _clearStateOpacity = AetherTimedScalar(0.0);
   AetherTimedColor? _bgColor, _borderColor, _iconColor;
   bool _focused = false,
+      _clearFocused = false,
       _opened = false,
       _hovered = false,
       _pressed = false,
@@ -224,6 +226,7 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
   @override
   void dispose() {
     _focus.dispose();
+    _clearFocus.dispose();
     _shake.dispose();
     _focusExpand.dispose();
     _chevron.dispose();
@@ -442,200 +445,254 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
           button: true,
           enabled: widget.enabled,
           label: label,
-          child: Focus(
-            focusNode: _focus,
-            canRequestFocus: widget.enabled,
-            onFocusChange: (v) {
-              setState(() => _focused = v);
-              _syncActive();
-            },
-            onKeyEvent: (_, event) {
-              if (event is! KeyDownEvent) return KeyEventResult.ignored;
-              final k = event.logicalKey;
-              if (widget.enabled &&
-                  (k == LogicalKeyboardKey.space ||
-                      k == LogicalKeyboardKey.enter ||
-                      k == LogicalKeyboardKey.numpadEnter ||
-                      k == LogicalKeyboardKey.arrowDown)) {
-                open.open();
-                return KeyEventResult.handled;
-              }
-              if (k == LogicalKeyboardKey.escape) {
-                if (_opened) {
-                  open.close();
-                  return KeyEventResult.handled;
-                } else if (showClear) {
-                  widget.onClear?.call();
+          child: AetherFocusRing(
+            focused: _focused,
+            invalid: widget.invalid,
+            borderRadius: BorderRadius.circular(
+              widget.pill ? h * 0.5 : shapes.sm,
+            ),
+            child: Focus(
+              focusNode: _focus,
+              canRequestFocus: widget.enabled,
+              onFocusChange: (v) {
+                setState(() => _focused = _focus.hasPrimaryFocus);
+                _syncActive();
+              },
+              onKeyEvent: (_, event) {
+                if (event is! KeyDownEvent) return KeyEventResult.ignored;
+                final k = event.logicalKey;
+                if (widget.enabled &&
+                    (k == LogicalKeyboardKey.space ||
+                        k == LogicalKeyboardKey.enter ||
+                        k == LogicalKeyboardKey.numpadEnter ||
+                        k == LogicalKeyboardKey.arrowDown)) {
+                  open.open();
                   return KeyEventResult.handled;
                 }
-              }
-              return KeyEventResult.ignored;
-            },
-            child: AetherInteractiveSurface.hover(
-              enabled: widget.enabled,
-              cursor: widget.enabled
-                  ? SystemMouseCursors.click
-                  : SystemMouseCursors.basic,
-              onHoverChanged: (hovered) => setState(() {
-                _hovered = hovered;
-                if (!hovered) _pressed = false;
-              }),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                onTapDown: widget.enabled
-                    ? (_) => setState(() => _pressed = true)
-                    : null,
-                onTapUp: widget.enabled
-                    ? (_) => setState(() => _pressed = false)
-                    : null,
-                onTapCancel: widget.enabled
-                    ? () => setState(() => _pressed = false)
-                    : null,
-                onTap: widget.enabled
-                    ? () {
-                        _focus.requestFocus();
-                        open.toggle();
-                      }
-                    : null,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: h,
-                    minWidth: widget.mode == AetherDateTimeMode.dateTime
-                        ? 224
-                        : 172,
-                  ),
-                  child: IntrinsicWidth(
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      alignment: Alignment.centerLeft,
-                      children: [
-                        Positioned.fill(
-                          child: ListenableBuilder(
-                            listenable: Listenable.merge([
-                              _focusExpand,
-                              _bgColor!,
-                              _borderColor!,
-                              _stateOpacity,
-                            ]),
-                            builder: (_, _) {
-                              final exp = _focusExpand.value * 2.0;
-                              final r = widget.pill
-                                  ? (h + exp * 2.0) * 0.5
-                                  : shapes.sm + math.max(0.0, exp) * 0.5;
-                              return CustomPaint(
-                                painter: _DtTriggerBgPainter(
-                                  expand: exp,
-                                  spread: math.max(0.0, _focusExpand.value),
-                                  radius: r,
-                                  bgColor: _bgColor!.value,
-                                  borderColor: _borderColor!.value,
-                                  borderWidth: hairline,
-                                  haloColor: haloColor,
-                                  stateOpacity: _stateOpacity.value,
-                                  stateColor: colors.onSurface,
-                                ),
-                              );
-                            },
+                if (k == LogicalKeyboardKey.escape) {
+                  if (_opened) {
+                    open.close();
+                    return KeyEventResult.handled;
+                  } else if (showClear) {
+                    widget.onClear?.call();
+                    return KeyEventResult.handled;
+                  }
+                }
+                return KeyEventResult.ignored;
+              },
+              child: AetherInteractiveSurface.hover(
+                enabled: widget.enabled,
+                cursor: widget.enabled
+                    ? SystemMouseCursors.click
+                    : SystemMouseCursors.basic,
+                onHoverChanged: (hovered) => setState(() {
+                  _hovered = hovered;
+                  if (!hovered) _pressed = false;
+                }),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTapDown: widget.enabled
+                      ? (_) => setState(() => _pressed = true)
+                      : null,
+                  onTapUp: widget.enabled
+                      ? (_) => setState(() => _pressed = false)
+                      : null,
+                  onTapCancel: widget.enabled
+                      ? () => setState(() => _pressed = false)
+                      : null,
+                  onTap: widget.enabled
+                      ? () {
+                          _focus.requestFocus();
+                          open.toggle();
+                        }
+                      : null,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: h,
+                      minWidth: widget.mode == AetherDateTimeMode.dateTime
+                          ? 224
+                          : 172,
+                    ),
+                    child: IntrinsicWidth(
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.centerLeft,
+                        children: [
+                          Positioned.fill(
+                            child: ListenableBuilder(
+                              listenable: Listenable.merge([
+                                _focusExpand,
+                                _bgColor!,
+                                _borderColor!,
+                                _stateOpacity,
+                              ]),
+                              builder: (_, _) {
+                                final exp = _focusExpand.value * 2.0;
+                                final r = widget.pill
+                                    ? (h + exp * 2.0) * 0.5
+                                    : shapes.sm + math.max(0.0, exp) * 0.5;
+                                return CustomPaint(
+                                  painter: _DtTriggerBgPainter(
+                                    expand: exp,
+                                    spread: 0.0,
+                                    radius: r,
+                                    bgColor: _bgColor!.value,
+                                    borderColor: _borderColor!.value,
+                                    borderWidth: hairline,
+                                    haloColor: haloColor,
+                                    stateOpacity: _stateOpacity.value,
+                                    stateColor: colors.onSurface,
+                                  ),
+                                );
+                              },
+                            ),
                           ),
-                        ),
-                        SizedBox(
-                          height: h,
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(horizontal: padH),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 6,
-                              children: [
-                                ListenableBuilder(
-                                  listenable: _iconColor!,
-                                  builder: (_, _) => AetherIcon(
-                                    date
-                                        ? AetherIcons.calendarToday
-                                        : AetherIcons.timer,
-                                    size: iconSize,
-                                    color: _iconColor!.value,
+                          SizedBox(
+                            height: h,
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(horizontal: padH),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 6,
+                                children: [
+                                  ListenableBuilder(
+                                    listenable: _iconColor!,
+                                    builder: (_, _) => AetherIcon(
+                                      date
+                                          ? AetherIcons.calendarToday
+                                          : AetherIcons.timer,
+                                      size: iconSize,
+                                      color: _iconColor!.value,
+                                    ),
                                   ),
-                                ),
-                                Flexible(
-                                  child: Text(
-                                    label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: typography
-                                        .style(widget.size.body)
-                                        .copyWith(
-                                          color: !widget.enabled
-                                              ? colors.outline
-                                              : d != null
-                                              ? colors.onSurface
-                                              : colors.onSurfaceVariant,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
+                                  Flexible(
+                                    child: Text(
+                                      label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: typography
+                                          .style(widget.size.body)
+                                          .copyWith(
+                                            color: !widget.enabled
+                                                ? colors.outline
+                                                : d != null
+                                                ? colors.onSurface
+                                                : colors.onSurfaceVariant,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                    ),
                                   ),
-                                ),
-                                ListenableBuilder(
-                                  listenable: Listenable.merge([
-                                    _clearSpring,
-                                    _clearStateOpacity,
-                                  ]),
-                                  builder: (_, _) {
-                                    final cv = _clearSpring.value;
-                                    if (!showClear && cv <= 0.02) {
-                                      return const SizedBox.shrink();
-                                    }
-                                    return Semantics(
-                                      button: true,
-                                      label: widget.clearLabel,
-                                      child: AetherInteractiveSurface.hover(
-                                        cursor: SystemMouseCursors.click,
-                                        onHoverChanged: (hovered) =>
-                                            setState(() {
-                                              _clearHovered = hovered;
-                                              if (!hovered) {
-                                                _clearPressed = false;
+                                  ListenableBuilder(
+                                    listenable: Listenable.merge([
+                                      _clearSpring,
+                                      _clearStateOpacity,
+                                    ]),
+                                    builder: (_, _) {
+                                      final cv = _clearSpring.value;
+                                      if (!showClear && cv <= 0.02) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      return Semantics(
+                                        button: true,
+                                        label: widget.clearLabel,
+                                        onTap: showClear
+                                            ? () {
+                                                handle.close();
+                                                widget.onClear?.call();
                                               }
-                                            }),
-                                        child: GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTapDown: (_) => setState(
-                                            () => _clearPressed = true,
-                                          ),
-                                          onTapUp: (_) => setState(
-                                            () => _clearPressed = false,
-                                          ),
-                                          onTapCancel: () => setState(
-                                            () => _clearPressed = false,
-                                          ),
-                                          onTap: () {
-                                            handle.close();
-                                            widget.onClear?.call();
+                                            : null,
+                                        child: Focus(
+                                          focusNode: _clearFocus,
+                                          canRequestFocus: showClear,
+                                          onFocusChange: (v) {
+                                            setState(() {
+                                              _clearFocused = v;
+                                              _focused = _focus.hasPrimaryFocus;
+                                            });
+                                            _syncActive();
                                           },
-                                          child: Opacity(
-                                            opacity: cv.clamp(0.0, 1.0),
-                                            child: Transform.scale(
-                                              scale: math.max(0.0, cv),
-                                              child: SizedBox.square(
-                                                dimension: clearBtnSize,
-                                                child: CustomPaint(
-                                                  painter:
-                                                      _CircleStateLayerPainter(
-                                                        opacity:
-                                                            _clearStateOpacity
-                                                                .value,
-                                                        color: colors.onSurface,
+                                          onKeyEvent: (_, event) {
+                                            if (event is! KeyDownEvent) {
+                                              return KeyEventResult.ignored;
+                                            }
+                                            final k = event.logicalKey;
+                                            if (showClear &&
+                                                (k ==
+                                                        LogicalKeyboardKey
+                                                            .space ||
+                                                    k ==
+                                                        LogicalKeyboardKey
+                                                            .enter ||
+                                                    k ==
+                                                        LogicalKeyboardKey
+                                                            .numpadEnter)) {
+                                              handle.close();
+                                              widget.onClear?.call();
+                                              return KeyEventResult.handled;
+                                            }
+                                            return KeyEventResult.ignored;
+                                          },
+                                          child: AetherInteractiveSurface.hover(
+                                            cursor: SystemMouseCursors.click,
+                                            onHoverChanged: (hovered) =>
+                                                setState(() {
+                                                  _clearHovered = hovered;
+                                                  if (!hovered) {
+                                                    _clearPressed = false;
+                                                  }
+                                                }),
+                                            child: GestureDetector(
+                                              behavior: HitTestBehavior.opaque,
+                                              excludeFromSemantics: true,
+                                              onTapDown: (_) => setState(
+                                                () => _clearPressed = true,
+                                              ),
+                                              onTapUp: (_) => setState(
+                                                () => _clearPressed = false,
+                                              ),
+                                              onTapCancel: () => setState(
+                                                () => _clearPressed = false,
+                                              ),
+                                              onTap: () {
+                                                handle.close();
+                                                widget.onClear?.call();
+                                              },
+                                              child: Opacity(
+                                                opacity: cv.clamp(0.0, 1.0),
+                                                child: Transform.scale(
+                                                  scale: math.max(0.0, cv),
+                                                  child: AetherFocusRing(
+                                                    focused: _clearFocused,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          clearBtnSize * 0.5,
+                                                        ),
+                                                    child: SizedBox.square(
+                                                      dimension: clearBtnSize,
+                                                      child: CustomPaint(
+                                                        painter:
+                                                            _CircleStateLayerPainter(
+                                                              opacity:
+                                                                  _clearStateOpacity
+                                                                      .value,
+                                                              color: colors
+                                                                  .onSurface,
+                                                            ),
+                                                        child: Center(
+                                                          child: AetherIcon(
+                                                            AetherIcons.close,
+                                                            size: math.max(
+                                                              12,
+                                                              iconSize - 2,
+                                                            ),
+                                                            color: colors
+                                                                .onSurfaceVariant,
+                                                          ),
+                                                        ),
                                                       ),
-                                                  child: Center(
-                                                    child: AetherIcon(
-                                                      AetherIcons.close,
-                                                      size: math.max(
-                                                        12,
-                                                        iconSize - 2,
-                                                      ),
-                                                      color: colors
-                                                          .onSurfaceVariant,
                                                     ),
                                                   ),
                                                 ),
@@ -643,31 +700,31 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
                                             ),
                                           ),
                                         ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                                ListenableBuilder(
-                                  listenable: _chevron,
-                                  builder: (_, child) => Transform.rotate(
-                                    angle: _chevron.value * math.pi / 180.0,
-                                    child: child,
+                                      );
+                                    },
                                   ),
-                                  child: AetherIcon(
-                                    AetherIcons.expandMore,
-                                    size: 18,
-                                    color: widget.invalid
-                                        ? colors.danger
-                                        : widget.enabled
-                                        ? colors.onSurfaceVariant
-                                        : colors.outline,
+                                  ListenableBuilder(
+                                    listenable: _chevron,
+                                    builder: (_, child) => Transform.rotate(
+                                      angle: _chevron.value * math.pi / 180.0,
+                                      child: child,
+                                    ),
+                                    child: AetherIcon(
+                                      AetherIcons.expandMore,
+                                      size: 18,
+                                      color: widget.invalid
+                                          ? colors.danger
+                                          : widget.enabled
+                                          ? colors.onSurfaceVariant
+                                          : colors.outline,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -795,6 +852,7 @@ class _BodyState extends State<_Body> {
   AetherDateTimePicker get w => widget.options;
   late DateTime d = w._seed;
   bool months = false;
+  bool _refocusGrid = false;
   int _compactTab = 0;
   late final _monthSlide = AetherSpringController(spec: _dtSpec(520, 0.72));
   late final _monthOpacity = AetherSpringController(
@@ -940,11 +998,15 @@ class _BodyState extends State<_Body> {
                 start: months ? 0 : start,
                 count: months ? 12 : count,
                 selected: months ? d.month : d.day,
-                onPick: (n) {
+                autofocusSelected: _refocusGrid,
+                onPage: move,
+                onPick: (n, {bool fromKeyboard = false}) {
                   if (months) {
                     months = false;
+                    _refocusGrid = fromKeyboard;
                     change(w._change(d, month: n));
                   } else {
+                    _refocusGrid = false;
                     change(w._change(d, day: n));
                   }
                 },
@@ -1154,6 +1216,8 @@ class _YmTogglePillState extends State<_YmTogglePill> {
       button: true,
       expanded: widget.expanded,
       label: widget.label,
+      excludeSemantics: true,
+      onTap: widget.onTap,
       child: AetherInteractiveSurface(
         activate: widget.onTap,
         excludeFromSemantics: true,
@@ -1224,10 +1288,13 @@ class _CalendarGrid extends StatefulWidget {
     required this.count,
     required this.selected,
     required this.onPick,
+    this.onPage,
+    this.autofocusSelected = false,
   });
-  final bool months;
+  final bool months, autofocusSelected;
   final int start, count, selected;
-  final ValueChanged<int> onPick;
+  final void Function(int value, {bool fromKeyboard}) onPick;
+  final ValueChanged<int>? onPage;
   @override
   State<_CalendarGrid> createState() => _Grid();
 }
@@ -1251,9 +1318,48 @@ class _Grid extends State<_CalendarGrid> {
     geometrySpec: _dtSpec(680, 0.72),
     opacitySpec: _dtSpec(1400, 0.90),
   );
+  final List<FocusNode> _cellNodes = [];
+  late int _focusedValue = widget.selected.clamp(1, widget.count);
   bool _dragging = false;
   int? _pointer;
   int _lastPicked = -1;
+
+  void _syncCellNodes({bool restoreFocusIfNeeded = false}) {
+    final hadFocus = _cellNodes.any((n) => n.hasFocus);
+    while (_cellNodes.length < widget.count) {
+      _cellNodes.add(FocusNode());
+    }
+    while (_cellNodes.length > widget.count) {
+      _cellNodes.removeLast().dispose();
+    }
+    _focusedValue = _focusedValue.clamp(1, widget.count);
+    if (restoreFocusIfNeeded &&
+        hadFocus &&
+        !_cellNodes[_focusedValue - 1].hasFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            _focusedValue >= 1 &&
+            _focusedValue <= _cellNodes.length) {
+          _cellNodes[_focusedValue - 1].requestFocus();
+        }
+      });
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _syncCellNodes();
+    if (widget.autofocusSelected && _cellNodes.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            _focusedValue >= 1 &&
+            _focusedValue <= _cellNodes.length) {
+          _cellNodes[_focusedValue - 1].requestFocus();
+        }
+      });
+    }
+  }
 
   bool _isValidCell(int i) =>
       i >= widget.start && i < widget.start + widget.count;
@@ -1289,6 +1395,19 @@ class _Grid extends State<_CalendarGrid> {
   @override
   void didUpdateWidget(_CalendarGrid old) {
     super.didUpdateWidget(old);
+    final gridHadFocus = _cellNodes.any((n) => n.hasFocus);
+    if (old.selected != widget.selected) {
+      _focusedValue = widget.selected.clamp(1, widget.count);
+    }
+    if (old.count != widget.count || old.start != widget.start) {
+      _syncCellNodes(restoreFocusIfNeeded: gridHadFocus);
+    } else if (gridHadFocus &&
+        old.selected != widget.selected &&
+        _focusedValue >= 1 &&
+        _focusedValue <= _cellNodes.length &&
+        !_cellNodes[_focusedValue - 1].hasFocus) {
+      _cellNodes[_focusedValue - 1].requestFocus();
+    }
     if (!_dragging) {
       x.updateSpec(_dtSpec(780, 0.66));
       y.updateSpec(_dtSpec(780, 0.66));
@@ -1299,6 +1418,10 @@ class _Grid extends State<_CalendarGrid> {
 
   @override
   void dispose() {
+    for (final node in _cellNodes) {
+      node.dispose();
+    }
+    _cellNodes.clear();
     x.dispose();
     y.dispose();
     grab.dispose();
@@ -1439,50 +1562,152 @@ class _Grid extends State<_CalendarGrid> {
                   },
                 ),
                 for (var i = widget.start; i < widget.start + widget.count; i++)
-                  Positioned(
-                    left: i % columns * width,
-                    top: i ~/ columns * height,
-                    width: width,
-                    height: height,
-                    child: Semantics(
-                      selected: i == index,
-                      button: true,
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => widget.onPick(i - widget.start + 1),
-                          child: Center(
-                            child: Text(
-                              widget.months
-                                  ? const [
-                                      'Jan',
-                                      'Feb',
-                                      'Mar',
-                                      'Apr',
-                                      'May',
-                                      'Jun',
-                                      'Jul',
-                                      'Aug',
-                                      'Sep',
-                                      'Oct',
-                                      'Nov',
-                                      'Dec',
-                                    ][i]
-                                  : '${i - widget.start + 1}',
-                              style: TextStyle(
-                                color: i == index
-                                    ? c.onPrimaryContainer
-                                    : c.onSurface,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
+                  Builder(
+                    builder: (context) {
+                      final n = i - widget.start + 1;
+                      final node = _cellNodes[n - 1];
+                      final rovingValue = _focusedValue.clamp(1, widget.count);
+                      void moveCellFocus(int nextValue) {
+                        final clamped = nextValue.clamp(1, widget.count);
+                        if (clamped == n) return;
+                        setState(() => _focusedValue = clamped);
+                        _cellNodes[clamped - 1].requestFocus();
+                      }
+
+                      return Positioned(
+                        left: i % columns * width,
+                        top: i ~/ columns * height,
+                        width: width,
+                        height: height,
+                        child: Semantics(
+                          selected: i == index,
+                          button: true,
+                          onTap: () => widget.onPick(n),
+                          child: Focus(
+                            focusNode: node,
+                            skipTraversal: n != rovingValue,
+                            onFocusChange: (hasFocus) {
+                              setState(() {
+                                if (hasFocus) _focusedValue = n;
+                              });
+                            },
+                            onKeyEvent: (_, event) {
+                              if (event is KeyUpEvent) {
+                                return KeyEventResult.ignored;
+                              }
+                              final k = event.logicalKey;
+                              if (k == LogicalKeyboardKey.arrowLeft) {
+                                moveCellFocus(n - 1);
+                                return KeyEventResult.handled;
+                              }
+                              if (k == LogicalKeyboardKey.arrowRight) {
+                                moveCellFocus(n + 1);
+                                return KeyEventResult.handled;
+                              }
+                              if (k == LogicalKeyboardKey.arrowUp) {
+                                if (n - columns >= 1) {
+                                  moveCellFocus(n - columns);
+                                }
+                                return KeyEventResult.handled;
+                              }
+                              if (k == LogicalKeyboardKey.arrowDown) {
+                                if (n + columns <= widget.count) {
+                                  moveCellFocus(n + columns);
+                                }
+                                return KeyEventResult.handled;
+                              }
+                              if (k == LogicalKeyboardKey.home) {
+                                moveCellFocus(1);
+                                return KeyEventResult.handled;
+                              }
+                              if (k == LogicalKeyboardKey.end) {
+                                moveCellFocus(widget.count);
+                                return KeyEventResult.handled;
+                              }
+                              if (k == LogicalKeyboardKey.pageUp) {
+                                widget.onPage?.call(-1);
+                                return KeyEventResult.handled;
+                              }
+                              if (k == LogicalKeyboardKey.pageDown) {
+                                widget.onPage?.call(1);
+                                return KeyEventResult.handled;
+                              }
+                              if (event is KeyDownEvent &&
+                                  (k == LogicalKeyboardKey.enter ||
+                                      k == LogicalKeyboardKey.numpadEnter ||
+                                      k == LogicalKeyboardKey.space)) {
+                                widget.onPick(n, fromKeyboard: true);
+                                return KeyEventResult.handled;
+                              }
+                              return KeyEventResult.ignored;
+                            },
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                excludeFromSemantics: true,
+                                onTap: () {
+                                  setState(() => _focusedValue = n);
+                                  widget.onPick(n);
+                                },
+                                child: Center(
+                                  child: Text(
+                                    widget.months
+                                        ? const [
+                                            'Jan',
+                                            'Feb',
+                                            'Mar',
+                                            'Apr',
+                                            'May',
+                                            'Jun',
+                                            'Jul',
+                                            'Aug',
+                                            'Sep',
+                                            'Oct',
+                                            'Nov',
+                                            'Dec',
+                                          ][i]
+                                        : '$n',
+                                    style: TextStyle(
+                                      color: i == index
+                                          ? c.onPrimaryContainer
+                                          : c.onSurface,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
+                  ),
+                if (widget.count > 0)
+                  Builder(
+                    builder: (_) {
+                      final rovingValue = _focusedValue.clamp(1, widget.count);
+                      final rovingIdx = widget.start + rovingValue - 1;
+                      final rovingFocused =
+                          rovingValue <= _cellNodes.length &&
+                          _cellNodes[rovingValue - 1].hasFocus;
+                      return Positioned(
+                        left: rovingIdx % columns * width + 3,
+                        top: rovingIdx ~/ columns * height + 3,
+                        width: width - 6,
+                        height: height - 6,
+                        child: IgnorePointer(
+                          child: AetherFocusRing(
+                            focused: rovingFocused,
+                            borderRadius: BorderRadius.circular(
+                              widget.months ? shapes.sm : 24,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
               ],
             ),
@@ -1520,10 +1745,64 @@ class _Time extends State<_TimeColumn> {
     geometrySpec: _dtSpec(680, 0.72),
     opacitySpec: _dtSpec(1400, 0.90),
   );
+  final _focus = FocusNode();
   Timer? timer;
   int? pointer;
   double y = 0;
   bool _dragging = false;
+
+  void _stepTo(int nextIndex) {
+    final clamped = nextIndex.clamp(0, widget.count - 1);
+    if (clamped == widget.index) return;
+    widget.pick(clamped);
+    if (scroll.hasClients) {
+      final target = ((clamped - 3) * widget.stride).clamp(
+        0.0,
+        scroll.position.maxScrollExtent,
+      );
+      if (AetherTheme.motionOf(context).reduceMotion) {
+        scroll.jumpTo(target);
+      } else {
+        unawaited(
+          scroll.animateTo(
+            target,
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      }
+    }
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final k = event.logicalKey;
+    if (k == LogicalKeyboardKey.arrowUp) {
+      _stepTo(widget.index - 1);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowDown) {
+      _stepTo(widget.index + 1);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.home) {
+      _stepTo(0);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.end) {
+      _stepTo(widget.count - 1);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.pageUp) {
+      _stepTo(widget.index - 5);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.pageDown) {
+      _stepTo(widget.index + 5);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
 
   @override
   void didChangeDependencies() {
@@ -1601,6 +1880,7 @@ class _Time extends State<_TimeColumn> {
 
   @override
   void dispose() {
+    _focus.dispose();
     timer?.cancel();
     _pillY.dispose();
     _grab.dispose();
@@ -1619,101 +1899,131 @@ class _Time extends State<_TimeColumn> {
           SizedBox(
             height: 28,
             child: Center(
-              child: Text(
-                widget.title,
-                style: Theme.of(context).textTheme.labelSmall,
-                overflow: TextOverflow.ellipsis,
+              child: ExcludeSemantics(
+                child: Text(
+                  widget.title,
+                  style: Theme.of(context).textTheme.labelSmall,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           ),
           Expanded(
-            child: RawGestureDetector(
-              gestures: {
-                EagerGestureRecognizer:
-                    GestureRecognizerFactoryWithHandlers<
-                      EagerGestureRecognizer
-                    >(EagerGestureRecognizer.new, (_) {}),
-              },
-              child: Listener(
-                key: ValueKey(widget.title),
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: (e) {
-                  if (pointer != null) return;
-                  pointer = e.pointer;
-                  if (scroll.hasClients) scroll.jumpTo(scroll.offset);
-                  _setDragging(true);
-                  scrub(e.localPosition.dy);
-                },
-                onPointerMove: (e) {
-                  if (e.pointer == pointer) scrub(e.localPosition.dy);
-                },
-                onPointerUp: (e) => stop(e.pointer),
-                onPointerCancel: (e) => stop(e.pointer),
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: CellHover(
-                    controller: _hover,
-                    scroll: scroll,
-                    count: widget.count,
-                    stride: widget.stride,
-                    hideOnSelected: true,
-                    selected: (i) => i == widget.index,
-                    borderRadius: BorderRadius.circular(shapes.sm),
-                    child: Stack(
-                      clipBehavior: Clip.hardEdge,
-                      children: [
-                        ListenableBuilder(
-                          listenable: Listenable.merge([scroll, _pillY, _grab]),
-                          builder: (_, _) {
-                            final offset = scroll.hasClients
-                                ? scroll.offset
-                                : 0.0;
-                            final top = _pillY.value - offset;
-                            return Positioned(
-                              left: 3,
-                              right: 3,
-                              top: top,
-                              height: widget.stride,
-                              child: IgnorePointer(
-                                child: Transform.scale(
-                                  scale: 1.0 + _grab.value * 0.10,
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: c.primaryContainer,
-                                      borderRadius: BorderRadius.circular(
-                                        shapes.sm,
+            child: Semantics(
+              container: true,
+              label: widget.title,
+              value: widget.label(widget.index),
+              increasedValue: widget.index + 1 < widget.count
+                  ? widget.label(widget.index + 1)
+                  : null,
+              decreasedValue: widget.index - 1 >= 0
+                  ? widget.label(widget.index - 1)
+                  : null,
+              onIncrease: widget.index + 1 < widget.count
+                  ? () => _stepTo(widget.index + 1)
+                  : null,
+              onDecrease: widget.index - 1 >= 0
+                  ? () => _stepTo(widget.index - 1)
+                  : null,
+              child: AetherFocusRing(
+                borderRadius: BorderRadius.circular(shapes.sm),
+                child: Focus(
+                  focusNode: _focus,
+                  onKeyEvent: _onKey,
+                  child: RawGestureDetector(
+                    gestures: {
+                      EagerGestureRecognizer:
+                          GestureRecognizerFactoryWithHandlers<
+                            EagerGestureRecognizer
+                          >(EagerGestureRecognizer.new, (_) {}),
+                    },
+                    child: Listener(
+                      key: ValueKey(widget.title),
+                      behavior: HitTestBehavior.opaque,
+                      onPointerDown: (e) {
+                        if (pointer != null) return;
+                        pointer = e.pointer;
+                        if (scroll.hasClients) scroll.jumpTo(scroll.offset);
+                        _setDragging(true);
+                        scrub(e.localPosition.dy);
+                      },
+                      onPointerMove: (e) {
+                        if (e.pointer == pointer) scrub(e.localPosition.dy);
+                      },
+                      onPointerUp: (e) => stop(e.pointer),
+                      onPointerCancel: (e) => stop(e.pointer),
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: CellHover(
+                          controller: _hover,
+                          scroll: scroll,
+                          count: widget.count,
+                          stride: widget.stride,
+                          hideOnSelected: true,
+                          selected: (i) => i == widget.index,
+                          borderRadius: BorderRadius.circular(shapes.sm),
+                          child: Stack(
+                            clipBehavior: Clip.hardEdge,
+                            children: [
+                              ListenableBuilder(
+                                listenable: Listenable.merge([
+                                  scroll,
+                                  _pillY,
+                                  _grab,
+                                ]),
+                                builder: (_, _) {
+                                  final offset = scroll.hasClients
+                                      ? scroll.offset
+                                      : 0.0;
+                                  final top = _pillY.value - offset;
+                                  return Positioned(
+                                    left: 3,
+                                    right: 3,
+                                    top: top,
+                                    height: widget.stride,
+                                    child: IgnorePointer(
+                                      child: Transform.scale(
+                                        scale: 1.0 + _grab.value * 0.10,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color: c.primaryContainer,
+                                            borderRadius: BorderRadius.circular(
+                                              shapes.sm,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                              ListView.builder(
+                                controller: scroll,
+                                physics: const ClampingScrollPhysics(),
+                                itemCount: widget.count,
+                                itemExtent: widget.stride,
+                                itemBuilder: (context, i) => Semantics(
+                                  selected: i == widget.index,
+                                  onTap: () => widget.pick(i),
+                                  child: Center(
+                                    child: Text(
+                                      widget.label(i),
+                                      style: TextStyle(
+                                        color: i == widget.index
+                                            ? c.onPrimaryContainer
+                                            : c.onSurface,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                            );
-                          },
-                        ),
-                        ListView.builder(
-                          controller: scroll,
-                          physics: const ClampingScrollPhysics(),
-                          itemCount: widget.count,
-                          itemExtent: widget.stride,
-                          itemBuilder: (context, i) => Semantics(
-                            selected: i == widget.index,
-                            onTap: () => widget.pick(i),
-                            child: Center(
-                              child: Text(
-                                widget.label(i),
-                                style: TextStyle(
-                                  color: i == widget.index
-                                      ? c.onPrimaryContainer
-                                      : c.onSurface,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ),
+                            ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -1746,7 +2056,28 @@ class _AmPmTrackState extends State<_AmPmTrack> {
     geometrySpec: _dtSpec(680, 0.72),
     opacitySpec: _dtSpec(1400, 0.90),
   );
+  final _focus = FocusNode();
   bool _dragging = false;
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final k = event.logicalKey;
+    if (k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.home) {
+      if (widget.selectedIndex != 0) widget.onPick(0);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.end) {
+      if (widget.selectedIndex != 1) widget.onPick(1);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.space ||
+        k == LogicalKeyboardKey.enter ||
+        k == LogicalKeyboardKey.numpadEnter) {
+      widget.onPick(widget.selectedIndex == 0 ? 1 : 0);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
 
   @override
   void didChangeDependencies() {
@@ -1777,6 +2108,7 @@ class _AmPmTrackState extends State<_AmPmTrack> {
 
   @override
   void dispose() {
+    _focus.dispose();
     _pillY.dispose();
     _grab.dispose();
     _hover.dispose();
@@ -1798,135 +2130,160 @@ class _AmPmTrackState extends State<_AmPmTrack> {
           SizedBox(
             height: 28,
             child: Center(
-              child: Text(
-                'Period',
-                style: Theme.of(context).textTheme.labelSmall,
-                overflow: TextOverflow.ellipsis,
+              child: ExcludeSemantics(
+                child: Text(
+                  'Period',
+                  style: Theme.of(context).textTheme.labelSmall,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           ),
-          AetherInteractiveSurface.hover(
-            cursor: SystemMouseCursors.click,
-            onHoverChanged: (hovered) {
-              if (hovered) {
-                _hover.pointerEnter();
-              } else {
-                _hover.pointerExit();
-              }
-            },
-            onPointerHover: (e) {
-              final idx = e.localPosition.dy < 34 ? 0 : 1;
-              _hover.hover(
-                idx,
-                Rect.fromLTWH(3, 3 + idx * _slotH, 42, _slotH),
-                radius: pillRadius,
-                selected: idx == widget.selectedIndex,
-              );
-            },
-            child: RawGestureDetector(
-              gestures: {
-                EagerGestureRecognizer:
-                    GestureRecognizerFactoryWithHandlers<
-                      EagerGestureRecognizer
-                    >(EagerGestureRecognizer.new, (_) {}),
-              },
-              child: Listener(
-                key: const ValueKey('Period'),
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: (e) {
-                  _setDragging(true);
-                  _pillY.animateTo(
-                    (e.localPosition.dy - 18.5).clamp(0.0, _slotH),
-                  );
-                  widget.onPick(e.localPosition.dy < 34 ? 0 : 1);
-                },
-                onPointerMove: (e) {
-                  if (!_dragging) return;
-                  _pillY.animateTo(
-                    (e.localPosition.dy - 18.5).clamp(0.0, _slotH),
-                  );
-                  final idx = e.localPosition.dy < 34 ? 0 : 1;
-                  if (idx != widget.selectedIndex) widget.onPick(idx);
-                },
-                onPointerUp: (e) {
-                  _setDragging(false);
-                  final idx = e.localPosition.dy < 34 ? 0 : 1;
-                  _pillY.animateTo(idx * _slotH);
-                  widget.onPick(idx);
-                },
-                onPointerCancel: (_) {
-                  _setDragging(false);
-                  _pillY.animateTo(widget.selectedIndex * _slotH);
-                },
-                child: Container(
-                  width: 48,
-                  height: 68,
-                  decoration: BoxDecoration(
-                    color: dark
-                        ? c.surfaceContainerLowest
-                        : c.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(shapes.sm),
-                    border: highContrast
-                        ? Border.all(color: c.outlineVariant, width: hairline)
-                        : null,
-                  ),
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: AetherHoverIndicatorLayer(
-                          controller: _hover,
-                          borderRadius: pillRadius,
+          Semantics(
+            container: true,
+            label: 'Period',
+            value: widget.selectedIndex == 0 ? 'AM' : 'PM',
+            increasedValue: widget.selectedIndex == 0 ? 'PM' : null,
+            decreasedValue: widget.selectedIndex == 1 ? 'AM' : null,
+            onIncrease: widget.selectedIndex == 0
+                ? () => widget.onPick(1)
+                : null,
+            onDecrease: widget.selectedIndex == 1
+                ? () => widget.onPick(0)
+                : null,
+            child: AetherFocusRing(
+              borderRadius: BorderRadius.circular(shapes.sm),
+              child: Focus(
+                focusNode: _focus,
+                onKeyEvent: _onKey,
+                child: AetherInteractiveSurface.hover(
+                  cursor: SystemMouseCursors.click,
+                  onHoverChanged: (hovered) {
+                    if (hovered) {
+                      _hover.pointerEnter();
+                    } else {
+                      _hover.pointerExit();
+                    }
+                  },
+                  onPointerHover: (e) {
+                    final idx = e.localPosition.dy < 34 ? 0 : 1;
+                    _hover.hover(
+                      idx,
+                      Rect.fromLTWH(3, 3 + idx * _slotH, 42, _slotH),
+                      radius: pillRadius,
+                      selected: idx == widget.selectedIndex,
+                    );
+                  },
+                  child: RawGestureDetector(
+                    gestures: {
+                      EagerGestureRecognizer:
+                          GestureRecognizerFactoryWithHandlers<
+                            EagerGestureRecognizer
+                          >(EagerGestureRecognizer.new, (_) {}),
+                    },
+                    child: Listener(
+                      key: const ValueKey('Period'),
+                      behavior: HitTestBehavior.opaque,
+                      onPointerDown: (e) {
+                        _setDragging(true);
+                        _pillY.animateTo(
+                          (e.localPosition.dy - 18.5).clamp(0.0, _slotH),
+                        );
+                        widget.onPick(e.localPosition.dy < 34 ? 0 : 1);
+                      },
+                      onPointerMove: (e) {
+                        if (!_dragging) return;
+                        _pillY.animateTo(
+                          (e.localPosition.dy - 18.5).clamp(0.0, _slotH),
+                        );
+                        final idx = e.localPosition.dy < 34 ? 0 : 1;
+                        if (idx != widget.selectedIndex) widget.onPick(idx);
+                      },
+                      onPointerUp: (e) {
+                        _setDragging(false);
+                        final idx = e.localPosition.dy < 34 ? 0 : 1;
+                        _pillY.animateTo(idx * _slotH);
+                        widget.onPick(idx);
+                      },
+                      onPointerCancel: (_) {
+                        _setDragging(false);
+                        _pillY.animateTo(widget.selectedIndex * _slotH);
+                      },
+                      child: Container(
+                        width: 48,
+                        height: 68,
+                        decoration: BoxDecoration(
+                          color: dark
+                              ? c.surfaceContainerLowest
+                              : c.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(shapes.sm),
+                          border: highContrast
+                              ? Border.all(
+                                  color: c.outlineVariant,
+                                  width: hairline,
+                                )
+                              : null,
                         ),
-                      ),
-                      ListenableBuilder(
-                        listenable: Listenable.merge([_pillY, _grab]),
-                        builder: (_, _) => Positioned(
-                          left: 3,
-                          top: 3 + _pillY.value,
-                          width: 42,
-                          height: _slotH,
-                          child: IgnorePointer(
-                            child: Transform.scale(
-                              scale: 1.0 + _grab.value * 0.10,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: c.primaryContainer,
-                                  borderRadius: pillRadius,
-                                  border: Border.all(
-                                    color: c.primary,
-                                    width: hairline,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: AetherHoverIndicatorLayer(
+                                controller: _hover,
+                                borderRadius: pillRadius,
+                              ),
+                            ),
+                            ListenableBuilder(
+                              listenable: Listenable.merge([_pillY, _grab]),
+                              builder: (_, _) => Positioned(
+                                left: 3,
+                                top: 3 + _pillY.value,
+                                width: 42,
+                                height: _slotH,
+                                child: IgnorePointer(
+                                  child: Transform.scale(
+                                    scale: 1.0 + _grab.value * 0.10,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: c.primaryContainer,
+                                        borderRadius: pillRadius,
+                                        border: Border.all(
+                                          color: c.primary,
+                                          width: hairline,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                      ),
-                      for (var i = 0; i < 2; i++)
-                        Positioned(
-                          left: 3,
-                          top: 3 + i * _slotH,
-                          width: 42,
-                          height: _slotH,
-                          child: Semantics(
-                            selected: i == widget.selectedIndex,
-                            onTap: () => widget.onPick(i),
-                            child: Center(
-                              child: Text(
-                                i == 0 ? 'AM' : 'PM',
-                                style: TextStyle(
-                                  color: i == widget.selectedIndex
-                                      ? c.onPrimaryContainer
-                                      : c.onSurface,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                            for (var i = 0; i < 2; i++)
+                              Positioned(
+                                left: 3,
+                                top: 3 + i * _slotH,
+                                width: 42,
+                                height: _slotH,
+                                child: Semantics(
+                                  selected: i == widget.selectedIndex,
+                                  onTap: () => widget.onPick(i),
+                                  child: Center(
+                                    child: Text(
+                                      i == 0 ? 'AM' : 'PM',
+                                      style: TextStyle(
+                                        color: i == widget.selectedIndex
+                                            ? c.onPrimaryContainer
+                                            : c.onSurface,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
+                          ],
                         ),
-                    ],
+                      ),
+                    ),
                   ),
                 ),
               ),
