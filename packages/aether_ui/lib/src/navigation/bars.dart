@@ -134,8 +134,10 @@ class AetherTopAppBar extends StatelessWidget {
                 if (inlineOpacity > 0.005)
                   LayoutId(
                     id: 2,
-                    child: Opacity(
-                      opacity: inlineOpacity,
+                    child: FadeTransition(
+                      opacity: AlwaysStoppedAnimation<double>(
+                        inlineOpacity.clamp(0.0, 1.0),
+                      ),
                       child: inlineHeadline,
                     ),
                   ),
@@ -149,8 +151,10 @@ class AetherTopAppBar extends StatelessWidget {
               bottom: 0,
               height: bandHeight,
               child: ClipRect(
-                child: Opacity(
-                  opacity: bandOpacity,
+                child: FadeTransition(
+                  opacity: AlwaysStoppedAnimation<double>(
+                    bandOpacity.clamp(0.0, 1.0),
+                  ),
                   child: OverflowBox(
                     minHeight: 0,
                     maxHeight: double.infinity,

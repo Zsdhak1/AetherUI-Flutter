@@ -191,8 +191,8 @@ class AetherFormField<T> extends FormField<T> {
                                ),
                              ),
                            Flexible(
-                             child: Opacity(
-                               opacity: clamped,
+                             child: FadeTransition(
+                               opacity: AlwaysStoppedAnimation<double>(clamped),
                                child: Transform.translate(
                                  offset: Offset(0, (1.0 - clamped) * 4.0),
                                  child: AetherText(
@@ -350,15 +350,18 @@ class AetherKbd extends StatelessWidget {
                         right: 0,
                         bottom: 0,
                         height: math.max(4.0, capH - 1),
-                        child: Opacity(
-                          opacity: active
-                              ? (dark ? 0.47 : 0.36)
-                              : (dark ? 0.72 : 0.35),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: active ? c.primary : inactiveBevelColor,
-                              borderRadius: radius,
-                            ),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: (active ? c.primary : inactiveBevelColor)
+                                .withValues(
+                                  alpha:
+                                      (active ? c.primary : inactiveBevelColor)
+                                          .a *
+                                      (active
+                                          ? (dark ? 0.47 : 0.36)
+                                          : (dark ? 0.72 : 0.35)),
+                                ),
+                            borderRadius: radius,
                           ),
                         ),
                       ),
@@ -394,13 +397,12 @@ class AetherKbd extends StatelessWidget {
                                   right: 2,
                                   bottom: line,
                                   height: line,
-                                  child: Opacity(
-                                    opacity: active ? 0.30 : 1.0,
-                                    child: ColoredBox(
-                                      color: active
-                                          ? c.primary
-                                          : inactiveLipColor,
-                                    ),
+                                  child: ColoredBox(
+                                    color: active
+                                        ? c.primary.withValues(
+                                            alpha: c.primary.a * 0.30,
+                                          )
+                                        : inactiveLipColor,
                                   ),
                                 ),
                                 Padding(

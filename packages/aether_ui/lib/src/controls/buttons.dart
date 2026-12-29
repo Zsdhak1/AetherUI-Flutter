@@ -230,18 +230,16 @@ Widget _buildCustomIcon(
   required Color color,
   required bool disabled,
 }) {
-  final resolvedColor = disabled && color.a < 1.0
-      ? color.withValues(alpha: 1.0)
+  final resolvedColor = disabled
+      ? (color.a < 1.0 ? color : color.withValues(alpha: 0.38))
       : color;
-  final disabledAlpha = color.a < 1.0 ? color.a : 0.38;
-  final themed = IconTheme.merge(
+  return IconTheme.merge(
     data: IconThemeData(size: size, color: resolvedColor, opacity: 1.0),
     child: SizedBox.square(
       dimension: size,
       child: Center(child: child),
     ),
   );
-  return disabled ? Opacity(opacity: disabledAlpha, child: themed) : themed;
 }
 
 void _scale(
@@ -603,8 +601,11 @@ class _ButtonState extends State<_ButtonSurface> with _Springs<_ButtonSurface> {
                   child: content,
                   builder: (_, child) => Transform.scale(
                     scale: _contentScale.value,
-                    child: Opacity(
-                      opacity: _contentOpacity.value.clamp(0.0, 1.0),
+                    child: FadeTransition(
+                      opacity: ListenableOpacityAnimation(
+                        _contentOpacity,
+                        () => _contentOpacity.value,
+                      ),
                       alwaysIncludeSemantics: true,
                       child: child,
                     ),
@@ -617,8 +618,8 @@ class _ButtonState extends State<_ButtonSurface> with _Springs<_ButtonSurface> {
                     if (!w.loading && op <= .01) return const SizedBox.shrink();
                     return Positioned.fill(
                       child: Center(
-                        child: Opacity(
-                          opacity: op,
+                        child: FadeTransition(
+                          opacity: AlwaysStoppedAnimation<double>(op),
                           child: Transform.scale(
                             scale: _spinnerScale.value,
                             child: _Busy(glyph, ink.fg),
@@ -1144,18 +1145,19 @@ class _ExpressiveState extends State<AetherExpressiveButton>
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      AnimatedBuilder(
-                        animation: Listenable.merge([pop, _iconOpacity]),
-                        builder: (_, _) => Opacity(
-                          opacity: _iconOpacity.value.clamp(0.0, 1.0),
-                          child: Transform.scale(
-                            scale: pop.value,
-                            child: AetherIcon(
-                              _icon(w),
-                              filled: true,
-                              color: ink.fg,
-                              size: glyph,
-                            ),
+                      FadeTransition(
+                        opacity: ListenableOpacityAnimation(
+                          _iconOpacity,
+                          () => _iconOpacity.value,
+                        ),
+                        child: MotionTransform(
+                          motion: pop,
+                          matrix: (s) => centeredMatrix(s, pop.value),
+                          child: AetherIcon(
+                            _icon(w),
+                            filled: true,
+                            color: ink.fg,
+                            size: glyph,
                           ),
                         ),
                       ),
@@ -1169,8 +1171,8 @@ class _ExpressiveState extends State<AetherExpressiveButton>
                           if (!w.loading && op <= .01) {
                             return const SizedBox.shrink();
                           }
-                          return Opacity(
-                            opacity: op,
+                          return FadeTransition(
+                            opacity: AlwaysStoppedAnimation<double>(op),
                             child: Transform.scale(
                               scale: _spinnerScale.value,
                               child: _Busy(glyph * .85, ink.fg),
@@ -1197,8 +1199,8 @@ class _ExpressiveState extends State<AetherExpressiveButton>
                       builder: (_, _) {
                         final op = _focusOpacity.value.clamp(0.0, 1.0);
                         if (op <= .005) return const SizedBox.shrink();
-                        return Opacity(
-                          opacity: op,
+                        return FadeTransition(
+                          opacity: AlwaysStoppedAnimation<double>(op),
                           child: AetherExpressiveShape(
                             shape: currentShape,
                             size: h + ringPad * 2,

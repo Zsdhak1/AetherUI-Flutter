@@ -390,8 +390,9 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
                                       }
                                       return IgnorePointer(
                                         ignoring: !clear,
-                                        child: Opacity(
-                                          opacity: v.clamp(0.0, 1.0),
+                                        child: FadeTransition(
+                                          opacity: clearSpring
+                                              .opacityAnimation(),
                                           child: Transform.scale(
                                             scale: math.max(0.0, v),
                                             child: child,
@@ -481,25 +482,24 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
                                                   bottom:
                                                       -expand -
                                                       3.0 * haloSpread,
-                                                  child: Opacity(
-                                                    opacity: haloOpacity,
-                                                    child: DecoratedBox(
-                                                      decoration: BoxDecoration(
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              bgR +
-                                                                  3.0 *
-                                                                      haloSpread,
+                                                  child: DecoratedBox(
+                                                    decoration: BoxDecoration(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            bgR +
+                                                                3.0 *
+                                                                    haloSpread,
+                                                          ),
+                                                      border: Border.all(
+                                                        width: 4,
+                                                        color: accent
+                                                            .withValues(
+                                                              alpha:
+                                                                  (dark
+                                                                      ? 0.26
+                                                                      : 0.18) *
+                                                                  haloOpacity,
                                                             ),
-                                                        border: Border.all(
-                                                          width: 4,
-                                                          color: accent
-                                                              .withValues(
-                                                                alpha: dark
-                                                                    ? 0.26
-                                                                    : 0.18,
-                                                              ),
-                                                        ),
                                                       ),
                                                     ),
                                                   ),

@@ -191,26 +191,27 @@ class _SplitState extends State<AetherSplitButton>
         angle.drive(AetherMotionTokens.splitChevron, v);
       },
       trigger: (_, open) {
+        final primaryFg = ink.fg.withValues(
+          alpha:
+              ink.fg.a * (w.loading ? 0.0 : (pressed.contains(0) ? .82 : 1.0)),
+        );
         final primaryContent = Stack(
           alignment: Alignment.center,
           children: [
-            Opacity(
-              opacity: w.loading ? 0 : (pressed.contains(0) ? .82 : 1),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 6,
-                children: [
-                  if (w.leadingIcon != null)
-                    AetherIcon(w.leadingIcon, size: glyph, color: ink.fg),
-                  AetherText(
-                    w.label,
-                    color: ink.fg,
-                    role: w.size == AetherControlSize.small
-                        ? AetherTypeRole.labelMedium
-                        : AetherTypeRole.labelLarge,
-                  ),
-                ],
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                if (w.leadingIcon != null)
+                  AetherIcon(w.leadingIcon, size: glyph, color: primaryFg),
+                AetherText(
+                  w.label,
+                  color: primaryFg,
+                  role: w.size == AetherControlSize.small
+                      ? AetherTypeRole.labelMedium
+                      : AetherTypeRole.labelLarge,
+                ),
+              ],
             ),
             if (w.loading) _Busy(glyph, ink.fg),
           ],
@@ -231,16 +232,18 @@ class _SplitState extends State<AetherSplitButton>
                 label: 'More options',
                 child: ListenableBuilder(
                   listenable: angle,
-                  builder: (_, _) => Opacity(
-                    opacity: w.loading ? .45 : (pressed.contains(1) ? .80 : 1),
-                    child: Transform.rotate(
-                      angle: math.pi * angle.value,
-                      child: AetherIcon(
-                        AetherIcons.expandMore,
-                        color: ink.fg,
-                        size: glyph,
-                      ),
+                  child: AetherIcon(
+                    AetherIcons.expandMore,
+                    color: ink.fg.withValues(
+                      alpha:
+                          ink.fg.a *
+                          (w.loading ? .45 : (pressed.contains(1) ? .80 : 1.0)),
                     ),
+                    size: glyph,
+                  ),
+                  builder: (_, child) => Transform.rotate(
+                    angle: math.pi * angle.value,
+                    child: child,
                   ),
                 ),
               ),
@@ -495,8 +498,8 @@ class _FabState extends State<_FabBody> with _Springs<_FabBody> {
                     child: Align(
                       widthFactor: width.value.clamp(0, 1),
                       alignment: Alignment.centerLeft,
-                      child: Opacity(
-                        opacity: ((width.value - .25) / .55).clamp(0, 1),
+                      child: FadeTransition(
+                        opacity: width.opacityAnimation((v) => (v - .25) / .55),
                         child: child,
                       ),
                     ),
@@ -721,8 +724,8 @@ class _FabMenuPillState extends State<_FabMenuPill> {
     const r = BorderRadius.all(Radius.circular(22));
     return IgnorePointer(
       ignoring: p < .1,
-      child: Opacity(
-        opacity: p.clamp(0.0, 1.0),
+      child: FadeTransition(
+        opacity: AlwaysStoppedAnimation<double>(p.clamp(0.0, 1.0)),
         child: Transform.scale(
           scale: .78 + .22 * p,
           alignment: Alignment.bottomRight,

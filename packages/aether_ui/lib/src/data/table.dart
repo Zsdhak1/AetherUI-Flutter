@@ -786,6 +786,7 @@ class _HeaderCellState<T> extends State<_HeaderCell<T>> {
     return SizedBox(
       width: widget.width,
       height: double.infinity,
+      // Static group-alpha over composite draggable header subtree.
       child: Opacity(
         opacity: widget.isDragging ? 0.55 : 1.0,
         child: Row(
@@ -952,15 +953,16 @@ class _ResizeHandleState extends State<_ResizeHandle> {
         onHorizontalDragCancel: () => setState(() => _pressed = false),
         child: SizedBox(
           width: 10,
-          child: Opacity(
-            opacity: active ? 1.0 : 0.7,
-            child: VerticalDivider(
-              width: 10,
-              thickness: active ? 2 : hairline,
-              indent: active ? 4 : 7,
-              endIndent: active ? 4 : 7,
-              color: active ? colors.primary : colors.outlineVariant,
-            ),
+          child: VerticalDivider(
+            width: 10,
+            thickness: active ? 2 : hairline,
+            indent: active ? 4 : 7,
+            endIndent: active ? 4 : 7,
+            color: active
+                ? colors.primary
+                : colors.outlineVariant.withValues(
+                    alpha: colors.outlineVariant.a * 0.7,
+                  ),
           ),
         ),
       ),

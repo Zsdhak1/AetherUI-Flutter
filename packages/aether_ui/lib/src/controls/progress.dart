@@ -734,8 +734,8 @@ class _BusyState extends State<AetherBusyIndicator>
         builder: (_, child) {
           final v = _showFactor.value.clamp(0.0, 1.0);
           if (v <= 0.001) return SizedBox.square(dimension: widget.size);
-          return Opacity(
-            opacity: v,
+          return FadeTransition(
+            opacity: AlwaysStoppedAnimation<double>(v),
             child: Transform.scale(scale: 0.84 + 0.16 * v, child: child),
           );
         },

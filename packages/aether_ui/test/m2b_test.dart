@@ -209,15 +209,16 @@ void main() {
     expect(q.visibleCount, 4);
     expect(find.text('notice 4'), findsNothing);
     double opacity() => t
-        .widget<Opacity>(
+        .widget<FadeTransition>(
           find
               .ancestor(
                 of: find.byType(AetherToastBanner).first,
-                matching: find.byType(Opacity),
+                matching: find.byType(FadeTransition),
               )
               .first,
         )
-        .opacity;
+        .opacity
+        .value;
     expect(opacity(), inExclusiveRange(0, 1));
     await t.pumpAndSettle();
     final y = t.getCenter(find.text('notice 0')).dy;

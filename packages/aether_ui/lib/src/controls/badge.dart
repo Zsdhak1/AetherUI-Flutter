@@ -141,21 +141,19 @@ class _BadgeState extends State<AetherBadge>
         math.max(.001, appear.value * bump.value * w.followScale),
         w.followOffset,
       ),
-      child: ListenableBuilder(
-        listenable: appear,
-        builder: (_, child) => Opacity(
-          opacity: (appear.value * 1.4).clamp(0.0, 1.0),
-          child: child,
-        ),
-        child: AetherSurfaceBox(
-          lab: lab,
-          borderRadius: badgeRadius,
-          fill: ink.base,
-          borderColor: w.bordered ? c.surface : null,
-          borderWidth: w.bordered ? 1.5 : 0,
-          borderStrokeAlign: BorderSide.strokeAlignOutside,
-          height: .5,
-          child: inner,
+      child: FadeTransition(
+        opacity: appear.opacityAnimation((v) => v * 1.4),
+        child: RepaintBoundary(
+          child: AetherSurfaceBox(
+            lab: lab,
+            borderRadius: badgeRadius,
+            fill: ink.base,
+            borderColor: w.bordered ? c.surface : null,
+            borderWidth: w.bordered ? 1.5 : 0,
+            borderStrokeAlign: BorderSide.strokeAlignOutside,
+            height: .5,
+            child: inner,
+          ),
         ),
       ),
     );

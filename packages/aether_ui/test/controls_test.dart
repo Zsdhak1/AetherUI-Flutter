@@ -720,14 +720,12 @@ void otherControls() {
           ),
         );
         double progress() {
-          final icon = find.descendant(
+          final op = find.descendant(
             of: find.byType(AetherTag),
-            matching: find.byType(AetherIcon),
+            matching: find.byType(FadeTransition),
           );
-          if (icon.evaluate().isEmpty) return 0;
-          final op = find.ancestor(of: icon, matching: find.byType(Opacity));
           if (op.evaluate().isEmpty) return 0;
-          return t.widget<Opacity>(op.first).opacity;
+          return t.widget<FadeTransition>(op.first).opacity.value;
         }
 
         expect(progress(), 0);
@@ -1250,20 +1248,22 @@ void otherControls() {
       expect(iconBtnEnabledTheme?.size, 16);
       expect(iconBtnEnabledTheme?.color, colors.onSurfaceVariant);
       expect(iconBtnDisabledTheme?.size, 20);
-      expect(iconBtnDisabledTheme?.color, colors.onSurfaceVariant);
+      expect(
+        iconBtnDisabledTheme?.color,
+        colors.onSurfaceVariant.withValues(alpha: 0.38),
+      );
       expect(btnTheme?.size, 18);
       expect(btnTheme?.color, colors.onPrimary);
 
-      // Disabled custom iconWidget is dimmed via Opacity(0.38) without double-dimming.
-      final disabledOpacity = t.widget<Opacity>(
-        find
-            .ancestor(
-              of: find.byKey(const ValueKey('ib-dis')),
-              matching: find.byType(Opacity),
-            )
-            .first,
+      // Disabled custom iconWidget is dimmed via IconThemeData color alpha
+      // without double-dimming or bare Opacity saveLayer.
+      expect(
+        find.ancestor(
+          of: find.byKey(const ValueKey('ib-dis')),
+          matching: find.byType(Opacity),
+        ),
+        findsNothing,
       );
-      expect(disabledOpacity.opacity, closeTo(0.38, 0.01));
       expect(
         t.getSize(find.byKey(const ValueKey('ib-en'))),
         const Size(16, 16),

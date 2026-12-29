@@ -379,7 +379,10 @@ void main() {
       await t.pump();
       final transform = t.widget<Transform>(key('calendarKick'));
       expect(transform.transform.getTranslation().x, closeTo(22, .01));
-      expect((transform.child! as Opacity).opacity, closeTo(.35, .01));
+      expect(
+        (transform.child! as FadeTransition).opacity.value,
+        closeTo(.35, .01),
+      );
       await t.pumpAndSettle();
       expect(d, DateTime(2024, 2, 29, 23, 55));
       await tap(t, find.text('February 2024'));

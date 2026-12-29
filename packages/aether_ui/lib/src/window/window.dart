@@ -347,6 +347,8 @@ class _TitleBarState extends State<AetherTitleBar> with WidgetsBindingObserver {
                   onDoubleTap: widget.onToggleMaximize,
                 ),
               ),
+              // Static group-alpha over arbitrary user-supplied leading, title,
+              // and trailing widgets when the window is inactive.
               Opacity(
                 opacity: widget.active ? 1.0 : 0.65,
                 child: Row(

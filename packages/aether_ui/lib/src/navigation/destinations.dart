@@ -142,8 +142,10 @@ class _Rail extends State<AetherNavigationRail> {
               Positioned(
                 left: ((innerW - 28) * 0.5).roundToDouble(),
                 top: 4,
-                child: Opacity(
-                  opacity: widget.collapsible ? labelOpacity : 1.0,
+                child: FadeTransition(
+                  opacity: AlwaysStoppedAnimation<double>(
+                    (widget.collapsible ? labelOpacity : 1.0).clamp(0.0, 1.0),
+                  ),
                   child: Container(
                     width: 28,
                     height: 28,
@@ -168,8 +170,10 @@ class _Rail extends State<AetherNavigationRail> {
                 top: 0,
                 bottom: 0,
                 width: math.max(0.0, toggleLeftLimit - titleX - 6),
-                child: Opacity(
-                  opacity: widget.collapsible ? labelOpacity : 1.0,
+                child: FadeTransition(
+                  opacity: AlwaysStoppedAnimation<double>(
+                    (widget.collapsible ? labelOpacity : 1.0).clamp(0.0, 1.0),
+                  ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,8 +312,14 @@ class _Rail extends State<AetherNavigationRail> {
                                               ),
                                               right: 8,
                                               bottom: 4,
-                                              child: Opacity(
-                                                opacity: labelOpacity * 0.85,
+                                              child: FadeTransition(
+                                                opacity:
+                                                    AlwaysStoppedAnimation<
+                                                      double
+                                                    >(
+                                                      (labelOpacity * 0.85)
+                                                          .clamp(0.0, 1.0),
+                                                    ),
                                                 child: Text(
                                                   widget.items[i].section!,
                                                   maxLines: 1,
@@ -328,8 +338,14 @@ class _Rail extends State<AetherNavigationRail> {
                                             ),
                                           if (1.0 - labelOpacity > 0.02)
                                             Center(
-                                              child: Opacity(
-                                                opacity: 1.0 - labelOpacity,
+                                              child: FadeTransition(
+                                                opacity:
+                                                    AlwaysStoppedAnimation<
+                                                      double
+                                                    >(
+                                                      (1.0 - labelOpacity)
+                                                          .clamp(0.0, 1.0),
+                                                    ),
                                                 child: SizedBox(
                                                   width: math.min(
                                                     20,
@@ -383,8 +399,16 @@ class _Rail extends State<AetherNavigationRail> {
                                           ),
                                           if (p > .22)
                                             Expanded(
-                                              child: Opacity(
-                                                opacity: labelOpacity,
+                                              child: FadeTransition(
+                                                opacity:
+                                                    AlwaysStoppedAnimation<
+                                                      double
+                                                    >(
+                                                      labelOpacity.clamp(
+                                                        0.0,
+                                                        1.0,
+                                                      ),
+                                                    ),
                                                 child: Text(
                                                   item.label,
                                                   maxLines: 1,
@@ -785,13 +809,14 @@ class _TabButtonState extends State<AetherTabButton> {
     final showModifiedDot = widget.modified && !showCloseIcon;
     final stateBase = isSelected ? accent : c.onSurface;
 
-    final inner = ListenableBuilder(
-      listenable: Listenable.merge([_pressSpring, _opacity, _fgColor]),
-      builder: (_, _) => Opacity(
-        opacity: _opacity.value.clamp(0.0, 1.0),
-        child: Transform.scale(
-          scale: _pressSpring.value,
-          child: Row(
+    final inner = FadeTransition(
+      opacity: ListenableOpacityAnimation(_opacity, () => _opacity.value),
+      child: MotionTransform(
+        motion: _pressSpring,
+        matrix: (s) => centeredMatrix(s, _pressSpring.value),
+        child: ListenableBuilder(
+          listenable: _fgColor,
+          builder: (_, _) => Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (widget.icon != null) ...[
@@ -832,8 +857,8 @@ class _TabButtonState extends State<AetherTabButton> {
                     alignment: Alignment.center,
                     children: [
                       if (isClosable)
-                        Opacity(
-                          opacity: showCloseIcon ? 1.0 : 0.0,
+                        Visibility.maintain(
+                          visible: showCloseIcon,
                           child: IgnorePointer(
                             ignoring: !showCloseIcon,
                             child: DecoratedBox(

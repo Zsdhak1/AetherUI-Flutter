@@ -373,8 +373,10 @@ class _ChoiceState extends State<_Choice> with _Springs<_Choice> {
                               if (opacity <= .005) {
                                 return const SizedBox.shrink();
                               }
-                              return Opacity(
-                                opacity: opacity,
+                              return FadeTransition(
+                                opacity: AlwaysStoppedAnimation<double>(
+                                  opacity,
+                                ),
                                 child: Transform.scale(
                                   scale: .45 + .55 * progress,
                                   child: Center(
@@ -765,13 +767,14 @@ class _SwitchState extends State<AetherSwitch> with _Springs<AetherSwitch> {
                           child: Center(
                             child: w.loading
                                 ? _Busy(math.max(8, base - 8), iconColor)
-                                : Opacity(
-                                    opacity: visuallyEnabled ? 1.0 : .55,
-                                    child: AetherIcon(
-                                      icon,
-                                      size: math.max(10, base - 6),
-                                      color: iconColor,
-                                    ),
+                                : AetherIcon(
+                                    icon,
+                                    size: math.max(10, base - 6),
+                                    color: visuallyEnabled
+                                        ? iconColor
+                                        : iconColor.withValues(
+                                            alpha: iconColor.a * .55,
+                                          ),
                                   ),
                           ),
                         ),

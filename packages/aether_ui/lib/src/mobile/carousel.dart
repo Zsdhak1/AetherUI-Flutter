@@ -198,60 +198,64 @@ class _Carousel extends State<AetherCarousel> {
                     widget.onChanged?.call(i);
                   },
                   itemCount: count,
-                  itemBuilder: (_, i) => ListenableBuilder(
-                    listenable: pages,
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: horizontal ? widget.peekWidth : 0,
-                        vertical: horizontal ? 0 : widget.peekWidth,
+                  itemBuilder: (_, i) => FadeTransition(
+                    opacity: ListenableOpacityAnimation(
+                      pages,
+                      () => 1 - .26 * (_page(pages) - i).abs().clamp(0.0, 1.0),
+                    ),
+                    child: MotionTransform(
+                      motion: pages,
+                      matrix: (s) => centeredMatrix(
+                        s,
+                        1 - .06 * (_page(pages) - i).abs().clamp(0.0, 1.0),
                       ),
-                      child: MouseRegion(
-                        cursor: i != _currentIndex
-                            ? SystemMouseCursors.click
-                            : SystemMouseCursors.basic,
-                        onEnter: (_) => setState(() => _hoveredSlide = i),
-                        onExit: (_) {
-                          if (_hoveredSlide == i) {
-                            setState(() {
-                              _hoveredSlide = -1;
-                              if (_pressedSlide == i) _pressedSlide = -1;
-                            });
-                          }
-                        },
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          onTapDown: i != _currentIndex
-                              ? (_) => setState(() => _pressedSlide = i)
-                              : null,
-                          onTapUp: i != _currentIndex
-                              ? (_) => setState(() => _pressedSlide = -1)
-                              : null,
-                          onTapCancel: i != _currentIndex
-                              ? () => setState(() => _pressedSlide = -1)
-                              : null,
-                          onTap: i != _currentIndex
-                              ? () => _goTo(i, reduceMotion: reduce)
-                              : null,
-                          child: _MobileTimedStateLayer(
-                            hovered: _hoveredSlide == i && i != _currentIndex,
-                            pressed: _pressedSlide == i && i != _currentIndex,
-                            color: colors.onSurface,
-                            borderRadius: BorderRadius.circular(18),
-                            child: widget.children[i],
+                      child: RepaintBoundary(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: horizontal ? widget.peekWidth : 0,
+                            vertical: horizontal ? 0 : widget.peekWidth,
+                          ),
+                          child: MouseRegion(
+                            cursor: i != _currentIndex
+                                ? SystemMouseCursors.click
+                                : SystemMouseCursors.basic,
+                            onEnter: (_) => setState(() => _hoveredSlide = i),
+                            onExit: (_) {
+                              if (_hoveredSlide == i) {
+                                setState(() {
+                                  _hoveredSlide = -1;
+                                  if (_pressedSlide == i) _pressedSlide = -1;
+                                });
+                              }
+                            },
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.translucent,
+                              onTapDown: i != _currentIndex
+                                  ? (_) => setState(() => _pressedSlide = i)
+                                  : null,
+                              onTapUp: i != _currentIndex
+                                  ? (_) => setState(() => _pressedSlide = -1)
+                                  : null,
+                              onTapCancel: i != _currentIndex
+                                  ? () => setState(() => _pressedSlide = -1)
+                                  : null,
+                              onTap: i != _currentIndex
+                                  ? () => _goTo(i, reduceMotion: reduce)
+                                  : null,
+                              child: _MobileTimedStateLayer(
+                                hovered:
+                                    _hoveredSlide == i && i != _currentIndex,
+                                pressed:
+                                    _pressedSlide == i && i != _currentIndex,
+                                color: colors.onSurface,
+                                borderRadius: BorderRadius.circular(18),
+                                child: widget.children[i],
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                    builder: (_, child) {
-                      final d = (_page(pages) - i).abs().clamp(0.0, 1.0);
-                      return Opacity(
-                        opacity: 1 - .26 * d,
-                        child: Transform.scale(
-                          scale: 1 - .06 * d,
-                          child: child,
-                        ),
-                      );
-                    },
                   ),
                 ),
                 if (arrows)

@@ -405,45 +405,52 @@ class _Refresh extends State<AetherPullToRefresh> {
                       right: 0,
                       child: IgnorePointer(
                         child: Center(
-                          child: Opacity(
-                            opacity: pillOpacity,
-                            child: Transform.scale(
-                              scale: _pillScale.value,
-                              child: AetherElevationShadow(
-                                elevation: 3,
-                                borderRadius: BorderRadius.circular(19),
-                                child: Container(
-                                  width: 38,
-                                  height: 38,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: colors.surfaceContainerHigh,
-                                    border: theme.contrastLevel >= 0.8
-                                        ? Border.all(
-                                            color: (_armed || refreshing)
-                                                ? colors.primary
-                                                : colors.outlineVariant,
-                                            width: hairline,
-                                          )
-                                        : null,
-                                  ),
-                                  child: Center(
-                                    child: refreshing
-                                        ? AetherBusyIndicator(
-                                            size: 20,
-                                            running: refreshing && active,
-                                          )
-                                        : Transform.rotate(
-                                            angle:
-                                                progress * 300 * math.pi / 180,
-                                            child: AetherIcon(
-                                              AetherIcons.refresh,
-                                              size: 19,
-                                              color: _armed
+                          child: FadeTransition(
+                            opacity: AlwaysStoppedAnimation<double>(
+                              pillOpacity,
+                            ),
+                            child: RepaintBoundary(
+                              child: Transform.scale(
+                                scale: _pillScale.value,
+                                child: AetherElevationShadow(
+                                  elevation: 3,
+                                  borderRadius: BorderRadius.circular(19),
+                                  child: Container(
+                                    width: 38,
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: colors.surfaceContainerHigh,
+                                      border: theme.contrastLevel >= 0.8
+                                          ? Border.all(
+                                              color: (_armed || refreshing)
                                                   ? colors.primary
-                                                  : colors.onSurfaceVariant,
+                                                  : colors.outlineVariant,
+                                              width: hairline,
+                                            )
+                                          : null,
+                                    ),
+                                    child: Center(
+                                      child: refreshing
+                                          ? AetherBusyIndicator(
+                                              size: 20,
+                                              running: refreshing && active,
+                                            )
+                                          : Transform.rotate(
+                                              angle:
+                                                  progress *
+                                                  300 *
+                                                  math.pi /
+                                                  180,
+                                              child: AetherIcon(
+                                                AetherIcons.refresh,
+                                                size: 19,
+                                                color: _armed
+                                                    ? colors.primary
+                                                    : colors.onSurfaceVariant,
+                                              ),
                                             ),
-                                          ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -633,8 +640,12 @@ class _Wheel extends State<AetherWheelPicker> {
                                 borderRadius: BorderRadius.circular(
                                   math.max(6, radius - 3),
                                 ),
-                                child: Opacity(
-                                  opacity: math.max(.28, 1 - .34 * distance),
+                                child: FadeTransition(
+                                  opacity: AlwaysStoppedAnimation<double>(
+                                    math
+                                        .max(.28, 1 - .34 * distance)
+                                        .clamp(0.0, 1.0),
+                                  ),
                                   child: Transform.scale(
                                     scale: math.max(.84, 1 - .08 * distance),
                                     child: Center(

@@ -560,14 +560,15 @@ class _CommandRowState extends State<_CommandRow>
                           ),
                           if (item.subtitle.isNotEmpty)
                             Flexible(
-                              child: Opacity(
-                                opacity: widget.selected ? 0.85 : 1.0,
-                                child: Text(
-                                  item.subtitle,
-                                  style: t.bodySmall?.copyWith(color: subFg),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                              child: Text(
+                                item.subtitle,
+                                style: t.bodySmall?.copyWith(
+                                  color: widget.selected
+                                      ? subFg.withValues(alpha: subFg.a * 0.85)
+                                      : subFg,
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                         ],

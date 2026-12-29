@@ -329,15 +329,12 @@ class _DrawerState extends State<AetherDrawer> {
             children: [
               _buildHeader(context, c, control),
               Expanded(
-                child: ListenableBuilder(
-                  listenable: p,
-                  child: widget.drawer,
-                  builder: (_, child) => Opacity(
-                    opacity: reduced
-                        ? 1.0
-                        : ((p.value - 0.15) / 0.85).clamp(0.0, 1.0),
-                    child: child,
+                child: FadeTransition(
+                  opacity: ListenableOpacityAnimation(
+                    p,
+                    () => reduced ? 1.0 : (p.value - 0.15) / 0.85,
                   ),
+                  child: RepaintBoundary(child: widget.drawer),
                 ),
               ),
               if (widget.footer != null)
@@ -950,15 +947,16 @@ class _SidePanelState extends State<AetherSidePanel> {
           : panelBody;
       return Padding(
         padding: margin,
-        child: ListenableBuilder(
-          listenable: _spring,
-          child: interactive,
-          builder: (_, child) => Opacity(
-            opacity: (_spring.value / 0.25).clamp(0.0, 1.0),
-            child: Transform.translate(
-              offset: Offset(sign * slideDistance * (1 - _spring.value), 0),
-              child: child,
+        child: FadeTransition(
+          opacity: _spring.opacityAnimation((v) => v / 0.25),
+          child: MotionTransform(
+            motion: _spring,
+            matrix: (_) => Matrix4.translationValues(
+              sign * slideDistance * (1 - _spring.value),
+              0,
+              0,
             ),
+            child: interactive,
           ),
         ),
       );
@@ -1701,8 +1699,10 @@ class _SplitHandleState extends State<_SplitHandle> {
         child: SizedBox(
           width: horizontal ? widget.slotExtent : null,
           height: horizontal ? null : widget.slotExtent,
-          child: Opacity(
-            opacity: widget.opacityFactor,
+          child: FadeTransition(
+            opacity: AlwaysStoppedAnimation<double>(
+              widget.opacityFactor.clamp(0.0, 1.0),
+            ),
             child: LayoutBuilder(
               builder: (_, box) {
                 final cross = horizontal ? box.maxHeight : box.maxWidth;

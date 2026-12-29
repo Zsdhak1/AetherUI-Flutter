@@ -280,18 +280,22 @@ class _ListItemState extends State<AetherListItem>
                                   alignment: Alignment.centerLeft,
                                   child: Padding(
                                     padding: const EdgeInsets.only(left: 3),
-                                    child: Opacity(
-                                      opacity: _indicator.value.clamp(0.0, 1.0),
-                                      child: Transform.scale(
-                                        scale: _indicator.value,
-                                        child: Container(
-                                          width: 3,
-                                          height: 18,
-                                          decoration: BoxDecoration(
-                                            color: toneAccent,
-                                            borderRadius: BorderRadius.circular(
-                                              1.5,
-                                            ),
+                                    child: Transform.scale(
+                                      scale: _indicator.value,
+                                      child: Container(
+                                        width: 3,
+                                        height: 18,
+                                        decoration: BoxDecoration(
+                                          color: toneAccent.withValues(
+                                            alpha:
+                                                toneAccent.a *
+                                                _indicator.value.clamp(
+                                                  0.0,
+                                                  1.0,
+                                                ),
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            1.5,
                                           ),
                                         ),
                                       ),
@@ -777,17 +781,23 @@ class _ExpanderState extends State<AetherExpander>
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Opacity(
-                    opacity: (openFrac * 2.0).clamp(0.0, 1.0),
+                  FadeTransition(
+                    opacity: AlwaysStoppedAnimation<double>(
+                      (openFrac * 2.0).clamp(0.0, 1.0),
+                    ),
                     child: const AetherDivider(),
                   ),
                   ClipRect(
                     child: Align(
                       alignment: Alignment.topCenter,
                       heightFactor: math.max(0, height.value),
-                      child: Opacity(
-                        opacity: (openFrac * 1.35).clamp(0.0, 1.0),
-                        child: ExcludeFocus(excluding: !open, child: child!),
+                      child: FadeTransition(
+                        opacity: AlwaysStoppedAnimation<double>(
+                          (openFrac * 1.35).clamp(0.0, 1.0),
+                        ),
+                        child: RepaintBoundary(
+                          child: ExcludeFocus(excluding: !open, child: child!),
+                        ),
                       ),
                     ),
                   ),
@@ -1023,18 +1033,15 @@ class _ViewState extends State<AetherScrollView> {
                         left: 0,
                         right: 0,
                         height: 22,
-                        child: Opacity(
-                          opacity: topA,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  fadeColor,
-                                  fadeColor.withValues(alpha: 0),
-                                ],
-                              ),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                fadeColor.withValues(alpha: fadeColor.a * topA),
+                                fadeColor.withValues(alpha: 0),
+                              ],
                             ),
                           ),
                         ),
@@ -1045,18 +1052,15 @@ class _ViewState extends State<AetherScrollView> {
                         left: 0,
                         right: 0,
                         height: 22,
-                        child: Opacity(
-                          opacity: botA,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  fadeColor.withValues(alpha: 0),
-                                  fadeColor,
-                                ],
-                              ),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                fadeColor.withValues(alpha: 0),
+                                fadeColor.withValues(alpha: fadeColor.a * botA),
+                              ],
                             ),
                           ),
                         ),

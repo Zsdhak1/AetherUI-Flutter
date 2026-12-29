@@ -86,8 +86,23 @@ class AetherMorphingPopup extends StatelessWidget {
     final lab = AetherSurfaceLab.maybeOf(context);
     final colors = AetherTheme.colorsOf(context),
         shapes = AetherTheme.shapesOf(context);
+    final springs = Listenable.merge([entry.width, entry.height]);
+    final surfaceOpacityAnim = ListenableOpacityAnimation(
+      springs,
+      () => morphEnabled ? math.max(widthProgress, heightProgress) / .24 : 1.0,
+    );
+    final contentOpacityAnim = ListenableOpacityAnimation(
+      springs,
+      () => morphEnabled
+          ? (widthProgress * .55 + heightProgress * .45 - .10) /
+                (kind == AetherPopupKind.comboBox ||
+                        kind == AetherPopupKind.commandPalette
+                    ? .40
+                    : .42)
+          : 1.0,
+    );
     return ListenableBuilder(
-      listenable: Listenable.merge([entry.width, entry.height]),
+      listenable: springs,
       child: RepaintBoundary(child: child),
       builder: (_, body) {
         final w = widthProgress,
@@ -95,7 +110,6 @@ class AetherMorphingPopup extends StatelessWidget {
             wClamped = w.clamp(0.0, 1.0),
             hClamped = h.clamp(0.0, 1.0),
             menu = kind == AetherPopupKind.menu,
-            combo = kind == AetherPopupKind.comboBox,
             palette = kind == AetherPopupKind.commandPalette,
             popover = kind == AetherPopupKind.popover;
         final edge = arrowState?.edge ?? resolvedEdge;
@@ -124,10 +138,6 @@ class AetherMorphingPopup extends StatelessWidget {
         );
         final surfaceOpacity = morphEnabled
             ? (math.max(w, h) / .24).clamp(0.0, 1.0)
-            : 1.0;
-        final contentOpacity = morphEnabled
-            ? ((w * .55 + h * .45 - .10) / (combo || palette ? .40 : .42))
-                  .clamp(0.0, 1.0)
             : 1.0;
         final arrowOpacity = morphEnabled
             ? ((math.min(wClamped, hClamped) - .30) / .40).clamp(0.0, 1.0)
@@ -193,18 +203,20 @@ class AetherMorphingPopup extends StatelessWidget {
                           ),
                         Positioned.fromRect(
                           rect: rect,
-                          child: Opacity(
-                            opacity: surfaceOpacity,
-                            child: AetherSurfaceBox(
-                              lab: lab,
-                              origin: rect.topLeft,
-                              borderRadius: radius,
-                              fill: colors.surfaceContainerHigh,
-                              borderColor: colors.outlineVariant,
-                              borderWidth: 1,
-                              elevation: elevation,
-                              height: 1.6,
-                              travel: h - 1,
+                          child: FadeTransition(
+                            opacity: surfaceOpacityAnim,
+                            child: RepaintBoundary(
+                              child: AetherSurfaceBox(
+                                lab: lab,
+                                origin: rect.topLeft,
+                                borderRadius: radius,
+                                fill: colors.surfaceContainerHigh,
+                                borderColor: colors.outlineVariant,
+                                borderWidth: 1,
+                                elevation: elevation,
+                                height: 1.6,
+                                travel: h - 1,
+                              ),
                             ),
                           ),
                         ),
@@ -231,8 +243,8 @@ class AetherMorphingPopup extends StatelessWidget {
               clipper: clip,
               child: Listener(
                 behavior: HitTestBehavior.opaque,
-                child: Opacity(
-                  opacity: contentOpacity,
+                child: FadeTransition(
+                  opacity: contentOpacityAnim,
                   child: Transform.translate(
                     offset: drift,
                     child: Transform.scale(

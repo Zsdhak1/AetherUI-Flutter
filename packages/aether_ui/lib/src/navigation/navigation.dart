@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../aether_ui.dart';
 import '../../surface_lab.dart';
 import '../core/motion_effects.dart';
+import '../interaction/magnetic.dart';
+import '../motion/opacity_animation.dart';
 
 part 'strip.dart';
 part 'destinations.dart';

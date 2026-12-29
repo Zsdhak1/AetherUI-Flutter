@@ -756,14 +756,16 @@ Widget _buildMenuIconWidget(
   required Color color,
   required bool disabled,
 }) {
-  final themed = IconTheme.merge(
-    data: IconThemeData(size: size, color: color, opacity: 1.0),
+  final resolvedColor = disabled
+      ? color.withValues(alpha: color.a * 0.38)
+      : color;
+  return IconTheme.merge(
+    data: IconThemeData(size: size, color: resolvedColor, opacity: 1.0),
     child: SizedBox.square(
       dimension: size,
       child: Center(child: child),
     ),
   );
-  return disabled ? Opacity(opacity: 0.38, child: themed) : themed;
 }
 
 class _Check extends StatefulWidget {
@@ -802,16 +804,13 @@ class _CheckState extends State<_Check> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: scale,
-      child: AetherIcon(AetherIcons.check, size: 18, color: widget.color),
-      builder: (_, child) {
-        final v = scale.value;
-        return Opacity(
-          opacity: v.clamp(0.0, 1.0),
-          child: Transform.scale(scale: 0.45 + 0.55 * v, child: child),
-        );
-      },
+    return FadeTransition(
+      opacity: scale.opacityAnimation(),
+      child: MotionTransform(
+        motion: scale,
+        matrix: (s) => centeredMatrix(s, 0.45 + 0.55 * scale.value),
+        child: AetherIcon(AetherIcons.check, size: 18, color: widget.color),
+      ),
     );
   }
 }
