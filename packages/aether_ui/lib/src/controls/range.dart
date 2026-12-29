@@ -194,6 +194,92 @@ class _RangeState extends State<AetherRangeSlider>
     builder: (context, keyboard, _) => _buildRange(context, keyboard),
   );
 
+  void _syncHalos(bool enabled, bool firstDown, bool secondDown) {
+    final h1Target = !enabled
+        ? 0.0
+        : (firstDown ? .12 : (firstHover ? .08 : 0.0));
+    final h2Target = !enabled
+        ? 0.0
+        : (secondDown ? .12 : (secondHover ? .08 : 0.0));
+    if (!_halosPrimed) {
+      _halosPrimed = true;
+      _firstHalo.snapTo(h1Target);
+      _secondHalo.snapTo(h2Target);
+    } else {
+      _firstHalo.animateTo(
+        h1Target,
+        duration: Duration(milliseconds: firstDown ? 60 : 120),
+      );
+      _secondHalo.animateTo(
+        h2Target,
+        duration: Duration(milliseconds: secondDown ? 60 : 120),
+      );
+    }
+  }
+
+  void _moveHandle(double dx, double travel) {
+    if (ambiguous) {
+      if (dx == origin) return;
+      setState(() {
+        upper = dx > origin;
+        lastActiveHandle = upper ? 1 : 0;
+        ambiguous = false;
+      });
+    }
+    change(upper, widget.min + span * (dx - thumbSize / 2) / travel);
+  }
+
+  void _onPointerDown(PointerDownEvent e, double travel) {
+    if (pointer != null || e.buttons != kPrimaryButton) return;
+    origin = e.localPosition.dx;
+    final mid = thumbSize / 2 + travel * (a.value + b.value) / 2;
+    final nextAmbiguous =
+        (origin - mid).abs() < .5 &&
+        (a.value - b.value).abs() * travel < thumbSize;
+    final nextUpper = origin > mid;
+    setState(() {
+      pointer = e.pointer;
+      ambiguous = nextAmbiguous;
+      upper = nextUpper;
+      if (!nextAmbiguous) lastActiveHandle = nextUpper ? 1 : 0;
+    });
+    (nextUpper ? _secondFocus : _firstFocus).requestFocus();
+    _moveHandle(origin, travel);
+  }
+
+  void _onPointerRelease(PointerEvent e) {
+    if (e.pointer == pointer) setState(() => pointer = null);
+  }
+
+  void _onPointerSignal(PointerSignalEvent e, bool enabled) {
+    if (e is PointerScrollEvent && enabled && (firstFocused || secondFocused)) {
+      final delta = e.scrollDelta.dy != 0 ? e.scrollDelta.dy : e.scrollDelta.dx;
+      final step = widget.divisions != null
+          ? span / widget.divisions!
+          : span * .02;
+      if (delta == 0 || step <= 0) return;
+      final targetSecond =
+          secondHover || (lastActiveHandle == 1 && !firstHover);
+      final current = targetSecond ? high : low;
+      GestureBinding.instance.pointerSignalResolver.register(
+        e,
+        (_) => change(targetSecond, current - delta.sign * step),
+      );
+    }
+  }
+
+  void _onHandleFocusChanged(bool right, bool val) {
+    if (!mounted) return;
+    setState(() {
+      if (right) {
+        secondFocused = val;
+      } else {
+        firstFocused = val;
+      }
+      if (val) lastActiveHandle = right ? 1 : 0;
+    });
+  }
+
   Widget _buildRange(BuildContext context, bool keyboard) {
     final w = widget,
         c = AetherTheme.colorsOf(context),
@@ -237,26 +323,7 @@ class _RangeState extends State<AetherRangeSlider>
     b.drive(posPair, secondDown, ratio(high));
     firstPress.drive(AetherMotionTokens.sliderBloom, firstDown);
     secondPress.drive(AetherMotionTokens.sliderBloom, secondDown);
-    final h1Target = !enabled
-        ? 0.0
-        : (firstDown ? .12 : (firstHover ? .08 : 0.0));
-    final h2Target = !enabled
-        ? 0.0
-        : (secondDown ? .12 : (secondHover ? .08 : 0.0));
-    if (!_halosPrimed) {
-      _halosPrimed = true;
-      _firstHalo.snapTo(h1Target);
-      _secondHalo.snapTo(h2Target);
-    } else {
-      _firstHalo.animateTo(
-        h1Target,
-        duration: Duration(milliseconds: firstDown ? 60 : 120),
-      );
-      _secondHalo.animateTo(
-        h2Target,
-        duration: Duration(milliseconds: secondDown ? 60 : 120),
-      );
-    }
+    _syncHalos(enabled, firstDown, secondDown);
     final tickCount = w.showTicks && w.divisions != null && w.divisions! > 0
         ? math.min(25, w.divisions! + 1)
         : 0;
@@ -266,22 +333,6 @@ class _RangeState extends State<AetherRangeSlider>
       builder: (_, constraints) {
         final width = constraints.constrainWidth(220),
             travel = math.max(1.0, width - thumbSize);
-        void move(double dx) {
-          if (ambiguous) {
-            if (dx == origin) return;
-            setState(() {
-              upper = dx > origin;
-              lastActiveHandle = upper ? 1 : 0;
-              ambiguous = false;
-            });
-          }
-          change(upper, w.min + span * (dx - thumbSize / 2) / travel);
-        }
-
-        void release(PointerEvent e) {
-          if (e.pointer == pointer) setState(() => pointer = null);
-        }
-
         return MouseRegion(
           cursor: enabled
               ? (down ? SystemMouseCursors.grabbing : SystemMouseCursors.click)
@@ -300,52 +351,14 @@ class _RangeState extends State<AetherRangeSlider>
           },
           child: Listener(
             behavior: HitTestBehavior.opaque,
-            onPointerDown: !enabled
-                ? null
-                : (e) {
-                    if (pointer != null || e.buttons != kPrimaryButton) return;
-                    origin = e.localPosition.dx;
-                    final mid =
-                        thumbSize / 2 + travel * (a.value + b.value) / 2;
-                    final nextAmbiguous =
-                        (origin - mid).abs() < .5 &&
-                        (a.value - b.value).abs() * travel < thumbSize;
-                    final nextUpper = origin > mid;
-                    setState(() {
-                      pointer = e.pointer;
-                      ambiguous = nextAmbiguous;
-                      upper = nextUpper;
-                      if (!nextAmbiguous) lastActiveHandle = nextUpper ? 1 : 0;
-                    });
-                    (nextUpper ? _secondFocus : _firstFocus).requestFocus();
-                    move(origin);
-                  },
-            onPointerUp: release,
-            onPointerCancel: release,
+            onPointerDown: !enabled ? null : (e) => _onPointerDown(e, travel),
+            onPointerUp: _onPointerRelease,
+            onPointerCancel: _onPointerRelease,
             onPointerMove: (e) {
-              if (e.pointer == pointer) move(e.localPosition.dx);
+              if (e.pointer == pointer) _moveHandle(e.localPosition.dx, travel);
               _updateHover(e.localPosition, width, controlHeight, suppressed);
             },
-            onPointerSignal: (e) {
-              if (e is PointerScrollEvent &&
-                  enabled &&
-                  (firstFocused || secondFocused)) {
-                final delta = e.scrollDelta.dy != 0
-                    ? e.scrollDelta.dy
-                    : e.scrollDelta.dx;
-                final step = w.divisions != null
-                    ? span / w.divisions!
-                    : span * .02;
-                if (delta == 0 || step <= 0) return;
-                final targetSecond =
-                    secondHover || (lastActiveHandle == 1 && !firstHover);
-                final current = targetSecond ? high : low;
-                GestureBinding.instance.pointerSignalResolver.register(
-                  e,
-                  (_) => change(targetSecond, current - delta.sign * step),
-                );
-              }
-            },
+            onPointerSignal: (e) => _onPointerSignal(e, enabled),
             child: RangeTrackSurface(
               width: width,
               travel: travel,
@@ -393,18 +406,7 @@ class _RangeState extends State<AetherRangeSlider>
               firstFocus: _firstFocus,
               secondFocus: _secondFocus,
               formatValue: fmt,
-              onFocusChanged: (right, val) {
-                if (mounted) {
-                  setState(() {
-                    if (right) {
-                      secondFocused = val;
-                    } else {
-                      firstFocused = val;
-                    }
-                    if (val) lastActiveHandle = right ? 1 : 0;
-                  });
-                }
-              },
+              onFocusChanged: _onHandleFocusChanged,
               onStep: (right, n) =>
                   change(right, (right ? high : low) + n * wheelStep),
             ),

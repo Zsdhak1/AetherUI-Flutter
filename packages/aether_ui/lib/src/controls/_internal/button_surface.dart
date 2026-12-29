@@ -268,23 +268,33 @@ class _ButtonState extends State<ControlButtonSurface>
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final w = widget,
-        m = AetherTheme.metricsOf(context),
-        c = AetherTheme.colorsOf(context);
-    final h = w.size.height(m),
-        glyph = w.size.icon(m),
-        pad = switch (w.size) {
-          AetherControlSize.small => math.max(
-            8.0,
-            (m.formPaddingH * .85).roundToDouble(),
-          ),
-          AetherControlSize.standard => m.formPaddingH + 2,
-          AetherControlSize.large => m.formPaddingH + 6,
-        };
-    final flatToolbar = w.flat && w.icon;
-    final dark = c.scheme.brightness == Brightness.dark;
+  AetherMagneticController _ensureMagnetic(bool text) {
+    final w = widget;
+    final magSpec = w.icon
+        ? AetherMotionTokens.iconMagnetic
+        : AetherMotionTokens.magnetic;
+    return _mag ??= AetherMagneticController(
+      maxOffsetX: w.icon ? (text ? 2.4 : 3.2) : (text ? 2.6 : 4),
+      maxOffsetY: w.icon ? (text ? 2.4 : 3.2) : (text ? 1.8 : 2.8),
+      pressedRetention: w.icon ? .45 : .5,
+      enterSpec: magSpec.enter,
+      exitSpec: magSpec.exit,
+    );
+  }
+
+  ({double h, double glyph, double pad, double base, double compressed})
+  _resolveGeometry(BuildContext context, AetherMetrics m, bool flatToolbar) {
+    final w = widget;
+    final h = w.size.height(m);
+    final glyph = w.size.icon(m);
+    final pad = switch (w.size) {
+      AetherControlSize.small => math.max(
+        8.0,
+        (m.formPaddingH * .85).roundToDouble(),
+      ),
+      AetherControlSize.standard => m.formPaddingH + 2,
+      AetherControlSize.large => m.formPaddingH + 6,
+    };
     final base = flatToolbar
         ? 8.0
         : w.pill
@@ -297,21 +307,68 @@ class _ButtonState extends State<ControlButtonSurface>
               ? math.max(5.0, h * .24)
               : math.max(2.5, math.min(base - 3.5, base * .62)))
         : math.max(3.0, math.min(base - 3.5, base * .62));
+    return (h: h, glyph: glyph, pad: pad, base: base, compressed: compressed);
+  }
+
+  ({
+    double pressScale,
+    double hoverScale,
+    double pressTravel,
+    double hoverTravel,
+  })
+  _resolveMagneticMetrics(bool flatToolbar, bool bold, bool text) {
+    final w = widget;
+    return (
+      pressScale: flatToolbar
+          ? .94
+          : w.icon
+          ? .86
+          : [.920, .935, .945][w.size.index],
+      hoverScale: flatToolbar
+          ? 1.0
+          : w.icon
+          ? (bold ? 1.07 : 1.05)
+          : bold
+          ? 1.028
+          : text
+          ? 1.015
+          : 1.018,
+      pressTravel: flatToolbar
+          ? 0
+          : text
+          ? 1
+          : w.icon
+          ? 2
+          : bold
+          ? 2.25
+          : 1.75,
+      hoverTravel: flatToolbar
+          ? 0
+          : w.icon
+          ? (bold ? -1.25 : -.75)
+          : bold
+          ? -1.5
+          : text
+          ? -.5
+          : -1,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    final m = AetherTheme.metricsOf(context);
+    final c = AetherTheme.colorsOf(context);
+    final flatToolbar = w.flat && w.icon;
+    final dark = c.scheme.brightness == Brightness.dark;
+    final g = _resolveGeometry(context, m, flatToolbar);
     final text = w.variant == AetherButtonVariant.text;
     final elevated = w.variant == AetherButtonVariant.elevated;
     final filled = w.variant == AetherButtonVariant.filled;
     final outlined = w.variant == AetherButtonVariant.outlined;
     final bold = elevated || filled;
-    final magSpec = w.icon
-        ? AetherMotionTokens.iconMagnetic
-        : AetherMotionTokens.magnetic;
-    final mag = _mag ??= AetherMagneticController(
-      maxOffsetX: w.icon ? (text ? 2.4 : 3.2) : (text ? 2.6 : 4),
-      maxOffsetY: w.icon ? (text ? 2.4 : 3.2) : (text ? 1.8 : 2.8),
-      pressedRetention: w.icon ? .45 : .5,
-      enterSpec: magSpec.enter,
-      exitSpec: magSpec.exit,
-    );
+    final mag = _ensureMagnetic(text);
+    final mm = _resolveMagneticMetrics(flatToolbar, bold, text);
     final line = AetherTheme.layoutOf(context).hairline;
     final decorative = AetherTheme.performanceOf(context)
         .decorativeMotionEnabled;
@@ -321,7 +378,7 @@ class _ButtonState extends State<ControlButtonSurface>
         ? AetherSurfaceLab.maybeOf(context)
         : null;
     double liveRadius() =>
-        (base + (compressed - base) * radius.value).clamp(0.0, h / 2);
+        (g.base + (g.compressed - g.base) * radius.value).clamp(0.0, g.h / 2);
 
     return Semantics(
       button: true,
@@ -360,8 +417,8 @@ class _ButtonState extends State<ControlButtonSurface>
             flatToolbar
                 ? 8.0
                 : (w.icon
-                      ? (down ? compressed : base)
-                      : (down || checked ? compressed : base)),
+                      ? (down ? g.compressed : g.base)
+                      : (down || checked ? g.compressed : g.base)),
           );
           final level = flatToolbar || !enabled || down
               ? 0
@@ -376,38 +433,10 @@ class _ButtonState extends State<ControlButtonSurface>
             pressed: down,
             scale: scale,
             limitWidePress: !w.icon,
-            pressScale: flatToolbar
-                ? .94
-                : w.icon
-                ? .86
-                : [.920, .935, .945][w.size.index],
-            hoverScale: flatToolbar
-                ? 1.0
-                : w.icon
-                ? (bold ? 1.07 : 1.05)
-                : bold
-                ? 1.028
-                : text
-                ? 1.015
-                : 1.018,
-            pressTravel: flatToolbar
-                ? 0
-                : text
-                ? 1
-                : w.icon
-                ? 2
-                : bold
-                ? 2.25
-                : 1.75,
-            hoverTravel: flatToolbar
-                ? 0
-                : w.icon
-                ? (bold ? -1.25 : -.75)
-                : bold
-                ? -1.5
-                : text
-                ? -.5
-                : -1,
+            pressScale: mm.pressScale,
+            hoverScale: mm.hoverScale,
+            pressTravel: mm.pressTravel,
+            hoverTravel: mm.hoverTravel,
             child: ControlButtonFace(
               focused: focused,
               invalid: w.tone == AetherTone.danger,
@@ -440,9 +469,9 @@ class _ButtonState extends State<ControlButtonSurface>
               pressScrim: _pressScrim,
               liveRadius: liveRadius,
               child: ControlButtonContent(
-                height: h,
-                glyph: glyph,
-                pad: pad,
+                height: g.h,
+                glyph: g.glyph,
+                pad: g.pad,
                 iconOnly: w.icon,
                 disabled: disabled,
                 checked: checked,
