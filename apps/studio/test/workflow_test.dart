@@ -217,7 +217,12 @@ void main() {
       await settle(t);
       await t.tap(find.byKey(const ValueKey('block:meter')));
       await settle(t);
-      expect(e.selected.length, 4);
+      expect(e.selected.length, 1);
+      expect(e.selected.single.type, 'instance');
+      expect(
+        e.current.doc.components[e.selected.single.s('componentId')]!.layers,
+        hasLength(4),
+      );
       expect(layoutUnits(e.selected).length, 1);
       if (capture) {
         File('build/Telemetry.aether')

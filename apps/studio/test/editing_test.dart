@@ -1576,4 +1576,84 @@ void main() {
     expect(e.selected.last.rect.right, 1280);
     expect(e.selected.last.rect.left - e.selected.first.rect.left, 108);
   });
+
+  testWidgets(
+    'PNG capture preloads ComponentDef slot images and renders SurfaceLab and Backlight cleanly',
+    (t) async {
+      const tinyPng =
+          'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAD0lEQVR4nGNgYPgPRmAKABf2A/1+6zfzAAAAAElFTkSuQmCC';
+      final imgSlot = Layer(
+        'image',
+        id: 'slot_img',
+        props: {'x': 12, 'y': 12, 'w': 64, 'h': 64, 'asset': tinyPng},
+      );
+      final btnSlot = Layer(
+        'button',
+        id: 'slot_btn',
+        props: {'x': 88, 'y': 20, 'w': 120, 'h': 48, 'text': '导出测试'},
+      );
+      final def = ComponentDef(
+        '图片卡片',
+        id: 'img_card',
+        width: 220,
+        height: 88,
+        layers: [imgSlot, btnSlot],
+      );
+      final doc = Design(
+        dark: true,
+        seed: '#315EE8',
+        variant: 'expressive',
+        contrastLevel: 0.25,
+        density: 'compact',
+        surfacePreset: 'standard',
+        backlightMode: 'orbit',
+        backlightTone: 'primary',
+        backlightIntensity: 0.75,
+        components: {'img_card': def},
+        pages: [
+          Sheet(
+            '导出页',
+            width: 320,
+            height: 200,
+            background: 'token:surface',
+            layers: [
+              Layer(
+                'instance',
+                props: {
+                  'x': 20,
+                  'y': 20,
+                  'w': 220,
+                  'h': 88,
+                  'componentId': 'img_card',
+                },
+              ),
+            ],
+          ),
+        ],
+      );
+      final e = Editor(doc);
+      await start(t, e);
+      final ctx = t.element(find.byType(Artboard));
+      Uint8List? bytes;
+      Object? error;
+      unawaited(
+        captureDesignPage(
+          ctx,
+          e.current.doc,
+          e.page,
+          1,
+        ).then((v) => bytes = v, onError: (Object err) => error = err),
+      );
+      for (var i = 0; i < 100 && bytes == null && error == null; i++) {
+        await t.pump(const Duration(milliseconds: 20));
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+      }
+      expect(error, isNull);
+      expect(bytes, isNotNull);
+      expect(bytes!.length, greaterThan(100));
+      expect(t.takeException(), isNull);
+    },
+  );
 }

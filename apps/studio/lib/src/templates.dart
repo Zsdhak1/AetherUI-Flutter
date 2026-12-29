@@ -18,10 +18,11 @@ enum StudioBlock {
 List<Layer> blockLayers(StudioBlock block, {bool dark = false}) {
   final group = uid();
   final layers = <Layer>[];
-  final surface = dark ? '#19263B' : '#FFFFFF';
-  final ink = dark ? '#E6EFFB' : '#18263B';
-  final muted = dark ? '#A0B4CD' : '#546780';
-  final accent = dark ? '#64DDC4' : '#146E61';
+  const surface = 'token:surfaceContainerHigh';
+  const ink = 'token:onSurface';
+  const muted = 'token:onSurfaceVariant';
+  const accent = 'token:primary';
+  var slotIndex = 0;
   void add(
     String type,
     String name,
@@ -34,6 +35,7 @@ List<Layer> blockLayers(StudioBlock block, {bool dark = false}) {
     layers.add(
       Layer(
         type,
+        id: '${block.name}_slot_${slotIndex++}',
         group: group,
         props: {'name': name, 'x': x, 'y': y, 'w': w, 'h': h, ...props},
       ),
@@ -114,7 +116,12 @@ List<Layer> blockLayers(StudioBlock block, {bool dark = false}) {
 
 /// A second starting point for checking contrast and grid layout on a 16:9 display.
 Design telemetryExample() {
-  final page = Sheet('关节监测', width: 1280, height: 720, background: '#0F192A');
+  final page = Sheet(
+    '关节监测',
+    width: 1280,
+    height: 720,
+    background: 'token:surface',
+  );
   void add(
     String type,
     String name,
@@ -153,8 +160,14 @@ Design telemetryExample() {
     }, group: group);
   }
 
-  const ink = '#EDF5FF', muted = '#A7BAD2', mint = '#63DEC4', amber = '#FFCA71';
-  add('panel', '品牌底色', 48, 38, 56, 56, {'radius': 17, 'color': '#193D47'});
+  const ink = 'token:onSurface';
+  const muted = 'token:onSurfaceVariant';
+  const mint = 'token:primary';
+  const amber = 'token:warning';
+  add('panel', '品牌底色', 48, 38, 56, 56, {
+    'radius': 17,
+    'color': 'token:primaryContainer',
+  });
   add('icon', '品牌图标', 58, 48, 36, 36, {'icon': 'hub', 'color': mint});
   label('WOD   /   重装 01', 122, 42, 310, 48, 27, ink, bold: true);
   add('segments', '工作区', 477, 41, 326, 48, {'text': '机械臂|态势|链路'});
@@ -174,9 +187,9 @@ Design telemetryExample() {
     final accent = i == 2 ? amber : mint;
     add('panel', '$id 外框', x, y, 384, 152, {
       'radius': 18,
-      'color': i == 2 ? '#342D28' : '#19283E',
+      'color': i == 2 ? 'token:warningContainer' : 'token:surfaceContainerHigh',
       'border': i == 2,
-      'stroke': '#AE8142',
+      'stroke': 'token:warning',
     }, group: group);
     add('ring', '$id 负载', x + 26, y + 26, 100, 100, {
       'value': v / 100,
@@ -213,21 +226,39 @@ Design telemetryExample() {
   return Design(pages: [page], seed: '#41C5B7', dark: true);
 }
 
-List<Json> placeBlock(StudioBlock block, Sheet page, bool dark, Offset point) {
-  final layers = blockLayers(block, dark: dark);
+ComponentDef blockComponentDef(StudioBlock block) {
+  final layers = blockLayers(block);
   final box = bounds(layers);
-  final dx = (point.dx - box.width / 2)
-      .clamp(0.0, (page.width - box.width).clamp(0.0, page.width))
+  for (final l in layers) {
+    l.group = '';
+    l.p['x'] = l.n('x') - box.left;
+    l.p['y'] = l.n('y') - box.top;
+  }
+  return ComponentDef(
+    block.title,
+    id: 'block_${block.name}',
+    width: box.width,
+    height: box.height,
+    layers: layers,
+  );
+}
+
+List<Json> placeBlock(StudioBlock block, Sheet page, bool dark, Offset point) {
+  final def = blockComponentDef(block);
+  final dx = (point.dx - def.width / 2)
+      .clamp(0.0, (page.width - def.width).clamp(0.0, page.width))
       .round();
-  final dy = (point.dy - box.height / 2)
-      .clamp(0.0, (page.height - box.height).clamp(0.0, page.height))
+  final dy = (point.dy - def.height / 2)
+      .clamp(0.0, (page.height - def.height).clamp(0.0, page.height))
       .round();
   return [
     {
-      'op': 'paste',
-      'layers': layers.map((l) => l.toJson()).toList(),
-      'dx': dx,
-      'dy': dy,
+      'op': 'component',
+      'action': 'insert',
+      'componentId': def.id,
+      'definition': def.toJson(),
+      'x': dx,
+      'y': dy,
     },
   ];
 }

@@ -65,7 +65,42 @@ const chinese = {
   'aiLocked': '禁止 AI 修改',
   'lockBounds': '锁定位置与尺寸',
   'lockStyle': '锁定外观',
+  'none': '关闭',
+  'subtle': '克制',
+  'expressive': '表现力',
+  'compact': '紧凑',
+  'touch': '触控',
+  'off': '关闭',
+  'solid': '常亮',
+  'orbit': '环绕',
+  'shimmer': '扫光',
+  'pendulum': '摆动',
+  'aurora': '极光',
+  'breathe': '呼吸',
+  'pulse': '脉冲',
+  'progress': '进度',
+  'tonalSpot': '默认色盘',
+  'fidelity': '保真',
+  'monochrome': '单色',
+  'vibrant': '鲜艳',
+  'content': '内容',
+  'rainbow': '彩虹',
+  'fruitSalad': '果盘',
 };
+
+const quickColorTokens = [
+  'token:surface',
+  'token:surfaceContainerHigh',
+  'token:onSurface',
+  'token:onSurfaceVariant',
+  'token:primary',
+  'token:primaryContainer',
+  'token:secondary',
+  'token:warning',
+  'token:danger',
+  'token:success',
+  'token:outlineVariant',
+];
 String fmt(Object? v) => v is double
     ? v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')
     : v.toString();
@@ -183,7 +218,12 @@ extension _Panels on _StudioState {
                   () => unawaited(replace('telemetry')),
                   icon: I.dashboard,
                 ),
-                heading('拖入画布 · 可取消组合'),
+                if (e.visible.doc.components.isNotEmpty) ...[
+                  heading('文档组件 · 点击插入实例'),
+                  for (final def in e.visible.doc.components.values)
+                    componentLibraryTile(def),
+                ],
+                heading('预置组件 · 拖入画布'),
                 for (final b in StudioBlock.values) blockPreview(b),
               ],
             ),
@@ -603,6 +643,73 @@ extension _Panels on _StudioState {
     );
   }
 
+  Widget componentLibraryTile(ComponentDef def) {
+    final count = e.visible.doc.pages
+        .expand((p) => p.layers)
+        .where((l) => l.type == 'instance' && l.s('componentId') == def.id)
+        .length;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: c.surfaceContainer,
+        borderRadius: BorderRadius.circular(10),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('component-lib-${def.id}'),
+          onTap: () {
+            final offset = (e.page.layers.length % 8) * 12.0;
+            final wanted = e.page.size.center(Offset(offset, offset));
+            final x = (wanted.dx - def.width / 2)
+                .clamp(0.0, math.max(0.0, e.page.width - def.width))
+                .round();
+            final y = (wanted.dy - def.height / 2)
+                .clamp(0.0, math.max(0.0, e.page.height - def.height))
+                .round();
+            run('component', {
+              'action': 'insert',
+              'componentId': def.id,
+              'x': x,
+              'y': y,
+            }, '插入组件实例');
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              children: [
+                AetherIcon(I.layers, size: 16, color: c.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        def.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '${def.layers.length} 插槽 · $count 实例',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: c.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                AetherIcon(I.add, size: 16, color: c.primary),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget blockPreview(StudioBlock b) {
     final layers = blockLayers(b, dark: e.visible.doc.dark);
     final size = bounds(layers).size;
@@ -787,55 +894,150 @@ extension _Panels on _StudioState {
     );
   }
 
-  Widget well(String value, ValueChanged<String> set) => AetherColorWell(
-    value: value.isEmpty ? c.primary : colorOf(value),
-    showHex: false,
-    alphaEnabled: false,
-    size: small,
-    onChanged: (_) {},
-    onCommit: (color) => set(
-      '#${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
-    ),
-  );
+  AetherColorPalette get designPalette {
+    final doc = e.visible.doc;
+    return AetherThemeData(
+      seedColor: colorOf(doc.seed),
+      brightness: doc.dark ? Brightness.dark : Brightness.light,
+      variant: DynamicSchemeVariant.values.byName(doc.variant),
+      contrastLevel: doc.contrastLevel,
+      density: AetherDensity.values.byName(doc.density),
+    ).colors;
+  }
+
+  Widget well(String value, ValueChanged<String> set) {
+    final resolved = value.isEmpty
+        ? c.primary
+        : resolveColor(value, designPalette);
+    return AetherColorWell(
+      value: resolved,
+      showHex: false,
+      alphaEnabled: false,
+      size: small,
+      onChanged: (_) {},
+      onCommit: (color) => set(
+        '#${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
+      ),
+    );
+  }
+
+  Widget tokenPicker(
+    String? value,
+    ValueChanged<String> change, {
+    String keyPrefix = 'color',
+    bool clearable = false,
+  }) {
+    final palette = designPalette;
+    final currentToken = value != null && isColorToken(value) ? value : null;
+    final tokenItems = [
+      if (clearable) '',
+      for (final role in colorTokenRoles) '$colorTokenPrefix$role',
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final token in quickColorTokens)
+              Tooltip(
+                message: token,
+                child: InkWell(
+                  key: ValueKey('$keyPrefix-$token'),
+                  onTap: () => change(token),
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: resolveColor(token, palette),
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(
+                        width: value == token ? 2 : 1,
+                        color: value == token ? c.primary : c.outlineVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        AetherComboBox<String>(
+          key: ValueKey('token-picker-$keyPrefix'),
+          items: tokenItems,
+          value: currentToken,
+          placeholder: '语义令牌 (token:<role>)',
+          size: small,
+          searchable: true,
+          searchHintText: '搜索语义令牌',
+          labelFor: (item) =>
+              item.isEmpty ? '跟随默认' : item.substring(colorTokenPrefix.length),
+          onChanged: (item) {
+            if (item != null) change(item);
+          },
+        ),
+      ],
+    );
+  }
+
   Widget swatches(
     String? value,
     ValueChanged<String> change, {
     bool clearable = false,
+    bool allowTokens = false,
+    String keyPrefix = 'color',
   }) {
-    return Wrap(
-      spacing: 7,
-      runSpacing: 6,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final hex in [
-          if (clearable) '',
-          '#FFFFFF',
-          '#17243C',
-          '#315EE8',
-          '#7055D9',
-          '#099573',
-          '#F89737',
-          '#DC4659',
-          '#EFF2F8',
-        ])
-          Tooltip(
-            message: hex == '' ? '跟随主题' : hex,
-            child: InkWell(
-              onTap: () => change(hex),
-              child: Container(
-                width: 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  color: hex == '' ? null : colorOf(hex),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    width: value == hex ? 2 : 1,
-                    color: value == hex ? c.primary : c.outlineVariant,
+        Wrap(
+          spacing: 7,
+          runSpacing: 6,
+          children: [
+            for (final hex in [
+              if (clearable) '',
+              '#FFFFFF',
+              '#17243C',
+              '#315EE8',
+              '#7055D9',
+              '#099573',
+              '#F89737',
+              '#DC4659',
+              '#EFF2F8',
+            ])
+              Tooltip(
+                message: hex == '' ? '跟随主题' : hex,
+                child: InkWell(
+                  onTap: () => change(hex),
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: hex == '' ? null : colorOf(hex),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        width: value == hex ? 2 : 1,
+                        color: value == hex ? c.primary : c.outlineVariant,
+                      ),
+                    ),
+                    child: hex == ''
+                        ? const AetherIcon(I.close, size: 13)
+                        : null,
                   ),
                 ),
-                child: hex == '' ? const AetherIcon(I.close, size: 13) : null,
               ),
-            ),
+          ],
+        ),
+        if (allowTokens) ...[
+          const SizedBox(height: 8),
+          tokenPicker(
+            value,
+            change,
+            keyPrefix: keyPrefix,
+            clearable: clearable,
           ),
+        ],
       ],
     );
   }
@@ -988,13 +1190,15 @@ extension _Panels on _StudioState {
           PropertyField(
             page.background,
             (v) => run('resizePage', {'background': v}),
-            hint: '跟随主题',
+            hint: '跟随主题或 token:<role>',
           ),
           const SizedBox(height: 10),
           swatches(
             page.background,
             (v) => run('resizePage', {'background': v}),
             clearable: true,
+            allowTokens: true,
+            keyPrefix: 'page-bg',
           ),
           const SizedBox(height: 16),
           line(),
@@ -1012,6 +1216,61 @@ extension _Panels on _StudioState {
             e.visible.doc.dark,
             (v) => run('theme', {'dark': v}),
           ),
+          option('配色方案', e.visible.doc.variant, [
+            for (final v in DynamicSchemeVariant.values) v.name,
+          ], (v) => run('theme', {'variant': v})),
+          setting(
+            '对比度',
+            Text(
+              e.visible.doc.contrastLevel.toStringAsFixed(2),
+              style: TextStyle(fontSize: 12, color: c.onSurfaceVariant),
+            ),
+          ),
+          _Fraction(
+            key: const ValueKey('theme-contrast'),
+            value: e.visible.doc.contrastLevel,
+            onChange: (v) => run('theme', {'contrastLevel': v}),
+          ),
+          setting(
+            '控件密度',
+            AetherSegmentedControl<String>(
+              key: const ValueKey('theme-density'),
+              size: small,
+              value: e.visible.doc.density,
+              segments: [
+                for (final d in AetherDensity.values)
+                  AetherSegment(
+                    value: d.name,
+                    label: chinese[d.name] ?? d.name,
+                  ),
+              ],
+              onChanged: (v) => run('theme', {'density': v}),
+            ),
+          ),
+          option('光学材质', e.visible.doc.surfacePreset, [
+            'none',
+            for (final p in AetherSurfacePreset.values) p.name,
+          ], (v) => run('theme', {'surfacePreset': v})),
+          option('底部背光', e.visible.doc.backlightMode, [
+            for (final m in AetherBacklightMode.values) m.name,
+          ], (v) => run('theme', {'backlightMode': v})),
+          if (e.visible.doc.backlightMode != 'off') ...[
+            option('背光色调', e.visible.doc.backlightTone, [
+              for (final t in AetherTone.values) t.name,
+            ], (v) => run('theme', {'backlightTone': v})),
+            setting(
+              '背光强度',
+              Text(
+                e.visible.doc.backlightIntensity.toStringAsFixed(2),
+                style: TextStyle(fontSize: 12, color: c.onSurfaceVariant),
+              ),
+            ),
+            _Fraction(
+              key: const ValueKey('theme-backlight-intensity'),
+              value: e.visible.doc.backlightIntensity,
+              onChange: (v) => run('theme', {'backlightIntensity': v}),
+            ),
+          ],
           toggleRow(
             '预览按锚点适配窗口',
             responsive,
@@ -1076,10 +1335,27 @@ extension _Panels on _StudioState {
             ],
             const SizedBox(height: 10),
             line(),
-            heading('组件属性'),
-            for (final key in catalog[l.type]!.props.keys)
-              if (!{'stroke', 'strokeWidth'}.contains(key) || l.flag('border'))
-                property(l, key),
+            if (l.type == 'instance')
+              ...instanceInspector(l)
+            else ...[
+              heading('组件属性'),
+              for (final key in catalog[l.type]!.props.keys)
+                if (!{'stroke', 'strokeWidth'}.contains(key) ||
+                    l.flag('border'))
+                  property(l, key),
+              const SizedBox(height: 6),
+              button(
+                '创建可复用组件',
+                l.locked
+                    ? null
+                    : () => run('component', {
+                        'action': 'create',
+                        'ids': [l.id],
+                        'name': l.name,
+                      }, '创建组件'),
+                icon: I.layers,
+              ),
+            ],
             property(l, 'opacity'),
             const SizedBox(height: 10),
             line(),
@@ -1087,6 +1363,17 @@ extension _Panels on _StudioState {
             for (final key in ['anchorX', 'anchorY']) property(l, key),
           ] else ...[
             groupInspector(),
+            const SizedBox(height: 8),
+            button(
+              '创建可复用组件',
+              layers.any((layer) => layer.locked)
+                  ? null
+                  : () => run('component', {
+                      'action': 'create',
+                      'ids': ids,
+                    }, '创建组件'),
+              icon: I.layers,
+            ),
             for (final k in [
               'color',
               'tone',
@@ -1265,6 +1552,8 @@ extension _Panels on _StudioState {
             clearable:
                 key == 'stroke' ||
                 targets.every((l) => !{'panel', 'ellipse'}.contains(l.type)),
+            allowTokens: true,
+            keyPrefix: key,
           ),
           const SizedBox(height: 6),
         ],
@@ -1272,10 +1561,180 @@ extension _Panels on _StudioState {
     }
     return setting(label, field);
   }
+
+  List<Widget> instanceInspector(Layer inst) {
+    final compId = inst.s('componentId');
+    final def = e.visible.doc.components[compId];
+    if (def == null) {
+      return [
+        heading('组件实例'),
+        Text(
+          '未绑定组件定义',
+          style: TextStyle(fontSize: 12, color: c.onSurfaceVariant),
+        ),
+      ];
+    }
+    final overrides = asMap(inst.p['overrides']);
+    void setSlotOverride(String slotId, String key, Object? value) {
+      run('override', {
+        'action': 'set',
+        'ids': [inst.id],
+        'slotId': slotId,
+        'props': {key: value},
+      }, '覆盖插槽属性');
+    }
+
+    void resetSlotOverride(String? slotId) {
+      run('override', {
+        'action': 'reset',
+        'ids': [inst.id],
+        'slotId': ?slotId,
+      }, '重置插槽覆盖');
+    }
+
+    return [
+      heading('组件定义 · ${def.name}'),
+      PropertyField(
+        def.name,
+        (v) => run('component', {
+          'action': 'rename',
+          'componentId': def.id,
+          'name': v,
+        }, '重命名组件'),
+        key: ValueKey('comp-name-${def.id}'),
+      ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          Expanded(
+            child: button(
+              '分离实例',
+              inst.locked
+                  ? null
+                  : () => run('detach', {
+                      'ids': [inst.id],
+                    }, '分离实例'),
+              icon: I.layers,
+            ),
+          ),
+          if (overrides.isNotEmpty) ...[
+            const SizedBox(width: 6),
+            Expanded(
+              child: button(
+                '重置覆盖',
+                inst.locked ? null : () => resetSlotOverride(null),
+              ),
+            ),
+          ],
+        ],
+      ),
+      heading('插槽覆盖 (${def.layers.length})'),
+      for (final slot in def.layers) ...[
+        Builder(
+          builder: (_) {
+            final slotPatch = overrides[slot.id] is Json
+                ? asMap(overrides[slot.id])
+                : const <String, Object?>{};
+            final hasOverride = slotPatch.isNotEmpty;
+            final currentText =
+                (slotPatch['text'] ?? slot.p['text']) as String?;
+            final currentColor =
+                (slotPatch['color'] ?? slot.p['color']) as String?;
+            final currentIcon =
+                (slotPatch['icon'] ?? slot.p['icon']) as String?;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: c.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: hasOverride ? c.primary : c.outlineVariant,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${slot.name} (${catalog[slot.type]?.title ?? slot.type})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      if (hasOverride)
+                        InkWell(
+                          key: ValueKey('reset-slot-${slot.id}'),
+                          onTap: inst.locked
+                              ? null
+                              : () => resetSlotOverride(slot.id),
+                          child: Text(
+                            '重置',
+                            style: TextStyle(fontSize: 11, color: c.primary),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (currentText != null) ...[
+                    const SizedBox(height: 4),
+                    PropertyField(
+                      currentText,
+                      (v) => setSlotOverride(slot.id, 'text', v),
+                      key: ValueKey('override-${inst.id}-${slot.id}-text'),
+                      enabled: !inst.locked,
+                    ),
+                  ],
+                  if (currentColor != null) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: PropertyField(
+                            currentColor,
+                            (v) => setSlotOverride(slot.id, 'color', v),
+                            key: ValueKey(
+                              'override-${inst.id}-${slot.id}-color',
+                            ),
+                            hint: '#RRGGBB 或 token:<role>',
+                            enabled: !inst.locked,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        well(
+                          currentColor,
+                          (v) => setSlotOverride(slot.id, 'color', v),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (currentIcon != null) ...[
+                    const SizedBox(height: 4),
+                    option(
+                      '图标',
+                      currentIcon,
+                      choices('icon', slot.type),
+                      (v) => setSlotOverride(slot.id, 'icon', v),
+                      enabled: !inst.locked,
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    ];
+  }
 }
 
 class _Fraction extends StatefulWidget {
-  const _Fraction({required this.value, required this.onChange});
+  const _Fraction({super.key, required this.value, required this.onChange});
   final double value;
   final ValueChanged<double> onChange;
   @override

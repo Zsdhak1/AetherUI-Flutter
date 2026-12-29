@@ -497,4 +497,193 @@ void main() {
     ]);
     expect(e.selected.first.rect.topLeft, const Offset(10, 10));
   });
+
+  test(
+    'v1 .aether JSON migrates with default theme axes and empty components',
+    () {
+      final v1Json = {
+        'version': 1,
+        'dark': false,
+        'seed': '#315EE8',
+        'pages': [
+          {
+            'id': 'p1',
+            'name': '首页',
+            'width': 1280,
+            'height': 720,
+            'background': '#FFFFFF',
+            'layers': [
+              {
+                'id': 'l1',
+                'type': 'text',
+                'props': {
+                  'name': '标题',
+                  'x': 20,
+                  'y': 30,
+                  'w': 200,
+                  'h': 40,
+                  'text': 'Legacy Title',
+                  'color': '#17243C',
+                },
+              },
+            ],
+          },
+        ],
+      };
+      final doc = Design.parse(v1Json);
+      expect(doc.dark, isFalse);
+      expect(doc.seed, '#315EE8');
+      expect(doc.variant, 'tonalSpot');
+      expect(doc.contrastLevel, 0.0);
+      expect(doc.density, 'standard');
+      expect(doc.surfacePreset, 'none');
+      expect(doc.backlightMode, 'off');
+      expect(doc.backlightTone, 'primary');
+      expect(doc.backlightIntensity, 0.85);
+      expect(doc.components, isEmpty);
+      expect(doc.pages.single.layers.single.s('text'), 'Legacy Title');
+
+      final v2Json = doc.toJson();
+      expect(v2Json['version'], 2);
+      final roundTrip = Design.parse(jsonDecode(doc.encode()));
+      expect(roundTrip.pages.single.layers.single.s('color'), '#17243C');
+    },
+  );
+
+  test('ComponentDef creation, cross-page instances, overrides, shared edits, detach, undo and exportDart', () {
+    final page1 = Sheet(
+      '页面 1',
+      id: 'p1',
+      layers: [
+        Layer(
+          'panel',
+          id: 'bg',
+          props: {
+            'name': '底板',
+            'x': 40,
+            'y': 50,
+            'w': 240,
+            'h': 100,
+            'color': 'token:surfaceContainerHigh',
+          },
+        ),
+        Layer(
+          'text',
+          id: 'title',
+          props: {
+            'name': '标题',
+            'x': 60,
+            'y': 70,
+            'w': 200,
+            'h': 36,
+            'text': '默认标题',
+            'color': 'token:onSurface',
+          },
+        ),
+      ],
+    );
+    final page2 = Sheet('页面 2', id: 'p2');
+    final e = Editor(Design(pages: [page1, page2]));
+    e.select(['bg', 'title']);
+    e.apply([
+      {'op': 'component', 'action': 'create', 'name': '指标卡'},
+    ]);
+    expect(e.current.doc.components, hasLength(1));
+    final def = e.current.doc.components.values.single;
+    expect(def.name, '指标卡');
+    expect(def.layers, hasLength(2));
+    expect(e.page.layers, hasLength(1));
+    final inst1 = e.page.layers.single;
+    expect(inst1.type, 'instance');
+    expect(inst1.s('componentId'), def.id);
+
+    // Place a second linked instance on page 2.
+    e.switchPage('p2');
+    e.apply([
+      {
+        'op': 'component',
+        'action': 'insert',
+        'componentId': def.id,
+        'x': 100,
+        'y': 120,
+      },
+    ]);
+    final inst2 = e.page.layers.single;
+    expect(inst2.type, 'instance');
+    expect(inst2.s('componentId'), def.id);
+
+    // Override text on inst2 only.
+    final textSlot = def.layers.firstWhere((l) => l.type == 'text');
+    final panelSlot = def.layers.firstWhere((l) => l.type == 'panel');
+    e.apply([
+      {
+        'op': 'override',
+        'action': 'set',
+        'slotId': textSlot.id,
+        'props': {'text': '第二页自定义标题'},
+      },
+    ]);
+
+    // Edit shared component definition style on panel slot.
+    e.apply([
+      {
+        'op': 'component',
+        'action': 'update',
+        'componentId': def.id,
+        'slotId': panelSlot.id,
+        'props': {'color': 'token:primaryContainer', 'radius': 24},
+      },
+    ]);
+
+    // Both instances see the updated panel color & radius, while inst2 keeps its text override.
+    final resolved1 = resolveInstanceLayers(
+      e.current.doc,
+      e.current.doc.pages[0].layers.single,
+    );
+    final resolved2 = resolveInstanceLayers(
+      e.current.doc,
+      e.current.doc.pages[1].layers.single,
+    );
+    expect(
+      resolved1.firstWhere((l) => l.type == 'panel').s('color'),
+      'token:primaryContainer',
+    );
+    expect(
+      resolved2.firstWhere((l) => l.type == 'panel').s('color'),
+      'token:primaryContainer',
+    );
+    expect(resolved1.firstWhere((l) => l.type == 'text').s('text'), '默认标题');
+    expect(resolved2.firstWhere((l) => l.type == 'text').s('text'), '第二页自定义标题');
+
+    // Export Dart embeds valid v2 JSON and round-trips cleanly.
+    final dartCode = e.exportDart();
+    expect(dartCode, contains('"version": 2'));
+    expect(dartCode, contains(def.id));
+    final roundTrip = Design.parse(jsonDecode(e.current.doc.encode()));
+    expect(roundTrip.components[def.id]!.name, '指标卡');
+
+    // Detach inst2 into flat editable layers preserving resolved properties and overrides.
+    e.apply([
+      {'op': 'detach'},
+    ]);
+    expect(e.page.layers, hasLength(2));
+    expect(e.page.layers.any((l) => l.type == 'instance'), isFalse);
+    final detachedPanel = e.page.layers.firstWhere((l) => l.type == 'panel');
+    final detachedText = e.page.layers.firstWhere((l) => l.type == 'text');
+    expect(detachedPanel.s('color'), 'token:primaryContainer');
+    expect(detachedPanel.rect.topLeft, const Offset(100, 120));
+    expect(detachedText.s('text'), '第二页自定义标题');
+    expect(detachedText.rect.topLeft, const Offset(120, 140));
+
+    // Undo restores inst2 with its override intact.
+    e.undo();
+    expect(e.page.layers.single.type, 'instance');
+    expect(
+      resolveInstanceLayers(
+        e.current.doc,
+        e.page.layers.single,
+      ).firstWhere((l) => l.type == 'text').s('text'),
+      '第二页自定义标题',
+    );
+  });
 }

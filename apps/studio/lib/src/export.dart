@@ -41,16 +41,16 @@ Future<Uint8List> captureDesignPage(
   final pinned = <(ImageStream, ImageStreamListener)>[];
   var decodedPixels = 0;
   try {
-    for (final layer in page.layers) {
+    Future<void> preloadLayer(Layer layer, String key) async {
       if (layer.hidden || layer.type != 'image' || layer.s('asset').isEmpty) {
-        continue;
+        return;
       }
       if (!context.mounted) invalid('画布不可用');
       final encoded = layer.s('asset');
       final existing = assets[encoded];
       if (existing != null) {
-        images[layer.id] = existing;
-        continue;
+        images[key] = existing;
+        return;
       }
       final provider = MemoryImage(base64Decode(encoded));
       final stream = provider.resolve(createLocalImageConfiguration(context));
@@ -80,8 +80,28 @@ Future<Uint8List> captureDesignPage(
       stream.addListener(listener);
       await ready.future.timeout(const Duration(seconds: 15));
       assets[encoded] = provider;
-      images[layer.id] = provider;
+      images[key] = provider;
     }
+
+    Future<void> walkLayers(
+      List<Layer> layers,
+      String prefix,
+      int depth,
+    ) async {
+      if (depth > 8) return;
+      for (final layer in layers) {
+        if (layer.hidden) continue;
+        final key = '$prefix${layer.id}';
+        if (layer.type == 'image') {
+          await preloadLayer(layer, key);
+        } else if (layer.type == 'instance') {
+          final slots = resolveInstanceLayers(design, layer);
+          await walkLayers(slots, '$key:', depth + 1);
+        }
+      }
+    }
+
+    await walkLayers(page.layers, '', 0);
     if (!context.mounted) invalid('画布不可用');
     return await _rasterPage(context, design, page, scale, images);
   } finally {

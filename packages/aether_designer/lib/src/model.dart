@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:aether_ui/aether_ui.dart';
+import 'package:aether_ui/surface_lab.dart';
 
 typedef Json = Map<String, Object?>;
 typedef Spec = ({
@@ -223,6 +224,20 @@ const catalog = <String, Spec>{
     h: 40,
     props: {'text': '在线', 'tone': 'success', 'dot': true},
   ),
+  'instance': (
+    title: '组件实例',
+    icon: AetherIcons.layers,
+    w: 240,
+    h: 140,
+    props: {'componentId': '', 'overrides': <String, Object?>{}},
+  ),
+};
+
+const overrideDeniedKeys = <String>{
+  ...boundsKeys,
+  ...protections,
+  'componentId',
+  'overrides',
 };
 
 const boundsKeys = {'x', 'y', 'w', 'h', 'anchorX', 'anchorY'};
@@ -339,9 +354,47 @@ bool _isValidBase64(String value) {
   return true;
 }
 
-bool isColor(String v) => _colorRegExp.hasMatch(v);
+const colorTokenPrefix = 'token:';
+final colorTokenRoles = List<String>.unmodifiable(
+  AetherThemeData().colors.roles.keys,
+);
+final _colorTokenRoleSet = Set<String>.unmodifiable(colorTokenRoles);
+final _variantChoiceSet = Set<String>.unmodifiable(
+  DynamicSchemeVariant.values.map((v) => v.name),
+);
+final _densityChoiceSet = Set<String>.unmodifiable(
+  AetherDensity.values.map((d) => d.name),
+);
+final _surfacePresetChoiceSet = Set<String>.unmodifiable([
+  'none',
+  ...AetherSurfacePreset.values.map((p) => p.name),
+]);
+final _backlightModeChoiceSet = Set<String>.unmodifiable(
+  AetherBacklightMode.values.map((m) => m.name),
+);
+
+bool isHexColor(String v) => _colorRegExp.hasMatch(v);
+bool isColorToken(String v) =>
+    v.startsWith(colorTokenPrefix) &&
+    _colorTokenRoleSet.contains(v.substring(colorTokenPrefix.length));
+String? colorTokenRole(String v) =>
+    isColorToken(v) ? v.substring(colorTokenPrefix.length) : null;
+bool isColor(String v) => isHexColor(v) || isColorToken(v);
 Color colorOf(String hex) =>
     Color(0xff000000 | int.parse(hex.substring(1), radix: 16));
+Color resolveColor(String value, AetherColorPalette palette) {
+  final role = colorTokenRole(value);
+  if (role != null) return palette.roles[role]!;
+  return colorOf(value);
+}
+
+Json _cloneOverrides(Object? raw) {
+  final map = asMap(raw);
+  return {
+    for (final entry in map.entries) entry.key: {...asMap(entry.value)},
+  };
+}
+
 String _id(Object? o) {
   final id = str(o);
   if (!_idRegExp.hasMatch(id)) invalid('ID 格式不正确');
@@ -366,6 +419,9 @@ class Layer {
       ...spec.props,
       ...props,
     };
+    if (type == 'instance') {
+      p['overrides'] = _cloneOverrides(p['overrides'] ?? <String, Object?>{});
+    }
     check();
   }
   Layer._clone(
@@ -374,7 +430,13 @@ class Layer {
     required this.id,
     required this.group,
     required Json props,
-  }) : p = {...props};
+  }) : p = {
+         ...props,
+         if (type == 'instance')
+           'overrides': _cloneOverrides(
+             props['overrides'] ?? <String, Object?>{},
+           ),
+       };
   final String id, type;
   String group;
   late final Json p;
@@ -412,7 +474,20 @@ class Layer {
         invalid('$type 没有 $k 属性');
       }
       final v = p[k];
-      if (protections.contains(k) || k == 'hidden' || spec.props[k] is bool) {
+      if (k == 'overrides' && type == 'instance') {
+        final overrides = asMap(v);
+        for (final entry in overrides.entries) {
+          _id(entry.key);
+          final patch = asMap(entry.value);
+          for (final propKey in patch.keys) {
+            if (overrideDeniedKeys.contains(propKey)) {
+              invalid('组件覆盖不允许修改 $propKey');
+            }
+          }
+        }
+      } else if (protections.contains(k) ||
+          k == 'hidden' ||
+          spec.props[k] is bool) {
         if (v is! bool) invalid('$k 必须是布尔值');
       } else if (_rectKeys.contains(k) ||
           k == 'opacity' ||
@@ -439,6 +514,7 @@ class Layer {
       } else {
         final value = str(v);
         if (k == 'name') caption(value);
+        if (k == 'componentId' && value.isNotEmpty) _id(value);
         if ((k == 'color' || k == 'stroke') &&
             !(value.isEmpty &&
                 (k == 'stroke' || (type != 'panel' && type != 'ellipse'))) &&
@@ -601,26 +677,205 @@ class Sheet {
   }
 }
 
+/// Reusable component definition stored in [Design.components].
+/// Slot layers are stored in local coordinates relative to (0, 0).
+class ComponentDef {
+  ComponentDef(
+    this.name, {
+    String? id,
+    required this.width,
+    required this.height,
+    List<Layer>? layers,
+    Map<String, FlowLayout>? flows,
+  }) : id = id ?? uid(),
+       layers = layers ?? [],
+       flows = flows ?? {};
+  final String id;
+  String name;
+  double width, height;
+  Size get size => Size(width, height);
+  final List<Layer> layers;
+  final Map<String, FlowLayout> flows;
+
+  Json toJson() => {
+    'id': id,
+    'name': name,
+    'width': width,
+    'height': height,
+    'layers': [for (final l in layers) l.toJson()],
+    if (flows.isNotEmpty)
+      'flows': {
+        for (final entry in flows.entries) entry.key: entry.value.toJson(),
+      },
+  };
+
+  factory ComponentDef.parse(Json j) => ComponentDef(
+    caption(j['name']),
+    id: _id(j['id']),
+    width: number(j['width']),
+    height: number(j['height']),
+    layers: [for (final l in asList(j['layers'])) Layer.parse(asMap(l))],
+    flows: {
+      if (j['flows'] != null)
+        for (final entry in asMap(j['flows']).entries)
+          _id(entry.key): FlowLayout.parse(asMap(entry.value)),
+    },
+  );
+
+  ComponentDef clone({bool fresh = false}) {
+    final copy = ComponentDef(
+      name,
+      id: fresh ? null : id,
+      width: width,
+      height: height,
+      layers: [for (final l in layers) l.clone(fresh: fresh)],
+      flows: fresh ? {} : {...flows},
+    );
+    if (fresh) {
+      final groups = <String, String>{};
+      final ids = <String, String>{};
+      for (final (i, l) in copy.layers.indexed) {
+        ids[layers[i].id] = l.id;
+        if (l.group != '') l.group = groups.putIfAbsent(l.group, uid);
+      }
+      for (final entry in flows.entries) {
+        copy.flows[groups[entry.key]!] = entry.value.remap(ids);
+      }
+    }
+    return copy;
+  }
+
+  void check({Set<Layer>? dirty}) {
+    _id(id);
+    caption(name);
+    if (!width.isFinite ||
+        !height.isFinite ||
+        width < 4 ||
+        height < 4 ||
+        width > 8192 ||
+        height > 8192) {
+      invalid('组件尺寸无效 (4×4 至 8192×8192)');
+    }
+    if (layers.isEmpty || layers.length > 200) {
+      invalid('组件图层数量需为 1–200');
+    }
+    final slotIds = <String>{};
+    for (final l in layers) {
+      if (!slotIds.add(l.id)) invalid('组件插槽 ID 重复');
+      if (dirty == null || dirty.contains(l)) l.check();
+    }
+    for (final entry in flows.entries) {
+      final group = entry.key;
+      final actual = layers
+          .where((l) => l.group == group)
+          .map((l) => l.id)
+          .toSet();
+      if (group.isEmpty ||
+          actual.length != entry.value.members.length ||
+          !actual.containsAll(entry.value.members)) {
+        invalid('自动布局成员与组合不一致');
+      }
+    }
+  }
+}
+
 class Design {
-  Design({this.dark = false, this.seed = '#315EE8', List<Sheet>? pages})
-    : pages = pages ?? [Sheet('页面 1')];
+  Design({
+    this.dark = false,
+    this.seed = '#315EE8',
+    this.variant = 'tonalSpot',
+    this.contrastLevel = 0.0,
+    this.density = 'standard',
+    this.surfacePreset = 'none',
+    this.backlightMode = 'off',
+    this.backlightTone = 'primary',
+    this.backlightIntensity = 0.85,
+    Map<String, ComponentDef>? components,
+    List<Sheet>? pages,
+  }) : components = components ?? {},
+       pages = pages ?? [Sheet('页面 1')];
   final List<Sheet> pages;
+  final Map<String, ComponentDef> components;
   bool dark;
   String seed;
+  String variant;
+  double contrastLevel;
+  String density;
+  String surfacePreset;
+  String backlightMode;
+  String backlightTone;
+  double backlightIntensity;
+
   Json toJson() => {
-    'version': 1,
+    'version': 2,
     'dark': dark,
     'seed': seed,
+    'variant': variant,
+    'contrastLevel': contrastLevel,
+    'density': density,
+    'surfacePreset': surfacePreset,
+    'backlightMode': backlightMode,
+    'backlightTone': backlightTone,
+    'backlightIntensity': backlightIntensity,
+    if (components.isNotEmpty)
+      'components': {
+        for (final entry in components.entries) entry.key: entry.value.toJson(),
+      },
     'pages': [for (final p in pages) p.toJson()],
   };
-  Design clone() =>
-      Design(seed: seed, dark: dark, pages: [for (final p in pages) p.clone()]);
+
+  Design clone() => Design(
+    seed: seed,
+    dark: dark,
+    variant: variant,
+    contrastLevel: contrastLevel,
+    density: density,
+    surfacePreset: surfacePreset,
+    backlightMode: backlightMode,
+    backlightTone: backlightTone,
+    backlightIntensity: backlightIntensity,
+    components: {
+      for (final entry in components.entries) entry.key: entry.value.clone(),
+    },
+    pages: [for (final p in pages) p.clone()],
+  );
+
   factory Design.parse(Object? data) {
     final j = asMap(data);
-    if (j['version'] != 1 || j['dark'] is! bool) invalid('无法识别的 .aether 文档');
+    final version = j['version'];
+    if ((version != 1 && version != 2) || j['dark'] is! bool) {
+      invalid('无法识别的 .aether 文档');
+    }
+    final parsedComponents = <String, ComponentDef>{};
+    if (j['components'] != null) {
+      for (final entry in asMap(j['components']).entries) {
+        final key = _id(entry.key);
+        final def = ComponentDef.parse(asMap(entry.value));
+        if (def.id != key) invalid('组件 ID 不一致');
+        parsedComponents[key] = def;
+      }
+    }
     return Design(
       seed: str(j['seed']),
       dark: j['dark'] == true,
+      variant: j['variant'] == null ? 'tonalSpot' : str(j['variant']),
+      contrastLevel: j['contrastLevel'] == null
+          ? 0.0
+          : number(j['contrastLevel']),
+      density: j['density'] == null ? 'standard' : str(j['density']),
+      surfacePreset: j['surfacePreset'] == null
+          ? 'none'
+          : str(j['surfacePreset']),
+      backlightMode: j['backlightMode'] == null
+          ? 'off'
+          : str(j['backlightMode']),
+      backlightTone: j['backlightTone'] == null
+          ? 'primary'
+          : str(j['backlightTone']),
+      backlightIntensity: j['backlightIntensity'] == null
+          ? 0.85
+          : number(j['backlightIntensity']),
+      components: parsedComponents,
       pages: [for (final p in asList(j['pages'])) Sheet.parse(asMap(p))],
     )..check();
   }
@@ -629,12 +884,105 @@ class Design {
   /// contain instances from this design, not from a previous frame.
   /// Page, flow, ID, target and size constraints always apply.
   void check({Set<Layer>? dirty}) {
-    if (!isColor(seed) || pages.isEmpty || pages.length > 100) {
+    if (!isHexColor(seed) ||
+        !_variantChoiceSet.contains(variant) ||
+        !contrastLevel.isFinite ||
+        contrastLevel < 0.0 ||
+        contrastLevel > 1.0 ||
+        !_densityChoiceSet.contains(density) ||
+        !_surfacePresetChoiceSet.contains(surfacePreset) ||
+        !_backlightModeChoiceSet.contains(backlightMode) ||
+        !_toneChoiceSet.contains(backlightTone) ||
+        !backlightIntensity.isFinite ||
+        backlightIntensity < 0.0 ||
+        backlightIntensity > 1.0 ||
+        pages.isEmpty ||
+        pages.length > 100) {
       invalid('主题或页面数量无效');
     }
+    if (components.length > 200) invalid('组件数量过多');
     final pageIds = <String>{for (final p in pages) p.id};
     final ids = <String>{};
     var total = 0, assets = 0;
+
+    void checkInstance(Layer l) {
+      final compId = l.s('componentId');
+      final overrides = asMap(l.p['overrides']);
+      if (compId.isEmpty) {
+        if (overrides.isNotEmpty) invalid('组件覆盖目标不存在');
+        return;
+      }
+      final def = components[compId];
+      if (def == null) invalid('引用的组件不存在');
+      if (overrides.isEmpty) return;
+      final slotsById = {for (final s in def.layers) s.id: s};
+      for (final entry in overrides.entries) {
+        final slot = slotsById[entry.key];
+        if (slot == null) invalid('组件覆盖目标不存在');
+        final patch = asMap(entry.value);
+        if (patch.isEmpty) continue;
+        final merged = slot.clone();
+        merged.p.addAll(patch);
+        merged.check();
+        if (patch.containsKey('asset') && merged.type == 'image') {
+          assets += merged.s('asset').length;
+        }
+        if (patch.containsKey('target') && merged.p.containsKey('target')) {
+          final target = merged.s('target');
+          if (target != '' && !pageIds.contains(target)) {
+            invalid('跳转目标不存在');
+          }
+        }
+      }
+    }
+
+    if (components.isNotEmpty) {
+      for (final entry in components.entries) {
+        final def = entry.value;
+        if (entry.key != def.id) invalid('组件 ID 不一致');
+        def.check(dirty: dirty);
+        for (final slot in def.layers) {
+          if (slot.type == 'image') assets += slot.s('asset').length;
+          if (slot.p.containsKey('target')) {
+            final target = slot.s('target');
+            if (target != '' && !pageIds.contains(target)) {
+              invalid('跳转目标不存在');
+            }
+          }
+          total++;
+        }
+      }
+      // Acyclic component reference check and max nesting depth check.
+      final visiting = <String>{};
+      final maxDepthMemo = <String, int>{};
+      int dfs(String compId) {
+        if (visiting.contains(compId)) invalid('检测到循环组件引用');
+        final cached = maxDepthMemo[compId];
+        if (cached != null) return cached;
+        visiting.add(compId);
+        var depth = 1;
+        final def = components[compId]!;
+        for (final slot in def.layers) {
+          if (slot.type == 'instance') {
+            checkInstance(slot);
+            final childId = slot.s('componentId');
+            if (childId.isNotEmpty) {
+              final childDepth = 1 + dfs(childId);
+              if (childDepth > depth) depth = childDepth;
+            }
+          }
+        }
+        visiting.remove(compId);
+        if (depth > 8) invalid('组件嵌套层级过深');
+        maxDepthMemo[compId] = depth;
+        return depth;
+      }
+
+      for (final compId in components.keys) {
+        dfs(compId);
+      }
+    }
+
     for (final p in pages) {
       if (!ids.add(p.id) ||
           p.layers.length > 500 ||
@@ -662,6 +1010,7 @@ class Design {
         if (!ids.add(l.id)) invalid('图层 ID 重复');
         if (dirty == null || dirty.contains(l)) l.check();
         if (l.type == 'image') assets += l.s('asset').length;
+        if (l.type == 'instance') checkInstance(l);
         if (l.p.containsKey('target')) {
           final target = l.s('target');
           if (target != '' && !pageIds.contains(target)) {

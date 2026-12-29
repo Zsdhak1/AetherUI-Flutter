@@ -454,5 +454,175 @@ void main() {
         {'op': 'theme', 'seed': 'not-a-hex'},
       ], throwsFormatWith('主题或页面数量无效'));
     });
+
+    test('semantic color tokens accept valid AetherColorPalette roles and reject invalid tokens', () {
+      for (final role in colorTokenRoles) {
+        final token = 'token:$role';
+        expect(isColor(token), isTrue);
+        final layer = Layer('panel', props: {'color': token, 'stroke': token});
+        expect(() => layer.check(), returnsNormally);
+      }
+      for (final bad in [
+        'token:',
+        'token:unknownRole',
+        'token:Surface',
+        'primary',
+      ]) {
+        expect(isColor(bad), isFalse);
+        expect(
+          () => Layer('panel', props: {'color': bad}),
+          throwsFormatWith('颜色格式 #RRGGBB'),
+        );
+      }
+      final e = makeEditor();
+      e.apply([
+        {'op': 'resizePage', 'background': 'token:surfaceContainerLow'},
+      ]);
+      expect(e.page.background, 'token:surfaceContainerLow');
+      expectAtomicFailure(e, [
+        {'op': 'resizePage', 'background': 'token:notARole'},
+      ], throwsFormatWith('页面或尺寸无效 (160×120 至 4096×4096)'));
+      expectAtomicFailure(e, [
+        {'op': 'theme', 'seed': 'token:primary'},
+      ], throwsFormatWith('主题或页面数量无效'));
+    });
+
+    test('instance and ComponentDef validation rejects missing refs, bad slots, and cycles', () {
+      final slot = Layer('text', id: 's1', props: {'text': 'hello'});
+      final defA = ComponentDef(
+        'A',
+        id: 'compA',
+        width: 100,
+        height: 40,
+        layers: [slot],
+      );
+      final missingRefDoc = Design(
+        components: {'compA': defA},
+        pages: [
+          Sheet(
+            'P1',
+            layers: [
+              Layer('instance', props: {'componentId': 'missingComp'}),
+            ],
+          ),
+        ],
+      );
+      expect(() => missingRefDoc.check(), throwsFormatWith('引用的组件不存在'));
+
+      final badSlotDoc = Design(
+        components: {'compA': defA},
+        pages: [
+          Sheet(
+            'P1',
+            layers: [
+              Layer(
+                'instance',
+                props: {
+                  'componentId': 'compA',
+                  'overrides': {
+                    'unknownSlot': {'text': 'x'},
+                  },
+                },
+              ),
+            ],
+          ),
+        ],
+      );
+      expect(() => badSlotDoc.check(), throwsFormatWith('组件覆盖目标不存在'));
+
+      expect(
+        () => Layer(
+          'instance',
+          props: {
+            'componentId': 'compA',
+            'overrides': {
+              's1': {'x': 10},
+            },
+          },
+        ),
+        throwsFormatWith('组件覆盖不允许修改 x'),
+      );
+
+      // Direct self-cycle: compA -> compA.
+      final selfCycle = Design(
+        components: {
+          'compA': ComponentDef(
+            'A',
+            id: 'compA',
+            width: 100,
+            height: 40,
+            layers: [
+              Layer('instance', id: 'self', props: {'componentId': 'compA'}),
+            ],
+          ),
+        },
+      );
+      expect(() => selfCycle.check(), throwsFormatWith('检测到循环组件引用'));
+
+      // Indirect cycle: compA -> compB -> compA.
+      final indirectCycle = Design(
+        components: {
+          'compA': ComponentDef(
+            'A',
+            id: 'compA',
+            width: 100,
+            height: 40,
+            layers: [
+              Layer('instance', id: 'toB', props: {'componentId': 'compB'}),
+            ],
+          ),
+          'compB': ComponentDef(
+            'B',
+            id: 'compB',
+            width: 100,
+            height: 40,
+            layers: [
+              Layer('instance', id: 'toA', props: {'componentId': 'compA'}),
+            ],
+          ),
+        },
+      );
+      expect(() => indirectCycle.check(), throwsFormatWith('检测到循环组件引用'));
+    });
+
+    test('theme command validates all 7 AetherUI theme and optical axes atomically', () {
+      final e = makeEditor();
+      e.apply([
+        {
+          'op': 'theme',
+          'seed': '#099573',
+          'dark': true,
+          'variant': 'vibrant',
+          'contrastLevel': 0.5,
+          'density': 'compact',
+          'surfacePreset': 'subtle',
+          'backlightMode': 'orbit',
+          'backlightTone': 'warning',
+          'backlightIntensity': 0.6,
+        },
+      ]);
+      expect(e.current.doc.variant, 'vibrant');
+      expect(e.current.doc.contrastLevel, 0.5);
+      expect(e.current.doc.density, 'compact');
+      expect(e.current.doc.surfacePreset, 'subtle');
+      expect(e.current.doc.backlightMode, 'orbit');
+      expect(e.current.doc.backlightTone, 'warning');
+      expect(e.current.doc.backlightIntensity, 0.6);
+
+      for (final bad in <Json>[
+        {'variant': 'bogus'},
+        {'contrastLevel': 1.5},
+        {'contrastLevel': -0.1},
+        {'density': 'huge'},
+        {'surfacePreset': 'glossy'},
+        {'backlightMode': 'laser'},
+        {'backlightTone': 'neon'},
+        {'backlightIntensity': 2.0},
+      ]) {
+        expectAtomicFailure(e, [
+          {'op': 'theme', ...bad},
+        ], throwsFormatWith('主题或页面数量无效'));
+      }
+    });
   });
 }

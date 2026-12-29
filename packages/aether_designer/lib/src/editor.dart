@@ -298,6 +298,8 @@ class Editor extends ChangeNotifier {
           'page',
           'theme',
           'resizePage',
+          'component',
+          'detach',
         }.contains(op)) {
       invalid('已限制为仅修改选中图层');
     }
@@ -382,6 +384,31 @@ class Editor extends ChangeNotifier {
           for (final other in pages) {
             for (final l in other.layers) {
               if (l.p['target'] == p.id) patch(l, {'target': ''});
+              if (l.type == 'instance') {
+                final overrides = asMap(l.p['overrides']);
+                var changed = false;
+                final nextOverrides = <String, Object?>{};
+                for (final entry in overrides.entries) {
+                  final slotPatch = {...asMap(entry.value)};
+                  if (slotPatch['target'] == p.id) {
+                    slotPatch['target'] = '';
+                    changed = true;
+                  }
+                  nextOverrides[entry.key] = slotPatch;
+                }
+                if (changed) {
+                  l.p['overrides'] = nextOverrides;
+                  dirty.add(l);
+                }
+              }
+            }
+          }
+          for (final def in f.doc.components.values) {
+            for (final slot in def.layers) {
+              if (slot.p['target'] == p.id) {
+                slot.p['target'] = '';
+                dirty.add(slot);
+              }
             }
           }
           f.pageId = pages.first.id;
@@ -395,6 +422,264 @@ class Editor extends ChangeNotifier {
       if (ai) invalid('全局主题由用户管理');
       if (cmd['seed'] != null) f.doc.seed = str(cmd['seed']);
       if (cmd['dark'] != null) f.doc.dark = cmd['dark']! as bool;
+      if (cmd['variant'] != null) f.doc.variant = str(cmd['variant']);
+      if (cmd['contrastLevel'] != null) {
+        f.doc.contrastLevel = number(cmd['contrastLevel']);
+      }
+      if (cmd['density'] != null) f.doc.density = str(cmd['density']);
+      if (cmd['surfacePreset'] != null) {
+        f.doc.surfacePreset = str(cmd['surfacePreset']);
+      }
+      if (cmd['backlightMode'] != null) {
+        f.doc.backlightMode = str(cmd['backlightMode']);
+      }
+      if (cmd['backlightTone'] != null) {
+        f.doc.backlightTone = str(cmd['backlightTone']);
+      }
+      if (cmd['backlightIntensity'] != null) {
+        f.doc.backlightIntensity = number(cmd['backlightIntensity']);
+      }
+      return;
+    }
+    if (op == 'component') {
+      final action = str(cmd['action']);
+      void detachInstanceOnSheet(
+        Sheet sheet,
+        Layer inst, {
+        bool preserveGroups = true,
+        bool selectDetached = false,
+      }) {
+        final compId = inst.s('componentId');
+        final def = f.doc.components[compId] ?? invalid('引用的组件不存在');
+        final resolved = resolveInstanceLayers(f.doc, inst);
+        final origin = inst.rect.topLeft;
+        final idMap = <String, String>{};
+        final groupMap = <String, String>{};
+        final detached = <Layer>[];
+        for (final slot in resolved) {
+          final fresh = slot.clone(fresh: true);
+          idMap[slot.id] = fresh.id;
+          fresh.p['x'] = fresh.n('x') + origin.dx;
+          fresh.p['y'] = fresh.n('y') + origin.dy;
+          if (!preserveGroups) {
+            fresh.group = '';
+          } else if (fresh.group != '') {
+            fresh.group = groupMap.putIfAbsent(fresh.group, uid);
+          }
+          detached.add(fresh);
+          dirty.add(fresh);
+        }
+        if (preserveGroups) {
+          for (final entry in def.flows.entries) {
+            final newGroup = groupMap[entry.key];
+            if (newGroup != null &&
+                entry.value.members.every(idMap.containsKey)) {
+              sheet.flows[newGroup] = entry.value.remap(idMap);
+            }
+          }
+        }
+        final idx = sheet.layers.indexOf(inst);
+        sheet.flows.remove(inst.group);
+        sheet.layers.removeAt(idx);
+        sheet.layers.insertAll(idx, detached);
+        if (selectDetached) {
+          f.selection.remove(inst.id);
+          f.selection.addAll(detached.map((l) => l.id));
+        }
+      }
+
+      switch (action) {
+        case 'create':
+          final ids = cmd['ids'] == null
+              ? f.selection.toSet()
+              : asList(cmd['ids']).map(str).toSet();
+          final nodes = layers.where((l) => ids.contains(l.id)).toList();
+          if (ids.isEmpty || nodes.length != ids.length) {
+            invalid('请选择有效图层');
+          }
+          for (final l in nodes) {
+            if (ai && (l.flag('aiLocked') || l.locked)) {
+              invalid('图层受保护或不在允许选区中');
+            }
+            if (l.locked) invalid('${l.name} 已锁定');
+          }
+          if (!setEquals(ids, f.expanded(ids))) invalid('请选中整组再操作');
+          final box = bounds(nodes);
+          final idMap = <String, String>{};
+          final groupMap = <String, String>{};
+          final slots = <Layer>[];
+          for (final l in nodes) {
+            final slot = l.clone(fresh: true);
+            idMap[l.id] = slot.id;
+            slot.p['x'] = slot.n('x') - box.left;
+            slot.p['y'] = slot.n('y') - box.top;
+            if (slot.group != '') {
+              slot.group = groupMap.putIfAbsent(slot.group, uid);
+            }
+            slots.add(slot);
+            dirty.add(slot);
+          }
+          final compFlows = <String, FlowLayout>{};
+          for (final entry in p.flows.entries) {
+            final newGroup = groupMap[entry.key];
+            if (newGroup != null &&
+                entry.value.members.every(idMap.containsKey)) {
+              compFlows[newGroup] = entry.value.remap(idMap);
+            }
+          }
+          final name = cmd['name'] != null
+              ? caption(cmd['name'])
+              : (nodes.length == 1
+                    ? nodes.single.name
+                    : '组件 ${f.doc.components.length + 1}');
+          final def = ComponentDef(
+            name,
+            id: cmd['componentId'] == null ? null : str(cmd['componentId']),
+            width: box.width,
+            height: box.height,
+            layers: slots,
+            flows: compFlows,
+          );
+          if (f.doc.components.containsKey(def.id)) invalid('组件 ID 重复');
+          def.check();
+          f.doc.components[def.id] = def;
+          if (cmd['replace'] != false) {
+            final firstIndex = layers.indexWhere((l) => ids.contains(l.id));
+            for (final l in nodes) {
+              p.flows.remove(l.group);
+            }
+            layers.removeWhere((l) => ids.contains(l.id));
+            final inst = Layer(
+              'instance',
+              props: {
+                'name': def.name,
+                'x': box.left,
+                'y': box.top,
+                'w': box.width,
+                'h': box.height,
+                'componentId': def.id,
+              },
+            );
+            layers.insert(firstIndex, inst);
+            dirty.add(inst);
+            f.selection = {inst.id};
+          }
+        case 'insert':
+          final compId = str(cmd['componentId']);
+          if (!f.doc.components.containsKey(compId) &&
+              cmd['definition'] != null) {
+            final def = ComponentDef.parse(asMap(cmd['definition']));
+            if (def.id != compId) invalid('组件 ID 不一致');
+            def.check();
+            f.doc.components[compId] = def;
+            dirty.addAll(def.layers);
+          }
+          final def = f.doc.components[compId] ?? invalid('引用的组件不存在');
+          final inst = Layer(
+            'instance',
+            props: {
+              'name': cmd['name'] == null ? def.name : caption(cmd['name']),
+              'x': number(cmd['x'] ?? 0),
+              'y': number(cmd['y'] ?? 0),
+              'w': number(cmd['w'] ?? def.width),
+              'h': number(cmd['h'] ?? def.height),
+              'componentId': def.id,
+              if (cmd['overrides'] != null)
+                'overrides': asMap(cmd['overrides']),
+            },
+          );
+          layers.add(inst);
+          dirty.add(inst);
+          f.selection = {inst.id};
+        case 'rename':
+          final compId = str(cmd['componentId']);
+          final def = f.doc.components[compId] ?? invalid('引用的组件不存在');
+          def.name = caption(cmd['name']);
+        case 'update':
+          final compId = str(cmd['componentId']);
+          final def = f.doc.components[compId] ?? invalid('引用的组件不存在');
+          if (cmd['name'] != null) def.name = caption(cmd['name']);
+          if (cmd['width'] != null) def.width = number(cmd['width']);
+          if (cmd['height'] != null) def.height = number(cmd['height']);
+          if (cmd['slotId'] != null) {
+            final slotId = str(cmd['slotId']);
+            final slot = def.layers.where((s) => s.id == slotId).firstOrNull;
+            if (slot == null) invalid('组件插槽不存在');
+            final changes = asMap(cmd['props']);
+            if (ai &&
+                (changes.keys.any(protections.contains) ||
+                    changes.containsKey('asset'))) {
+              invalid('AI 无权修改保护或图片源');
+            }
+            slot.p.addAll(changes);
+            slot.check();
+            dirty.add(slot);
+          }
+          if (cmd['layers'] != null) {
+            def.layers
+              ..clear()
+              ..addAll(asList(cmd['layers']).map((v) => Layer.parse(asMap(v))));
+            dirty.addAll(def.layers);
+          }
+          if (cmd['flows'] != null) {
+            def.flows
+              ..clear()
+              ..addAll({
+                for (final entry in asMap(cmd['flows']).entries)
+                  entry.key: FlowLayout.parse(asMap(entry.value)),
+              });
+          }
+          def.check();
+        case 'delete':
+          final compId = str(cmd['componentId']);
+          if (!f.doc.components.containsKey(compId)) invalid('引用的组件不存在');
+          final usedInComp = f.doc.components.values.any(
+            (c) =>
+                c.id != compId &&
+                c.layers.any(
+                  (s) => s.type == 'instance' && s.s('componentId') == compId,
+                ),
+          );
+          if (usedInComp) invalid('组件仍被其他组件引用');
+          final detach = cmd['detach'] == true;
+          for (final sheet in f.doc.pages) {
+            final refs = sheet.layers
+                .where(
+                  (l) => l.type == 'instance' && l.s('componentId') == compId,
+                )
+                .toList();
+            if (refs.isEmpty) continue;
+            if (!detach) invalid('组件仍被实例引用，请先分离实例');
+            for (final inst in refs) {
+              if (inst.locked) invalid('${inst.name} 已锁定');
+              detachInstanceOnSheet(
+                sheet,
+                inst,
+                selectDetached:
+                    sheet.id == p.id && f.selection.contains(inst.id),
+              );
+            }
+          }
+          f.doc.components.remove(compId);
+        case 'detach':
+          final ids = cmd['ids'] == null
+              ? f.selection.toSet()
+              : asList(cmd['ids']).map(str).toSet();
+          final nodes = layers.where((l) => ids.contains(l.id)).toList();
+          if (ids.isEmpty ||
+              nodes.length != ids.length ||
+              nodes.any((l) => l.type != 'instance')) {
+            invalid('请选择有效的组件实例');
+          }
+          for (final inst in nodes) {
+            if (inst.locked || (ai && inst.flag('aiLocked'))) {
+              invalid('${inst.name} 已锁定');
+            }
+            detachInstanceOnSheet(p, inst, selectDetached: true);
+          }
+        default:
+          invalid('未知组件操作');
+      }
       return;
     }
     if (op == 'resizePage') {
@@ -503,6 +788,28 @@ class Editor extends ChangeNotifier {
         f.selection.removeAll(ids);
       case 'group':
       case 'ungroup':
+        if (op == 'ungroup' &&
+            nodes.length == 1 &&
+            nodes.single.type == 'instance' &&
+            nodes.single.group.isEmpty) {
+          final inst = nodes.single;
+          final resolved = resolveInstanceLayers(f.doc, inst);
+          final origin = inst.rect.topLeft;
+          final detached = <Layer>[];
+          for (final slot in resolved) {
+            final fresh = slot.clone(fresh: true);
+            fresh.group = '';
+            fresh.p['x'] = fresh.n('x') + origin.dx;
+            fresh.p['y'] = fresh.n('y') + origin.dy;
+            detached.add(fresh);
+            dirty.add(fresh);
+          }
+          final idx = layers.indexOf(inst);
+          layers.removeAt(idx);
+          layers.insertAll(idx, detached);
+          f.selection = detached.map((l) => l.id).toSet();
+          break;
+        }
         if (op == 'group' && nodes.length < 2) invalid('至少选择两项');
         if (ai && nodes.any((l) => p.flows.containsKey(l.group))) {
           invalid('请先提交解除自动布局的提案');
@@ -512,6 +819,105 @@ class Editor extends ChangeNotifier {
           p.flows.remove(l.group);
           l.group = group;
           dirty.add(l);
+        }
+      case 'detach':
+        if (nodes.any((l) => l.type != 'instance')) {
+          invalid('请选择有效的组件实例');
+        }
+        final nextSelection = <String>{};
+        for (final inst in nodes) {
+          final compId = inst.s('componentId');
+          final def = f.doc.components[compId] ?? invalid('引用的组件不存在');
+          final resolved = resolveInstanceLayers(f.doc, inst);
+          final origin = inst.rect.topLeft;
+          final idMap = <String, String>{};
+          final groupMap = <String, String>{};
+          final detached = <Layer>[];
+          for (final slot in resolved) {
+            final fresh = slot.clone(fresh: true);
+            idMap[slot.id] = fresh.id;
+            fresh.p['x'] = fresh.n('x') + origin.dx;
+            fresh.p['y'] = fresh.n('y') + origin.dy;
+            if (fresh.group != '') {
+              fresh.group = groupMap.putIfAbsent(fresh.group, uid);
+            }
+            detached.add(fresh);
+            dirty.add(fresh);
+            nextSelection.add(fresh.id);
+          }
+          for (final entry in def.flows.entries) {
+            final newGroup = groupMap[entry.key];
+            if (newGroup != null &&
+                entry.value.members.every(idMap.containsKey)) {
+              p.flows[newGroup] = entry.value.remap(idMap);
+            }
+          }
+          final idx = layers.indexOf(inst);
+          p.flows.remove(inst.group);
+          layers.removeAt(idx);
+          layers.insertAll(idx, detached);
+        }
+        f.selection = nextSelection;
+      case 'override':
+        if (nodes.any((l) => l.type != 'instance')) {
+          invalid('请选择有效的组件实例');
+        }
+        final action = str(cmd['action'] ?? 'set');
+        if (action == 'set') {
+          final slotId = str(cmd['slotId']);
+          final changes = asMap(cmd['props']);
+          if (ai && changes.containsKey('asset')) {
+            invalid('AI 无权修改保护或图片源');
+          }
+          for (final l in nodes) {
+            final currentOverrides = asMap(l.p['overrides']);
+            final nextOverrides = <String, Object?>{
+              for (final entry in currentOverrides.entries)
+                entry.key: {...asMap(entry.value)},
+            };
+            final slotPatch = {
+              if (nextOverrides[slotId] != null)
+                ...asMap(nextOverrides[slotId]),
+              ...changes,
+            };
+            nextOverrides[slotId] = slotPatch;
+            l.p['overrides'] = nextOverrides;
+            l.check();
+            dirty.add(l);
+          }
+        } else if (action == 'reset') {
+          for (final l in nodes) {
+            if (cmd['slotId'] == null) {
+              l.p['overrides'] = <String, Object?>{};
+            } else {
+              final slotId = str(cmd['slotId']);
+              final currentOverrides = asMap(l.p['overrides']);
+              final nextOverrides = <String, Object?>{
+                for (final entry in currentOverrides.entries)
+                  entry.key: {...asMap(entry.value)},
+              };
+              if (cmd['keys'] != null) {
+                final slotPatch = nextOverrides[slotId] is Json
+                    ? {...asMap(nextOverrides[slotId])}
+                    : <String, Object?>{};
+                for (final k in asList(cmd['keys']).map(str)) {
+                  slotPatch.remove(k);
+                }
+                if (slotPatch.isEmpty) {
+                  nextOverrides.remove(slotId);
+                } else {
+                  nextOverrides[slotId] = slotPatch;
+                }
+              } else {
+                nextOverrides.remove(slotId);
+              }
+              l.p['overrides'] = nextOverrides;
+            }
+            l.check();
+            dirty.add(l);
+          }
+        } else {
+          invalid('未知覆盖操作');
         }
       case 'flow':
         final groupIds = nodes.map((l) => l.group).toSet();
