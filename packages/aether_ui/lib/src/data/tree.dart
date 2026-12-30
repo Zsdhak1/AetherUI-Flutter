@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../aether_ui.dart';
 import '../core/motion_effects.dart';
+import '../core/text_scale.dart';
 import '../interaction/cell_hover.dart';
 import '../interaction/interactive_surface.dart';
 
@@ -544,8 +545,9 @@ class _Tree<T> extends State<AetherTreeView<T>> {
     i = i.clamp(0, rows.length - 1);
     select(rows[i].node.id, toggle: false);
     if (scroll.hasClients) {
-      final top = i * widget.rowHeight;
-      final min = top + widget.rowHeight - scroll.position.viewportDimension;
+      final rowH = AetherTextScale.height(context, widget.rowHeight);
+      final top = i * rowH;
+      final min = top + rowH - scroll.position.viewportDimension;
       if (top < scroll.offset || min > scroll.offset) {
         scroll.jumpTo(top < scroll.offset ? top : min);
       }
@@ -603,14 +605,18 @@ class _Tree<T> extends State<AetherTreeView<T>> {
                 listenable: widget.model,
                 builder: (context, _) {
                   final model = widget.model, rows = model.visible;
+                  final rowH = AetherTextScale.height(
+                    context,
+                    widget.rowHeight,
+                  );
                   return CellHover(
                     count: rows.length,
-                    stride: widget.rowHeight,
+                    stride: rowH,
                     scroll: scroll,
                     enabled: (_) => widget.enabled,
                     child: ListView.builder(
                       controller: scroll,
-                      itemExtent: widget.rowHeight,
+                      itemExtent: rowH,
                       itemCount: rows.length,
                       itemBuilder: (context, i) {
                         final row = rows[i], n = row.node;

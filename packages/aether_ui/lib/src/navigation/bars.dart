@@ -31,16 +31,19 @@ class AetherTopAppBar extends StatelessWidget {
     final topInset = includeTopSafeArea
         ? MediaQuery.paddingOf(context).top
         : 0.0;
-    final base = math.max(
-      52.0,
-      AetherTheme.metricsOf(context).controlHeight + 18,
+    final base = AetherTextScale.height(
+      context,
+      math.max(52.0, AetherTheme.metricsOf(context).controlHeight + 18),
     );
     final centered = variant == AetherTopAppBarVariant.centerAligned;
-    final extra = switch (variant) {
+    final rawExtra = switch (variant) {
       AetherTopAppBarVariant.medium => subtitle == null ? 46.0 : 60.0,
       AetherTopAppBarVariant.large => subtitle == null ? 62.0 : 74.0,
       _ => 0.0,
     };
+    final extra = rawExtra > 0
+        ? AetherTextScale.height(context, rawExtra)
+        : 0.0;
     final p = progress.clamp(0.0, 1.0);
     final expand = extra == 0 ? 0.0 : 1.0 - p;
     final scrolled = scrolledUnder || p > 0.02;
@@ -49,23 +52,26 @@ class AetherTopAppBar extends StatelessWidget {
     final bandOpacity = (1.0 - p * 1.45).clamp(0.0, 1.0);
     final totalHeight = topInset + base + bandHeight;
 
-    final inlineHeadline = FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: centered ? Alignment.center : Alignment.centerLeft,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: centered
-            ? CrossAxisAlignment.center
-            : CrossAxisAlignment.start,
-        children: [
-          Text(title, style: t.titleLarge?.copyWith(color: c.onSurface)),
-          if (subtitle != null)
-            Text(
-              subtitle!,
-              style: t.labelSmall?.copyWith(color: c.onSurfaceVariant),
-            ),
-        ],
-      ),
+    final inlineHeadline = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: centered
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: t.titleLarge?.copyWith(color: c.onSurface),
+        ),
+        if (subtitle != null)
+          Text(
+            subtitle!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t.labelSmall?.copyWith(color: c.onSurfaceVariant),
+          ),
+      ],
     );
 
     final expandedHeadline = Padding(
@@ -184,11 +190,14 @@ class AetherTopAppBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = scrollController;
     if (controller == null) return _buildBar(context, collapseProgress);
-    final extra = switch (variant) {
+    final rawExtra = switch (variant) {
       AetherTopAppBarVariant.medium => subtitle == null ? 46.0 : 60.0,
       AetherTopAppBarVariant.large => subtitle == null ? 62.0 : 74.0,
       _ => 0.0,
     };
+    final extra = rawExtra > 0
+        ? AetherTextScale.height(context, rawExtra)
+        : 0.0;
     final divisor = math.max(36.0, extra > 0 ? extra : 48.0);
     return ListenableBuilder(
       listenable: controller,
@@ -283,7 +292,7 @@ class _BreadcrumbBarState extends State<AetherBreadcrumbBar> {
     final c = AetherTheme.colorsOf(context);
     final style = Theme.of(context).textTheme.labelLarge!;
     final m = AetherTheme.metricsOf(context);
-    final h = m.controlHeight + 4;
+    final h = AetherTextScale.height(context, m.controlHeight + 4);
     final widths = [
       for (final item in items) _measure(context, item, style) + 20,
     ];

@@ -133,6 +133,9 @@ class _BadgeState extends State<AetherBadge>
                 child: Text(
                   text,
                   textAlign: TextAlign.center,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
                   style: AetherTheme.typographyOf(context)
                       .style(
                         AetherTypeRole.labelSmall,

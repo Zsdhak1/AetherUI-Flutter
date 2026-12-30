@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../aether_ui.dart';
 import '../core/motion_effects.dart';
+import '../core/text_scale.dart';
 import '../interaction/cell_hover.dart';
 import '../interaction/interactive_surface.dart';
 import '../motion/motion_channels_mixin.dart';
@@ -243,10 +244,14 @@ class _Table<T> extends State<AetherDataTable<T>> {
     widget.onSelectionChanged?.call(Set.unmodifiable(selected));
   }
 
+  double get _scaledRowHeight =>
+      AetherTextScale.height(context, widget.rowHeight);
+
   void _ensureVisible(int rowIndex) {
     if (!vertical.hasClients) return;
-    final top = rowIndex * widget.rowHeight;
-    final bottom = top + widget.rowHeight;
+    final rowH = _scaledRowHeight;
+    final top = rowIndex * rowH;
+    final bottom = top + rowH;
     final viewH = vertical.position.viewportDimension;
     if (top < vertical.offset) {
       vertical.jumpTo(top);
@@ -269,7 +274,7 @@ class _Table<T> extends State<AetherDataTable<T>> {
     final pageStep = vertical.hasClients
         ? math.max(
             1,
-            (vertical.position.viewportDimension / widget.rowHeight).floor(),
+            (vertical.position.viewportDimension / _scaledRowHeight).floor(),
           )
         : 6;
     int? nextIdx;
@@ -516,7 +521,7 @@ class _Table<T> extends State<AetherDataTable<T>> {
                               children: [
                                 CellHover(
                                   count: count,
-                                  stride: widget.rowHeight,
+                                  stride: _scaledRowHeight,
                                   scroll: vertical,
                                   inset: 0,
                                   borderRadius: BorderRadius.zero,
@@ -530,7 +535,7 @@ class _Table<T> extends State<AetherDataTable<T>> {
                                       selected.contains(widget.model.idAt(i)),
                                   child: ListView.builder(
                                     controller: vertical,
-                                    itemExtent: widget.rowHeight,
+                                    itemExtent: _scaledRowHeight,
                                     itemCount: count,
                                     itemBuilder: (context, i) {
                                       final item = widget.model[i],
@@ -543,7 +548,7 @@ class _Table<T> extends State<AetherDataTable<T>> {
                                         checks: checks,
                                         showSelectedIndicator:
                                             widget.showSelectedIndicator,
-                                        rowHeight: widget.rowHeight,
+                                        rowHeight: _scaledRowHeight,
                                         columns: columns,
                                         widthOf: width,
                                         onTap: () => select(id),

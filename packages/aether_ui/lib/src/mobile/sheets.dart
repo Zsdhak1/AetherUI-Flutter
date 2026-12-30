@@ -948,8 +948,10 @@ class _SheetState extends State<_Sheet> {
     position.animateTo(stops[detent.index]);
   }
 
-  double _rowHeightAt(_ActionSheetConfig a, int i) =>
-      a.items[i].subtitle != null ? 58.0 : 50.0;
+  double _rowHeightAt(_ActionSheetConfig a, int i) => AetherTextScale.height(
+    context,
+    a.items[i].subtitle != null ? 58.0 : 50.0,
+  );
 
   double _rowYAt(_ActionSheetConfig a, int i) {
     var sum = 0.0;
@@ -1474,7 +1476,7 @@ class _SheetState extends State<_Sheet> {
                                 color: colors.primary,
                                 borderRadius: cardRadius,
                                 child: SizedBox(
-                                  height: 50,
+                                  height: AetherTextScale.height(context, 50),
                                   width: double.infinity,
                                   child: Center(
                                     child: Text(

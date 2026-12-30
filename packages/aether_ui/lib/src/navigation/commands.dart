@@ -382,6 +382,7 @@ class _ResultsState extends State<_Results> {
   bool _layoutDirty = true;
   double _cachedWidth = -1;
   double _cachedRowHeight = -1;
+  double _cachedHeaderHeight = -1;
   double _totalHeight = 0;
   List<_GroupHeaderLayout> _headers = const [];
 
@@ -418,15 +419,21 @@ class _ResultsState extends State<_Results> {
     _layoutDirty = true;
   }
 
-  void _ensureLayoutCache(double maxWidth, double rowHeight) {
+  void _ensureLayoutCache(
+    double maxWidth,
+    double rowHeight,
+    double headerHeight,
+  ) {
     if (!_layoutDirty &&
         _cachedWidth == maxWidth &&
-        _cachedRowHeight == rowHeight) {
+        _cachedRowHeight == rowHeight &&
+        _cachedHeaderHeight == headerHeight) {
       return;
     }
     _layoutDirty = false;
     _cachedWidth = maxWidth;
     _cachedRowHeight = rowHeight;
+    _cachedHeaderHeight = headerHeight;
 
     final groups = _cachedGroups!;
     final nextHeaders = <_GroupHeaderLayout>[];
@@ -435,8 +442,8 @@ class _ResultsState extends State<_Results> {
     double y = 0;
     for (final group in groups.entries) {
       if (group.key.isNotEmpty) {
-        nextHeaders.add((label: group.key, top: y, height: _headerHeight));
-        y += _headerHeight;
+        nextHeaders.add((label: group.key, top: y, height: headerHeight));
+        y += headerHeight;
       }
       for (final item in group.value) {
         nextRows.add(item);
@@ -610,7 +617,11 @@ class _ResultsState extends State<_Results> {
         shapes = AetherTheme.shapesOf(context),
         t = Theme.of(context).textTheme;
     final pillRadius = BorderRadius.circular(shapes.sm);
-    final h = math.max(52.0, AetherTheme.metricsOf(context).rowHeight + 12);
+    final h = AetherTextScale.height(
+      context,
+      math.max(52.0, AetherTheme.metricsOf(context).rowHeight + 12),
+    );
+    final headerH = AetherTextScale.height(context, _headerHeight);
     return Padding(
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -635,7 +646,7 @@ class _ResultsState extends State<_Results> {
           Expanded(
             child: LayoutBuilder(
               builder: (_, box) {
-                _ensureLayoutCache(box.maxWidth, h);
+                _ensureLayoutCache(box.maxWidth, h, headerH);
                 if (rows.isEmpty) {
                   return Center(child: Text(widget.emptyText));
                 }

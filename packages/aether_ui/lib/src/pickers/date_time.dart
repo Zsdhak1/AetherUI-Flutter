@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../aether_ui.dart';
 import '../core/motion_effects.dart';
+import '../core/text_scale.dart';
 import '../interaction/cell_hover.dart';
 import '../interaction/interactive_surface.dart';
 
@@ -1048,9 +1049,10 @@ class _BodyState extends State<_Body> {
     final period = d.hour ~/ 12;
     final showFooter = widget.onClose != null;
     final useTabs = w.mode == AetherDateTimeMode.dateTime && widget.compactTabs;
+    final timeStride = AetherTextScale.height(context, 28);
     final timeColumns = SizedBox(
       width: 212,
-      height: 224,
+      height: timeStride * 8,
       child: Row(
         children: [
           _TimeColumn(
@@ -1060,6 +1062,7 @@ class _BodyState extends State<_Body> {
             (i) =>
                 change(w._change(d, hour: w.use24Hour ? i : i + 12 * period)),
             (i) => _two(!w.use24Hour && i == 0 ? 12 : i),
+            stride: timeStride,
           ),
           _TimeColumn(
             'Minute',
@@ -1067,6 +1070,7 @@ class _BodyState extends State<_Body> {
             d.minute ~/ w.minuteStep,
             (i) => change(w._change(d, minute: i * w.minuteStep)),
             (i) => _two(i * w.minuteStep),
+            stride: timeStride,
           ),
           if (w.showSeconds)
             _TimeColumn(
@@ -1075,6 +1079,7 @@ class _BodyState extends State<_Body> {
               d.second,
               (i) => change(w._change(d, second: i)),
               _two,
+              stride: timeStride,
             ),
           if (!w.use24Hour)
             _AmPmTrack(
@@ -1727,12 +1732,19 @@ class _Grid extends State<_CalendarGrid> {
 }
 
 class _TimeColumn extends StatefulWidget {
-  const _TimeColumn(this.title, this.count, this.index, this.pick, this.label);
+  const _TimeColumn(
+    this.title,
+    this.count,
+    this.index,
+    this.pick,
+    this.label, {
+    this.stride = 28,
+  });
   final String title;
   final int count, index;
   final ValueChanged<int> pick;
   final String Function(int) label;
-  final double stride = 28;
+  final double stride;
   @override
   State<_TimeColumn> createState() => _Time();
 }
@@ -1824,6 +1836,17 @@ class _Time extends State<_TimeColumn> {
   @override
   void didUpdateWidget(_TimeColumn old) {
     super.didUpdateWidget(old);
+    if (old.stride != widget.stride) {
+      _pillY.snapTo(widget.index * widget.stride);
+      if (scroll.hasClients) {
+        final target =
+            (math.max(0, math.min(widget.index - 3, widget.count - 7)) *
+                    widget.stride)
+                .clamp(0.0, scroll.position.maxScrollExtent);
+        scroll.jumpTo(target);
+      }
+      return;
+    }
     if (!_dragging) {
       _pillY.updateSpec(_dtSpec(780, 0.68));
       _pillY.animateTo(widget.index * widget.stride);
@@ -1905,7 +1928,7 @@ class _Time extends State<_TimeColumn> {
       child: Column(
         children: [
           SizedBox(
-            height: 28,
+            height: widget.stride,
             child: Center(
               child: ExcludeSemantics(
                 child: Text(
@@ -2136,7 +2159,7 @@ class _AmPmTrackState extends State<_AmPmTrack> {
       child: Column(
         children: [
           SizedBox(
-            height: 28,
+            height: AetherTextScale.height(context, 28),
             child: Center(
               child: ExcludeSemantics(
                 child: Text(

@@ -12,6 +12,7 @@ import '../../aether_ui.dart';
 import '../../surface_lab.dart';
 import '../core/control_contract.dart';
 import '../core/motion_effects.dart';
+import '../core/text_scale.dart';
 import '../interaction/interactive_surface.dart';
 import '../interaction/magnetic.dart';
 import '../motion/motion_channels_mixin.dart';

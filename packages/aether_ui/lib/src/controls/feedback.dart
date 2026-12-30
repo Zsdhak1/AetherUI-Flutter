@@ -821,7 +821,25 @@ class _ToastBannerState extends State<AetherToastBanner>
                         ],
                       ),
                     ),
-                    ?widget.action,
+                    if (widget.action != null)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: constraints.hasBoundedWidth
+                              ? math.max(
+                                  0.0,
+                                  (constraints.maxWidth -
+                                          26.0 -
+                                          wellSize -
+                                          (widget.onClose != null
+                                              ? 44.0
+                                              : 0.0) -
+                                          33.0) *
+                                      0.45,
+                                )
+                              : double.infinity,
+                        ),
+                        child: widget.action!,
+                      ),
                     if (widget.onClose != null)
                       AetherIconButton(
                         icon: AetherIcons.close,
