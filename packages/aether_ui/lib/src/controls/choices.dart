@@ -93,7 +93,8 @@ class AetherCheckBox extends StatelessWidget {
       description: description,
       size: size,
       tone: tone,
-      invalid: invalid,
+      invalid:
+          invalid || (AetherFormFieldScope.maybeOf(context)?.hasError ?? false),
       focusNode: focusNode,
       autofocus: autofocus,
       tooltip: tooltip,
@@ -171,7 +172,9 @@ class _RadioState<T> extends State<AetherRadioButton<T>> with RadioClient<T> {
       description: w.description,
       size: w.size,
       tone: w.tone,
-      invalid: w.invalid,
+      invalid:
+          w.invalid ||
+          (AetherFormFieldScope.maybeOf(context)?.hasError ?? false),
       focusNode: focusNode,
     );
   }
@@ -454,13 +457,14 @@ class AetherSwitch extends StatefulWidget {
     this.uncheckedIcon,
     this.tone = AetherTone.primary,
     this.size = AetherControlSize.standard,
+    this.invalid = false,
     this.enabled = true,
     this.focusNode,
     this.autofocus = false,
     this.tooltip,
     this.semanticLabel,
   });
-  final bool value, loading, enabled, autofocus;
+  final bool value, loading, invalid, enabled, autofocus;
   final ValueChanged<bool>? onChanged;
   final String? label, description, tooltip, semanticLabel;
   final AetherTone tone;
@@ -518,8 +522,15 @@ class _SwitchState extends State<AetherSwitch>
           hasCallback: w.onChanged != null,
         ),
         interactive = visuallyEnabled && !w.loading;
-    final ink = (w.tone == AetherTone.neutral ? AetherTone.secondary : w.tone)
-        .resolve(c);
+    final isInvalid =
+        w.invalid || (AetherFormFieldScope.maybeOf(context)?.hasError ?? false);
+    final ink =
+        (isInvalid
+                ? AetherTone.danger
+                : w.tone == AetherTone.neutral
+                ? AetherTone.secondary
+                : w.tone)
+            .resolve(c);
     final width = 36.0 + 8 * w.size.index,
         h = 20.0 + 4 * w.size.index,
         base = h - 6;
@@ -606,6 +617,8 @@ class _SwitchState extends State<AetherSwitch>
                 : c.surfaceContainerLowest;
             final border = !visuallyEnabled
                 ? c.outlineVariant
+                : isInvalid
+                ? c.danger
                 : activeHover || focus
                 ? c.onSurface
                 : c.outline;
@@ -673,6 +686,7 @@ class _SwitchState extends State<AetherSwitch>
                     (width - 6 - thumbWidth());
             final indicator = AetherFocusRing(
               focused: focus,
+              invalid: isInvalid,
               borderRadius: BorderRadius.circular(h / 2),
               child: SizedBox(
                 width: width,
@@ -697,6 +711,7 @@ class _SwitchState extends State<AetherSwitch>
                       lab,
                       w.value,
                       w.size,
+                      isInvalid,
                       visuallyEnabled,
                       activeDown,
                       c.scheme.brightness,
@@ -868,6 +883,7 @@ class _SwitchState extends State<AetherSwitch>
               w.label,
               w.description,
               visuallyEnabled,
+              invalid: isInvalid,
               excludeLabelFromSemantics: w.semanticLabel != null,
             );
           },

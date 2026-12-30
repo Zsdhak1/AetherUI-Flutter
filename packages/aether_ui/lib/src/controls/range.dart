@@ -17,6 +17,7 @@ class AetherRangeSlider extends StatefulWidget {
     this.decimals = 0,
     this.tone = AetherTone.primary,
     this.size = AetherControlSize.standard,
+    this.invalid = false,
     this.focusNode,
     this.semanticLabel,
   }) : assert(max > min && minSpan >= 0 && minSpan <= max - min),
@@ -27,7 +28,7 @@ class AetherRangeSlider extends StatefulWidget {
   final double min, max, minSpan;
   final int? divisions;
   final int decimals;
-  final bool showTicks, showValueBubble, alwaysShowBubble;
+  final bool showTicks, showValueBubble, alwaysShowBubble, invalid;
   final String prefix, suffix;
   final String? semanticLabel;
   final AetherTone tone;
@@ -210,9 +211,13 @@ class _RangeState extends State<AetherRangeSlider>
     final posPair = w.divisions == null
         ? AetherMotionTokens.sliderContinuous
         : AetherMotionTokens.sliderDiscrete;
-    final ink = w.tone.resolve(c);
+    final isInvalid =
+        w.invalid || (AetherFormFieldScope.maybeOf(context)?.hasError ?? false);
+    final ink = (isInvalid ? AetherTone.danger : w.tone).resolve(c);
     final accent = enabled ? ink.base : c.outlineVariant;
-    final focusColor = w.tone == AetherTone.neutral ? c.primary : accent;
+    final focusColor = isInvalid
+        ? c.danger
+        : (w.tone == AetherTone.neutral ? c.primary : accent);
     final thumbFill = !enabled
         ? c.surfaceContainerLow
         : dark
@@ -582,6 +587,7 @@ class _RangeState extends State<AetherRangeSlider>
                                     scaleY: pressScale * (1 - speed * .06),
                                     child: AetherFocusRing(
                                       focused: enabled && isFocused,
+                                      invalid: isInvalid,
                                       keyboardHighlight: keyboard,
                                       color: focusColor,
                                       borderRadius: BorderRadius.circular(

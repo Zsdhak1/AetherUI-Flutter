@@ -5,6 +5,7 @@ import 'dart:ui' show FragmentShader;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,6 +26,7 @@ part 'progress.dart';
 part 'feedback.dart';
 part 'numeric.dart';
 part 'forms.dart';
+part 'form_fields.dart';
 part 'range.dart';
 part 'containers.dart';
 part 'fab.dart';

@@ -1686,8 +1686,11 @@ class _Well extends State<AetherColorWell> {
         ? widget.value
         : widget.value.withValues(alpha: 1);
 
+    final isInvalid =
+        widget.invalid ||
+        (AetherFormFieldScope.maybeOf(context)?.hasError ?? false);
     final bgTarget = dark ? c.surfaceContainerLow : c.surfaceContainerLowest;
-    final borderTarget = widget.invalid
+    final borderTarget = isInvalid
         ? c.danger
         : active
         ? c.primary
@@ -1812,7 +1815,7 @@ class _Well extends State<AetherColorWell> {
         label: widget.isDefault ? widget.clearLabel : _hex(color),
         child: AetherFocusRing(
           focused: focused,
-          invalid: widget.invalid,
+          invalid: isInvalid,
           borderRadius: BorderRadius.circular(baseRadius),
           child: Focus(
             onFocusChange: (v) {
