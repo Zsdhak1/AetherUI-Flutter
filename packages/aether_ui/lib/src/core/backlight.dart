@@ -300,7 +300,7 @@ class AetherBacklightStyle {
 ///
 /// Renders indirect illumination behind [child], or as a sibling layer
 /// when [child] is null. The hidden emitter follows the live surface shape,
-/// or an arbitrary closed contour supplied via [pathBuilder].
+/// or an arbitrary contour supplied via [pathBuilder].
 class AetherBacklight extends StatefulWidget {
   const AetherBacklight({
     super.key,
@@ -333,16 +333,27 @@ class AetherBacklight extends StatefulWidget {
   final double maxInflate;
   final bool superellipse;
 
-  /// Optional custom closed contour builder in local `Offset.zero & size`
-  /// coordinates (supports concave paths such as edge-docked G3 fillets).
+  /// Optional custom contour builder in local `Offset.zero & size`
+  /// coordinates. Supports both closed contours (including concave paths such
+  /// as edge-docked G3 fillets) and open paths (rendered as an open strip
+  /// without a closing bridge segment).
+  ///
+  /// Single-contour contract: if the returned [Path] contains multiple
+  /// contours, only the single longest non-degenerate contour is sampled.
   ///
   /// When non-null, overrides [borderRadius] / [superellipse] and routes
   /// rendering through the contour mesh (GPU shader with `uContour = 1.0`
   /// or Canvas fallback) instead of the analytic `RRect` fast path.
   final Path Function(Size size)? pathBuilder;
 
-  /// Optional value cache key used with [pathBuilder] to invalidate the
-  /// cached contour when shape parameters change with the same callback.
+  /// Optional value cache key used with [pathBuilder].
+  ///
+  /// When non-null, [pathKey] (together with the widget size) is authoritative
+  /// for contour caching and repaint checks, allowing inline [pathBuilder]
+  /// closures inside `build()` without redundant contour recomputations or
+  /// repaints on parent rebuilds. Update [pathKey] whenever the path geometry
+  /// changes. When `null`, cache matching and repaint checks fall back to
+  /// [pathBuilder] closure identity.
   final Object? pathKey;
 
   /// Use the Canvas path even when the runtime program is available.
@@ -375,6 +386,15 @@ class AetherBacklightState extends State<AetherBacklight>
 
   @visibleForTesting
   int debugContourComputations = 0;
+
+  @visibleForTesting
+  bool? get debugContourIsClosed => _contour?.isClosed;
+
+  @visibleForTesting
+  int? get debugContourPointCount => _contour?.count;
+
+  @visibleForTesting
+  Uint16List? get debugMeshIndices => _contour?._cached?.indices;
 
   AetherBacklightStyle? _lastVisibleStyle;
   Duration _lastElapsed = Duration.zero;
@@ -704,6 +724,7 @@ class _Ring {
 class _Contour {
   _Contour(this.box, this.superellipse)
     : isPath = false,
+      isClosed = true,
       _pathSize = null,
       _pathBuilder = null,
       _pathKey = null,
@@ -723,6 +744,7 @@ class _Contour {
 
   _Contour._path({
     required this.box,
+    required this.isClosed,
     required Size this._pathSize,
     required Path Function(Size) this._pathBuilder,
     required this._pathKey,
@@ -765,61 +787,85 @@ class _Contour {
       (bounds.shortestSide * .075).clamp(2.5, 4.0),
     );
     final metric = longest;
+    final isClosed = metric.isClosed;
     final n = (metric.length / 2).ceil().clamp(64, 1024);
-    final raw = List<Offset>.generate(
-      n,
-      (i) =>
-          metric.getTangentForOffset(metric.length * i / n)?.position ??
-          Offset.zero,
-    );
+    final raw = List<Offset>.generate(n, (i) {
+      final offset = isClosed
+          ? metric.length * i / n
+          : metric.length * i / (n - 1);
+      return metric.getTangentForOffset(offset)?.position ?? Offset.zero;
+    });
 
-    // Normalize winding to clockwise in +y-down screen coordinates.
-    var area2 = 0.0;
-    for (var i = 0; i < n; i++) {
-      final a = raw[i];
-      final b = raw[(i + 1) % n];
-      area2 += a.dx * b.dy - b.dx * a.dy;
-    }
-    final ordered = area2 < 0 ? raw.reversed.toList() : raw;
-
-    // Rotate so index 0 sits at 12 o'clock on the top side.
-    final cx = bounds.center.dx;
-    final cy = bounds.center.dy;
-    var hasTop = false;
-    var startIndex = 0;
-    var bestDx = double.infinity;
-    var bestDy = double.infinity;
-    for (var i = 0; i < n; i++) {
-      final p = ordered[i];
-      final inTop = p.dy <= cy;
-      if (hasTop && !inTop) continue;
-      final dx = (p.dx - cx).abs();
-      if ((inTop && !hasTop) ||
-          dx < bestDx - 1e-4 ||
-          ((dx - bestDx).abs() <= 1e-4 && p.dy < bestDy)) {
-        hasTop = inTop || hasTop;
-        startIndex = i;
-        bestDx = dx;
-        bestDy = p.dy;
+    final List<Offset> basePoints;
+    if (isClosed) {
+      // Normalize winding to clockwise in +y-down screen coordinates.
+      var area2 = 0.0;
+      for (var i = 0; i < n; i++) {
+        final a = raw[i];
+        final b = raw[(i + 1) % n];
+        area2 += a.dx * b.dy - b.dx * a.dy;
       }
+      final ordered = area2 < 0 ? raw.reversed.toList() : raw;
+
+      // Rotate so index 0 sits at 12 o'clock on the top side.
+      final cx = bounds.center.dx;
+      final cy = bounds.center.dy;
+      var hasTop = false;
+      var startIndex = 0;
+      var bestDx = double.infinity;
+      var bestDy = double.infinity;
+      for (var i = 0; i < n; i++) {
+        final p = ordered[i];
+        final inTop = p.dy <= cy;
+        if (hasTop && !inTop) continue;
+        final dx = (p.dx - cx).abs();
+        if ((inTop && !hasTop) ||
+            dx < bestDx - 1e-4 ||
+            ((dx - bestDx).abs() <= 1e-4 && p.dy < bestDy)) {
+          hasTop = inTop || hasTop;
+          startIndex = i;
+          bestDx = dx;
+          bestDy = p.dy;
+        }
+      }
+      basePoints = startIndex == 0
+          ? ordered
+          : List<Offset>.generate(n, (i) => ordered[(startIndex + i) % n]);
+    } else {
+      basePoints = raw;
     }
-    final basePoints = startIndex == 0
-        ? ordered
-        : List<Offset>.generate(n, (i) => ordered[(startIndex + i) % n]);
 
     final normals = List<Offset>.filled(n, const Offset(0, -1));
     final rawMaxOut = Float64List(n);
     final rawMaxIn = Float64List(n);
     for (var i = 0; i < n; i++) {
-      final prev = basePoints[(i - 1 + n) % n];
-      final curr = basePoints[i];
-      final next = basePoints[(i + 1) % n];
-      final d0 = curr - prev;
-      final d1 = next - curr;
-      final l0 = d0.distance;
-      final l1 = d1.distance;
-      final t0 = l0 > 1e-6 ? d0 / l0 : const Offset(1, 0);
-      final t1 = l1 > 1e-6 ? d1 / l1 : t0;
+      final Offset t0;
+      final Offset t1;
+      final double l0;
+      final double l1;
+      if (!isClosed && i == 0) {
+        final d1 = basePoints[1] - basePoints[0];
+        l1 = d1.distance;
+        l0 = l1;
+        t1 = l1 > 1e-6 ? d1 / l1 : const Offset(1, 0);
+        t0 = t1;
+      } else if (!isClosed && i == n - 1) {
+        final d0 = basePoints[n - 1] - basePoints[n - 2];
+        l0 = d0.distance;
+        l1 = l0;
+        t0 = l0 > 1e-6 ? d0 / l0 : const Offset(1, 0);
+        t1 = t0;
+      } else {
+        final prev = basePoints[(i - 1 + n) % n];
+        final curr = basePoints[i];
+        final next = basePoints[(i + 1) % n];
+        final d0 = curr - prev;
+        final d1 = next - curr;
+        l0 = d0.distance;
+        l1 = d1.distance;
+        t0 = l0 > 1e-6 ? d0 / l0 : const Offset(1, 0);
+        t1 = l1 > 1e-6 ? d1 / l1 : t0;
+      }
       // Outward normal for clockwise edge (tx, ty) in +y-down coords is (ty, -tx).
       final n0 = Offset(t0.dy, -t0.dx);
       final n1 = Offset(t1.dy, -t1.dx);
@@ -842,14 +888,15 @@ class _Contour {
     final maxOut = Float64List(n);
     final maxIn = Float64List(n);
     for (var i = 0; i < n; i++) {
-      final p = (i - 1 + n) % n;
-      final q = (i + 1) % n;
+      final p = isClosed ? (i - 1 + n) % n : math.max(0, i - 1);
+      final q = isClosed ? (i + 1) % n : math.min(n - 1, i + 1);
       maxOut[i] = math.min(rawMaxOut[i], math.min(rawMaxOut[p], rawMaxOut[q]));
       maxIn[i] = math.min(rawMaxIn[i], math.min(rawMaxIn[p], rawMaxIn[q]));
     }
 
     return _Contour._path(
       box: RRect.fromRectXY(bounds, 0, 0),
+      isClosed: isClosed,
       pathSize: size,
       pathBuilder: pathBuilder,
       pathKey: pathKey,
@@ -865,6 +912,7 @@ class _Contour {
   final RRect box;
   final bool superellipse;
   final bool isPath;
+  final bool isClosed;
   final Size? _pathSize;
   final Path Function(Size)? _pathBuilder;
   final Object? _pathKey;
@@ -887,16 +935,22 @@ class _Contour {
     Size size,
     Path Function(Size) pathBuilder,
     Object? pathKey,
-  ) =>
-      isPath &&
-      _pathSize == size &&
-      _pathBuilder == pathBuilder &&
-      _pathKey == pathKey;
+  ) {
+    if (!isPath || _pathSize != size) return false;
+    if (pathKey != null || _pathKey != null) return _pathKey == pathKey;
+    return _pathBuilder == pathBuilder;
+  }
 
   double get perimeter => isPath ? _metricLength : _emitter!.metric.length;
 
   Offset emitterPoint(double t) {
     if (!isPath) return _emitter!.point(t);
+    if (!isClosed) {
+      final scaled = t.clamp(0.0, 1.0) * (count - 1);
+      final i0 = scaled.floor();
+      final i1 = math.min(i0 + 1, count - 1);
+      return Offset.lerp(points[i0], points[i1], scaled - i0)!;
+    }
     final wrapped = (((t % 1.0) + 1.0) % 1.0) * count;
     final i0 = wrapped.floor() % count;
     final i1 = (i0 + 1) % count;
@@ -949,10 +1003,12 @@ class _Mesh {
       outer,
     ];
     final n = shape.count;
+    final closed = shape.isClosed;
+    final segments = closed ? n : n - 1;
     final rows = distances.length;
     positions = Float32List(n * rows * 2);
     if (gpu) uv = Float32List(positions.length);
-    indices = Uint16List(n * (rows - 1) * 6);
+    indices = Uint16List(segments * (rows - 1) * 6);
     var k = 0;
     for (var j = 0; j < rows; j++) {
       final d = distances[j];
@@ -966,8 +1022,8 @@ class _Mesh {
           uv![2 * a] = (d + inner) * 4;
           uv![2 * a + 1] = (i % 2).toDouble();
         }
-        if (j == rows - 1) continue;
-        final b = j * n + (i + 1) % n;
+        if (j == rows - 1 || (!closed && i == n - 1)) continue;
+        final b = j * n + (closed ? (i + 1) % n : i + 1);
         indices[k++] = a;
         indices[k++] = b;
         indices[k++] = a + n;
@@ -1375,6 +1431,19 @@ class _BacklightPainter extends CustomPainter {
     }
   }
 
+  static bool _pathChanged(
+    AetherBacklight oldSurface,
+    AetherBacklight surface,
+  ) {
+    final oldHasPath = oldSurface.pathBuilder != null;
+    final newHasPath = surface.pathBuilder != null;
+    if (oldHasPath != newHasPath) return true;
+    if (!newHasPath) return false;
+    if (oldSurface.pathKey != surface.pathKey) return true;
+    if (surface.pathKey != null) return false;
+    return oldSurface.pathBuilder != surface.pathBuilder;
+  }
+
   @override
   bool shouldRepaint(_BacklightPainter old) =>
       old.style != style ||
@@ -1391,8 +1460,7 @@ class _BacklightPainter extends CustomPainter {
       old.surface.radiusResolver != surface.radiusResolver ||
       old.surface.inflateResolver != surface.inflateResolver ||
       old.surface.superellipse != surface.superellipse ||
-      old.surface.pathBuilder != surface.pathBuilder ||
-      old.surface.pathKey != surface.pathKey ||
+      _pathChanged(old.surface, surface) ||
       old.pad != pad;
 
   @override
