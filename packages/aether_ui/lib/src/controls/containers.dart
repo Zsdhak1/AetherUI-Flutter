@@ -1251,6 +1251,17 @@ class _ViewState extends State<AetherScrollView> {
   }
 
   @override
+  void didUpdateWidget(AetherScrollView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller ||
+        oldWidget.horizontalController != widget.horizontalController ||
+        oldWidget.verticalPolicy != widget.verticalPolicy ||
+        oldWidget.horizontalPolicy != widget.horizontalPolicy) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _updateScrollable());
+    }
+  }
+
+  @override
   void dispose() {
     localV.dispose();
     localH.dispose();

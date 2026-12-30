@@ -61,6 +61,17 @@ class AetherTextArea extends StatefulWidget {
 class AetherTextAreaState extends State<AetherTextArea> {
   late final local = AetherTextFieldController(text: widget.initialValue);
   void shake() => (widget.controller ?? local).shake();
+
+  @override
+  void didUpdateWidget(AetherTextArea oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller &&
+        oldWidget.controller != null &&
+        widget.controller == null) {
+      local.value = oldWidget.controller!.value;
+    }
+  }
+
   @override
   void dispose() {
     local.dispose();
