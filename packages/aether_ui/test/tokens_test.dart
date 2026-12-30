@@ -223,4 +223,139 @@ void main() {
       expect(e.shadows(99), e.shadows(4));
     }
   });
+  test('macOS and iOS resolve Apple system fonts and avoid Roboto', () {
+    for (final platform in [TargetPlatform.macOS, TargetPlatform.iOS]) {
+      final typography = AetherTypography(platform);
+      final regular = typography.style(AetherTypeRole.bodyMedium);
+      expect(regular.fontFamily, '.AppleSystemUIFont');
+      expect(regular.fontFamilyFallback, [
+        'SF Pro Text',
+        'PingFang SC',
+        'Helvetica Neue',
+        'sans-serif',
+      ]);
+      expect([
+        regular.fontFamily,
+        ...?regular.fontFamilyFallback,
+      ], isNot(contains('Roboto')));
+
+      final mono = typography.monoBody;
+      expect(mono.fontFamily, 'SF Mono');
+      expect(mono.fontFamilyFallback, ['Menlo', 'monospace', 'PingFang SC']);
+      expect([
+        mono.fontFamily,
+        ...?mono.fontFamilyFallback,
+      ], isNot(contains('Roboto')));
+    }
+  });
+  test(
+    'AetherTypography applies custom fontFamily, monoFontFamily and fallbacks',
+    () {
+      const customSans = AetherTypography(
+        TargetPlatform.windows,
+        fontFamily: 'MiSans',
+      );
+      for (final role in AetherTypeRole.values) {
+        final s = customSans.style(role);
+        if (role == AetherTypeRole.monoBody) {
+          expect(s.fontFamily, 'Cascadia Mono');
+        } else {
+          expect(s.fontFamily, 'MiSans');
+          expect(s.fontFamilyFallback, [
+            'Segoe UI Variable Text',
+            'Segoe UI',
+            'Microsoft YaHei UI',
+          ]);
+        }
+      }
+
+      const customFallback = AetherTypography(
+        TargetPlatform.linux,
+        fontFamily: 'MiSans',
+        fontFamilyFallback: ['PingFang SC', 'Noto Sans CJK SC'],
+      );
+      expect(
+        customFallback.style(AetherTypeRole.bodyLarge).fontFamily,
+        'MiSans',
+      );
+      expect(
+        customFallback.style(AetherTypeRole.bodyLarge).fontFamilyFallback,
+        ['PingFang SC', 'Noto Sans CJK SC'],
+      );
+      expect(customFallback.textTheme.displayLarge!.fontFamily, 'MiSans');
+      expect(customFallback.textTheme.displayLarge!.fontFamilyFallback, [
+        'PingFang SC',
+        'Noto Sans CJK SC',
+      ]);
+
+      const customMono = AetherTypography(
+        TargetPlatform.macOS,
+        monoFontFamily: 'JetBrains Mono',
+      );
+      expect(customMono.monoBody.fontFamily, 'JetBrains Mono');
+      expect(customMono.monoBody.fontFamilyFallback, [
+        'SF Mono',
+        'Menlo',
+        'monospace',
+        'PingFang SC',
+      ]);
+      expect(
+        customMono.style(AetherTypeRole.bodyMedium).fontFamily,
+        '.AppleSystemUIFont',
+      );
+
+      const customMonoFallback = AetherTypography(
+        TargetPlatform.windows,
+        monoFontFamily: 'JetBrains Mono',
+        monoFontFamilyFallback: ['Cascadia Mono', 'monospace'],
+      );
+      expect(customMonoFallback.monoBody.fontFamily, 'JetBrains Mono');
+      expect(customMonoFallback.monoBody.fontFamilyFallback, [
+        'Cascadia Mono',
+        'monospace',
+      ]);
+    },
+  );
+  test('AetherTypography copyWith, value equality, and hashCode', () {
+    final a = AetherTypography(
+      TargetPlatform.macOS,
+      fontFamily: 'MiSans',
+      monoFontFamily: 'JetBrains Mono',
+      fontFamilyFallback: ['PingFang SC', 'sans-serif'],
+      monoFontFamilyFallback: ['SF Mono', 'monospace'],
+    );
+    final b = AetherTypography(
+      TargetPlatform.macOS,
+      fontFamily: 'MiSans',
+      monoFontFamily: 'JetBrains Mono',
+      fontFamilyFallback: ['PingFang SC', 'sans-serif'],
+      monoFontFamilyFallback: ['SF Mono', 'monospace'],
+    );
+    expect(a, equals(b));
+    expect(a.hashCode, equals(b.hashCode));
+
+    expect(a == a.copyWith(platform: TargetPlatform.linux), isFalse);
+    expect(a == a.copyWith(fontFamily: 'Inter'), isFalse);
+    expect(a == a.copyWith(monoFontFamily: 'Fira Code'), isFalse);
+    expect(
+      a == a.copyWith(fontFamilyFallback: ['sans-serif', 'PingFang SC']),
+      isFalse,
+    );
+    expect(a == a.copyWith(monoFontFamilyFallback: ['Menlo']), isFalse);
+    expect(
+      const AetherTypography(TargetPlatform.windows) ==
+          const AetherTypography(
+            TargetPlatform.windows,
+            fontFamilyFallback: [],
+          ),
+      isFalse,
+    );
+
+    final copied = a.copyWith(fontFamily: 'Inter');
+    expect(copied.platform, TargetPlatform.macOS);
+    expect(copied.fontFamily, 'Inter');
+    expect(copied.monoFontFamily, 'JetBrains Mono');
+    expect(copied.fontFamilyFallback, ['PingFang SC', 'sans-serif']);
+    expect(copied.monoFontFamilyFallback, ['SF Mono', 'monospace']);
+  });
 }

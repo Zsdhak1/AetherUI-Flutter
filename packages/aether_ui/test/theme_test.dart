@@ -745,4 +745,196 @@ void main() {
       expect(maybeQueue, same(queue));
     },
   );
+
+  test('AetherThemeData font convenience parameters and Material cache invalidation', () {
+    final data = AetherThemeData(
+      fontFamily: 'MiSans',
+      monoFontFamily: 'JetBrains Mono',
+      fontFamilyFallback: const ['PingFang SC', 'sans-serif'],
+    );
+    expect(data.typography.fontFamily, 'MiSans');
+    expect(data.typography.monoFontFamily, 'JetBrains Mono');
+    expect(data.typography.fontFamilyFallback, ['PingFang SC', 'sans-serif']);
+
+    final material = data.toThemeData();
+    expect(material.textTheme.bodyMedium!.fontFamily, 'MiSans');
+    expect(material.textTheme.bodyMedium!.fontFamilyFallback, [
+      'PingFang SC',
+      'sans-serif',
+    ]);
+
+    // No-op font override returns the same instance and preserves ThemeData.
+    expect(data.copyWith(fontFamily: 'MiSans'), same(data));
+    expect(
+      data
+          .copyWith(
+            layout: const AetherLayoutMetrics(width: 1440),
+            modality: AetherInputModality.touch,
+          )
+          .toThemeData(),
+      same(material),
+    );
+
+    // Typography changes invalidate cached Material ThemeData.
+    final updatedByParam = data.copyWith(fontFamily: 'Inter');
+    expect(updatedByParam.toThemeData(), isNot(same(material)));
+    expect(
+      updatedByParam.toThemeData().textTheme.bodyMedium!.fontFamily,
+      'Inter',
+    );
+    expect(updatedByParam.typography.monoFontFamily, 'JetBrains Mono');
+
+    final updatedByTypography = data.copyWith(
+      typography: const AetherTypography(
+        TargetPlatform.macOS,
+        fontFamily: 'SF Pro Text',
+      ),
+    );
+    expect(updatedByTypography.toThemeData(), isNot(same(material)));
+    expect(
+      updatedByTypography.toThemeData().textTheme.bodyMedium!.fontFamily,
+      'SF Pro Text',
+    );
+
+    final hud = AetherThemeData.hud(
+      fontFamily: 'MiSans',
+      monoFontFamily: 'JetBrains Mono',
+      fontFamilyFallback: const ['Noto Sans CJK SC'],
+    );
+    expect(hud.density, AetherDensity.compact);
+    expect(hud.performance, AetherPerformanceProfile.lowOverhead);
+    expect(hud.typography.fontFamily, 'MiSans');
+    expect(hud.typography.monoFontFamily, 'JetBrains Mono');
+    expect(hud.typography.fontFamilyFallback, ['Noto Sans CJK SC']);
+  });
+
+  testWidgets(
+    'typography updates in AetherTheme and AetherThemeScope only rebuild typographyOf dependents',
+    (tester) async {
+      var colorsBuilds = 0;
+      var metricsBuilds = 0;
+      var typographyBuilds = 0;
+      late AetherTypography observedTypography;
+      late String? observedMaterialFont;
+
+      final child = Row(
+        textDirection: TextDirection.ltr,
+        children: [
+          Builder(
+            builder: (context) {
+              AetherTheme.colorsOf(context);
+              colorsBuilds++;
+              return const SizedBox.shrink();
+            },
+          ),
+          Builder(
+            builder: (context) {
+              AetherTheme.metricsOf(context);
+              metricsBuilds++;
+              return const SizedBox.shrink();
+            },
+          ),
+          Builder(
+            builder: (context) {
+              observedTypography = AetherTheme.typographyOf(context);
+              observedMaterialFont = Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.fontFamily;
+              typographyBuilds++;
+              return const SizedBox.shrink();
+            },
+          ),
+        ],
+      );
+
+      Widget tree({
+        required AetherThemeData rootData,
+        AetherTypography? scopedTypography,
+      }) => AetherTheme(
+        data: rootData,
+        child: AetherThemeScope(typography: scopedTypography, child: child),
+      );
+
+      final base = AetherThemeData(fontFamily: 'MiSans');
+      await tester.pumpWidget(tree(rootData: base));
+      expect((colorsBuilds, metricsBuilds, typographyBuilds), (1, 1, 1));
+      expect(observedTypography.fontFamily, 'MiSans');
+      expect(observedMaterialFont, 'MiSans');
+
+      // Updating root typography only rebuilds typographyOf dependents.
+      final rootUpdated = base.copyWith(fontFamily: 'Inter');
+      await tester.pumpWidget(tree(rootData: rootUpdated));
+      expect((colorsBuilds, metricsBuilds, typographyBuilds), (1, 1, 2));
+      expect(observedTypography.fontFamily, 'Inter');
+      expect(observedMaterialFont, 'Inter');
+
+      // Overriding via AetherThemeScope only rebuilds typographyOf dependents.
+      const scoped = AetherTypography(
+        TargetPlatform.macOS,
+        fontFamily: 'IBM Plex Sans',
+        monoFontFamily: 'JetBrains Mono',
+      );
+      await tester.pumpWidget(
+        tree(rootData: rootUpdated, scopedTypography: scoped),
+      );
+      expect((colorsBuilds, metricsBuilds, typographyBuilds), (1, 1, 3));
+      expect(observedTypography, equals(scoped));
+      expect(observedMaterialFont, 'IBM Plex Sans');
+
+      // Resetting AetherThemeScope typography to null inherits root again.
+      await tester.pumpWidget(tree(rootData: rootUpdated));
+      expect((colorsBuilds, metricsBuilds, typographyBuilds), (1, 1, 4));
+      expect(observedTypography.fontFamily, 'Inter');
+      expect(observedMaterialFont, 'Inter');
+    },
+  );
+
+  testWidgets(
+    'AetherText inherits custom brand and monospace fonts from AetherTheme and AetherThemeScope',
+    (tester) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: AetherTheme(
+            data: AetherThemeData(
+              fontFamily: 'MiSans',
+              monoFontFamily: 'JetBrains Mono',
+              fontFamilyFallback: const ['PingFang SC', 'sans-serif'],
+            ),
+            child: Column(
+              children: [
+                const AetherText('Body sample'),
+                const AetherText('Mono sample', role: AetherTypeRole.monoBody),
+                AetherThemeScope(
+                  typography: const AetherTypography(
+                    TargetPlatform.macOS,
+                    fontFamily: 'IBM Plex Sans',
+                  ),
+                  child: const AetherText('Scoped sample'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final bodyText = tester.widget<Text>(find.text('Body sample'));
+      expect(bodyText.style!.fontFamily, 'MiSans');
+      expect(bodyText.style!.fontFamilyFallback, ['PingFang SC', 'sans-serif']);
+
+      final monoText = tester.widget<Text>(find.text('Mono sample'));
+      expect(monoText.style!.fontFamily, 'JetBrains Mono');
+
+      final scopedText = tester.widget<Text>(find.text('Scoped sample'));
+      expect(scopedText.style!.fontFamily, 'IBM Plex Sans');
+      expect(scopedText.style!.fontFamilyFallback, [
+        '.AppleSystemUIFont',
+        'SF Pro Text',
+        'PingFang SC',
+        'Helvetica Neue',
+        'sans-serif',
+      ]);
+    },
+  );
 }

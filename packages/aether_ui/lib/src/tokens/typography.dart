@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 enum AetherTypeRole {
@@ -39,18 +40,46 @@ enum AetherTypeRole {
 
 @immutable
 final class AetherTypography {
-  const AetherTypography(this.platform);
+  const AetherTypography(
+    this.platform, {
+    this.fontFamily,
+    this.monoFontFamily,
+    this.fontFamilyFallback,
+    this.monoFontFamilyFallback,
+  });
+
   final TargetPlatform platform;
+  final String? fontFamily;
+  final String? monoFontFamily;
+  final List<String>? fontFamilyFallback;
+  final List<String>? monoFontFamilyFallback;
+
   static TextStyle tabular(TextStyle style) => style.copyWith(
     fontFeatures: [...?style.fontFeatures, const FontFeature.tabularFigures()],
   );
+
+  AetherTypography copyWith({
+    TargetPlatform? platform,
+    String? fontFamily,
+    String? monoFontFamily,
+    List<String>? fontFamilyFallback,
+    List<String>? monoFontFamilyFallback,
+  }) => AetherTypography(
+    platform ?? this.platform,
+    fontFamily: fontFamily ?? this.fontFamily,
+    monoFontFamily: monoFontFamily ?? this.monoFontFamily,
+    fontFamilyFallback: fontFamilyFallback ?? this.fontFamilyFallback,
+    monoFontFamilyFallback:
+        monoFontFamilyFallback ?? this.monoFontFamilyFallback,
+  );
+
   TextStyle style(
     AetherTypeRole role, {
     bool emphasized = false,
     bool tabularNumbers = false,
   }) {
     final mono = role == AetherTypeRole.monoBody;
-    final fonts = switch (platform) {
+    final platformFonts = switch (platform) {
       TargetPlatform.windows => [
         if (mono) ...['Cascadia Mono', 'Consolas'],
         'Segoe UI Variable Text',
@@ -66,6 +95,16 @@ final class AetherTypography {
                 'Noto Sans CJK SC',
               ]
             : const ['Noto Sans CJK SC', 'Ubuntu', 'DejaVu Sans', 'sans-serif'],
+      TargetPlatform.macOS || TargetPlatform.iOS =>
+        mono
+            ? const ['SF Mono', 'Menlo', 'monospace', 'PingFang SC']
+            : const [
+                '.AppleSystemUIFont',
+                'SF Pro Text',
+                'PingFang SC',
+                'Helvetica Neue',
+                'sans-serif',
+              ],
       _ => [
         if (mono) 'monospace',
         'Roboto',
@@ -74,9 +113,15 @@ final class AetherTypography {
         'sans-serif',
       ],
     };
+    final primary = mono ? monoFontFamily : fontFamily;
+    final customFallback = mono ? monoFontFamilyFallback : fontFamilyFallback;
+    final resolvedFamily = primary ?? platformFonts.first;
+    final resolvedFallback =
+        customFallback ??
+        (primary == null ? platformFonts.sublist(1) : platformFonts);
     final style = TextStyle(
-      fontFamily: fonts.first,
-      fontFamilyFallback: fonts.sublist(1),
+      fontFamily: resolvedFamily,
+      fontFamilyFallback: resolvedFallback,
       fontSize: role.size,
       height: role.lineHeight / role.size,
       letterSpacing: role.spacing,
@@ -107,8 +152,21 @@ final class AetherTypography {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is AetherTypography && platform == other.platform;
+      other is AetherTypography &&
+          platform == other.platform &&
+          fontFamily == other.fontFamily &&
+          monoFontFamily == other.monoFontFamily &&
+          listEquals(fontFamilyFallback, other.fontFamilyFallback) &&
+          listEquals(monoFontFamilyFallback, other.monoFontFamilyFallback);
 
   @override
-  int get hashCode => platform.hashCode;
+  int get hashCode => Object.hash(
+    platform,
+    fontFamily,
+    monoFontFamily,
+    fontFamilyFallback == null ? null : Object.hashAll(fontFamilyFallback!),
+    monoFontFamilyFallback == null
+        ? null
+        : Object.hashAll(monoFontFamilyFallback!),
+  );
 }
