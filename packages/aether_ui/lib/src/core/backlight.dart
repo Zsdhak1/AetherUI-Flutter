@@ -341,8 +341,15 @@ class AetherBacklight extends StatefulWidget {
   /// or Canvas fallback) instead of the analytic `RRect` fast path.
   final Path Function(Size size)? pathBuilder;
 
-  /// Optional value cache key used with [pathBuilder] to invalidate the
-  /// cached contour when shape parameters change with the same callback.
+  /// Authoritative cache and repaint key for [pathBuilder].
+  ///
+  /// When non-null, [AetherBacklight] uses value equality on [pathKey]
+  /// (and layout size) to reuse the cached contour and skip repaints across
+  /// rebuilds even when [pathBuilder] is an inline closure. Callers must
+  /// change [pathKey] whenever shape parameters change.
+  ///
+  /// When null, [AetherBacklight] falls back to comparing [pathBuilder]
+  /// closure identity.
   final Object? pathKey;
 
   /// Use the Canvas path even when the runtime program is available.
@@ -887,11 +894,13 @@ class _Contour {
     Size size,
     Path Function(Size) pathBuilder,
     Object? pathKey,
-  ) =>
-      isPath &&
-      _pathSize == size &&
-      _pathBuilder == pathBuilder &&
-      _pathKey == pathKey;
+  ) {
+    if (!isPath || _pathSize != size) return false;
+    if (_pathKey != null || pathKey != null) {
+      return _pathKey == pathKey;
+    }
+    return _pathBuilder == pathBuilder;
+  }
 
   double get perimeter => isPath ? _metricLength : _emitter!.metric.length;
 
@@ -1375,6 +1384,19 @@ class _BacklightPainter extends CustomPainter {
     }
   }
 
+  bool _pathChanged(_BacklightPainter old) {
+    final oldBuilder = old.surface.pathBuilder;
+    final newBuilder = surface.pathBuilder;
+    if ((oldBuilder == null) != (newBuilder == null)) return true;
+    if (oldBuilder == null) return false;
+    final oldKey = old.surface.pathKey;
+    final newKey = surface.pathKey;
+    if (oldKey != null || newKey != null) {
+      return oldKey != newKey;
+    }
+    return oldBuilder != newBuilder;
+  }
+
   @override
   bool shouldRepaint(_BacklightPainter old) =>
       old.style != style ||
@@ -1391,8 +1413,7 @@ class _BacklightPainter extends CustomPainter {
       old.surface.radiusResolver != surface.radiusResolver ||
       old.surface.inflateResolver != surface.inflateResolver ||
       old.surface.superellipse != surface.superellipse ||
-      old.surface.pathBuilder != surface.pathBuilder ||
-      old.surface.pathKey != surface.pathKey ||
+      _pathChanged(old) ||
       old.pad != pad;
 
   @override
