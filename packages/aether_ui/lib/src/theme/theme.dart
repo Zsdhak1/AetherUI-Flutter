@@ -55,8 +55,22 @@ final class AetherThemeData {
     AetherInputModality modality = AetherInputModality.mouse,
     AetherLayoutMetrics layout = const AetherLayoutMetrics(width: 0),
     AetherTypography? typography,
+    String? fontFamily,
+    String? monoFontFamily,
+    List<String>? fontFamilyFallback,
   }) {
     final contrast = contrastLevel.clamp(0.0, 1.0);
+    final baseTypography = typography ?? _typography[defaultTargetPlatform]!;
+    final resolvedTypography =
+        (fontFamily != null ||
+            monoFontFamily != null ||
+            fontFamilyFallback != null)
+        ? baseTypography.copyWith(
+            fontFamily: fontFamily,
+            monoFontFamily: monoFontFamily,
+            fontFamilyFallback: fontFamilyFallback,
+          )
+        : baseTypography;
     return AetherThemeData._(
       seedColor,
       variant,
@@ -68,7 +82,7 @@ final class AetherThemeData {
         contrastLevel: contrast,
       ),
       AetherMetrics(density),
-      typography ?? _typography[defaultTargetPlatform]!,
+      resolvedTypography,
       _elevation(brightness),
       _motion(reduceMotion, pauseAnimationsWhenHidden),
       (reduceMotion: reduceMotion, reduceTransparency: reduceTransparency),
@@ -94,6 +108,9 @@ final class AetherThemeData {
     AetherInputModality modality = AetherInputModality.mouse,
     AetherLayoutMetrics layout = const AetherLayoutMetrics(width: 0),
     AetherTypography? typography,
+    String? fontFamily,
+    String? monoFontFamily,
+    List<String>? fontFamilyFallback,
   }) => AetherThemeData(
     seedColor: seedColor,
     brightness: brightness,
@@ -107,6 +124,9 @@ final class AetherThemeData {
     modality: modality,
     layout: layout,
     typography: typography,
+    fontFamily: fontFamily,
+    monoFontFamily: monoFontFamily,
+    fontFamilyFallback: fontFamilyFallback,
   );
   AetherThemeData._(
     this.seedColor,
@@ -170,6 +190,9 @@ final class AetherThemeData {
     bool? reduceTransparency,
     bool? pauseAnimationsWhenHidden,
     AetherTypography? typography,
+    String? fontFamily,
+    String? monoFontFamily,
+    List<String>? fontFamilyFallback,
   }) {
     final seed = seedColor ?? this.seedColor;
     final mode = brightness ?? this.brightness;
@@ -186,6 +209,17 @@ final class AetherThemeData {
       reduceTransparency:
           reduceTransparency ?? accessibility.reduceTransparency,
     );
+    final baseTypography = typography ?? this.typography;
+    final nextTypography =
+        (fontFamily != null ||
+            monoFontFamily != null ||
+            fontFamilyFallback != null)
+        ? baseTypography.copyWith(
+            fontFamily: fontFamily,
+            monoFontFamily: monoFontFamily,
+            fontFamilyFallback: fontFamilyFallback,
+          )
+        : baseTypography;
     final sameColors =
         seed == this.seedColor &&
         mode == this.brightness &&
@@ -198,7 +232,7 @@ final class AetherThemeData {
         nextPerformance == this.performance &&
         (layout ?? this.layout) == this.layout &&
         (modality ?? this.modality) == this.modality &&
-        (typography ?? this.typography) == this.typography) {
+        nextTypography == this.typography) {
       return this;
     }
     return AetherThemeData._(
@@ -214,7 +248,7 @@ final class AetherThemeData {
               contrastLevel: contrast,
             ),
       size == this.density ? metrics : AetherMetrics(size),
-      typography ?? this.typography,
+      nextTypography,
       _elevation(mode),
       nextMotion,
       nextAccess,
@@ -225,7 +259,7 @@ final class AetherThemeData {
           sameColors &&
               size == this.density &&
               nextMotion == motion &&
-              (typography ?? this.typography) == this.typography
+              nextTypography == this.typography
           ? toThemeData()
           : null,
     );
@@ -475,6 +509,7 @@ class AetherThemeScope extends StatelessWidget {
     this.performance,
     this.reduceMotion,
     this.reduceTransparency,
+    this.typography,
     required this.child,
   });
 
@@ -486,6 +521,7 @@ class AetherThemeScope extends StatelessWidget {
   final AetherPerformanceProfile? performance;
   final bool? reduceMotion;
   final bool? reduceTransparency;
+  final AetherTypography? typography;
   final Widget child;
   @override
   Widget build(BuildContext context) {
@@ -506,6 +542,7 @@ class AetherThemeScope extends StatelessWidget {
       performance: performance,
       reduceMotion: reduceMotion,
       reduceTransparency: reduceTransparency,
+      typography: typography,
     );
     return _Model(data: effective, child: child);
   }
