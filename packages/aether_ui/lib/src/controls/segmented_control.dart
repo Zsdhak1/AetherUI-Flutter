@@ -55,8 +55,11 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
   int? mouseDrag;
   bool _tapCancelled = false, _dragCancelled = false;
   FocusNode get node => widget.focusNode ?? owned;
-  int get selected =>
-      widget.segments.indexWhere((s) => s.value == widget.value);
+  int get selected {
+    final idx = widget.segments.indexWhere((s) => s.value == widget.value);
+    return idx < 0 ? 0 : idx;
+  }
+
   bool get enabled =>
       widget.onChanged != null && widget.segments.any((s) => s.enabled);
   late final position = spring(selected.toDouble()), lift = spring();
@@ -79,10 +82,18 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
   AetherSpringPair get follow =>
       feel?.follow ?? AetherMotionTokens.segmentedFollow;
   AetherSpringPair get grip => feel?.grip ?? AetherMotionTokens.grabLift;
-  double get cell =>
-      math.max(1.0, (context.size!.width - 6) / widget.segments.length);
-  int index(double x) =>
-      ((x - 3) / cell).floor().clamp(0, widget.segments.length - 1);
+  double get cell {
+    final count = widget.segments.length;
+    if (count == 0) return 1.0;
+    final width = context.size?.width ?? 0.0;
+    return math.max(1.0, (width - 6) / count);
+  }
+
+  int index(double x) {
+    final count = widget.segments.length;
+    if (count == 0) return 0;
+    return ((x - 3) / cell).floor().clamp(0, count - 1);
+  }
 
   void _syncDividerCount() {
     final target = math.max(0, widget.segments.length - 1);
@@ -136,7 +147,6 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
   @override
   void initState() {
     super.initState();
-    assert(selected >= 0, 'Provide at least one segment and a matching value');
     position.addListener(_updateDividers);
     hover.addListener(_updateDividers);
     _syncDividerCount();
@@ -185,7 +195,6 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
   @override
   void didUpdateWidget(AetherSegmentedControl<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    assert(selected >= 0, 'Provide at least one segment and a matching value');
     if (oldWidget.segments.length != widget.segments.length) {
       _syncDividerCount();
       _updateDividers(snap: true);
@@ -200,7 +209,9 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
       dragDepth.snapTo(0);
     }
     _dynamicLift = nextLift;
-    if (!dragging) {
+    if (widget.segments.isEmpty) {
+      position.snapTo(0);
+    } else if (!dragging) {
       position.drive(follow, false, selected.toDouble());
     }
     if (pointer != null) {
@@ -290,7 +301,13 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
 
   void _highlight() {
     final p = pointer;
-    if (p == null || !enabled || dragging || !context.size!.contains(p)) {
+    final size = context.size;
+    if (p == null ||
+        widget.segments.isEmpty ||
+        !enabled ||
+        dragging ||
+        size == null ||
+        !size.contains(p)) {
       hover.pointerExit();
       hover.setPressed(false);
       mag.exit();
@@ -299,7 +316,7 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
       return;
     }
     final i = index(p.dx);
-    final rect = Rect.fromLTWH(3 + i * cell, 3, cell, context.size!.height - 6);
+    final rect = Rect.fromLTWH(3 + i * cell, 3, cell, size.height - 6);
     _lastCellWidth = cell;
     hover
       ..pointerEnter()
@@ -346,7 +363,11 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
     lift.drive(grip, false);
     if (feel != null) flexY.drive(follow, false);
     if (_dynamicLift) dragDepth.drive(AetherMotionTokens.grabLift, false);
-    position.drive(follow, false, selected.toDouble());
+    if (widget.segments.isEmpty) {
+      position.snapTo(0);
+    } else {
+      position.drive(follow, false, selected.toDouble());
+    }
     _syncVisualStates();
   }
 
@@ -359,7 +380,7 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
   }
 
   void _down(PointerDownEvent e) {
-    if (e.buttons != kPrimaryButton) return;
+    if (widget.segments.isEmpty || e.buttons != kPrimaryButton) return;
     detent.reset();
     _tapCancelled = false;
     _dragCancelled = false;
@@ -383,7 +404,7 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
   }
 
   void _drag(Offset point) {
-    if (pressed < 0) return;
+    if (pressed < 0 || widget.segments.isEmpty) return;
     final dx = point.dx - start, dy = point.dy - startY;
     if (!dragging &&
         (feel == null ? dx.abs() <= 5 : dx.abs() < 1 && dy.abs() < 1)) {
@@ -502,6 +523,7 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.segments.isEmpty) return const SizedBox.shrink();
     final c = AetherTheme.colorsOf(context), m = AetherTheme.metricsOf(context);
     final contrast = AetherTheme.contrastOf(context);
     final dark = c.scheme.brightness == Brightness.dark;
@@ -526,6 +548,7 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
     _syncVisualStates();
 
     Widget buildTrack(double width) {
+      if (widget.segments.isEmpty) return const SizedBox.shrink();
       final cellW = math.max(1.0, (width - 6) / widget.segments.length);
       _lastCellWidth = cellW;
       return AetherFocusRing(
@@ -679,6 +702,7 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
                             _lastGlowLocal,
                           ),
                           (canvas, size) {
+                            if (widget.segments.isEmpty) return;
                             final cw =
                                 (size.width - 6) / widget.segments.length;
                             final ch = size.height - 6;

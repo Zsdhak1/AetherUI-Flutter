@@ -962,7 +962,8 @@ class AetherCircularProgressPainter extends CustomPainter {
       return;
     }
 
-    final t = stroke.clamp(1.5, side * 0.25);
+    final maxStroke = side * 0.25;
+    final t = stroke.clamp(math.min(1.5, maxStroke), maxStroke).toDouble();
     final maxSafeAmp = math.max(0.0, math.min(3.5, side * 0.09));
     final ampSetting = math.min(math.max(0.0, waveAmplitude), maxSafeAmp);
     final baseAmp = ampSetting * ampFactor;

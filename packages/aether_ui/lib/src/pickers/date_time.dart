@@ -1841,8 +1841,15 @@ class _Time extends State<_TimeColumn> {
 
   void scrub(double position) {
     if (!mounted || !scroll.hasClients) return;
-    y = position;
     final p = scroll.position;
+    if (p.viewportDimension <= 0.01 ||
+        widget.count <= 0 ||
+        widget.stride <= 0) {
+      timer?.cancel();
+      timer = null;
+      return;
+    }
+    y = position;
     final maxDragY = math.max(0.0, (widget.count - 1) * widget.stride);
     _pillY.animateTo((y + p.pixels - widget.stride * 0.5).clamp(0.0, maxDragY));
     final i =
@@ -1863,6 +1870,13 @@ class _Time extends State<_TimeColumn> {
         return;
       }
       final pos = scroll.position;
+      if (pos.viewportDimension <= 0.01 ||
+          widget.count <= 0 ||
+          widget.stride <= 0) {
+        timer?.cancel();
+        timer = null;
+        return;
+      }
       double delta = 0.0;
       if (y < 24.0) {
         delta = -math.max(2.0, (24.0 - y) * 0.35);

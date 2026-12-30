@@ -1975,4 +1975,196 @@ void otherControls() {
       expect(t.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'AetherBusyIndicator renders safely under shrink and 4x4 tight constraints',
+    (t) async {
+      for (final forceFallback in [true, false]) {
+        for (final size in [Size.zero, const Size.square(4)]) {
+          await mount(
+            t,
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox.fromSize(
+                  size: size,
+                  child: AetherBusyIndicator(
+                    size: 4,
+                    morphing: false,
+                    value: 0.5,
+                    forceFallback: forceFallback,
+                  ),
+                ),
+                SizedBox.fromSize(
+                  size: size,
+                  child: AetherBusyIndicator(
+                    size: 4,
+                    morphing: false,
+                    forceFallback: forceFallback,
+                  ),
+                ),
+              ],
+            ),
+            reduced: true,
+          );
+          await t.pump(const Duration(milliseconds: 32));
+          expect(t.takeException(), isNull);
+        }
+      }
+    },
+  );
+
+  testWidgets(
+    'AetherSegmentedControl handles empty segments, missing values, and dynamic transitions',
+    (t) async {
+      var segments = const <AetherSegment<int>>[];
+      var value = 99;
+      await mount(
+        t,
+        StatefulBuilder(
+          builder: (_, setState) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 240),
+                child: AetherSegmentedControl<int>(
+                  segments: segments,
+                  value: value,
+                  onChanged: (v) => setState(() => value = v),
+                ),
+              ),
+              GestureDetector(
+                onTap: () => setState(() {
+                  segments = const [
+                    AetherSegment(value: 0, label: 'A'),
+                    AetherSegment(value: 1, label: 'B'),
+                  ];
+                }),
+                child: const Text('Populate'),
+              ),
+              GestureDetector(
+                onTap: () => setState(() {
+                  segments = const [];
+                }),
+                child: const Text('Clear'),
+              ),
+              GestureDetector(
+                onTap: () => setState(() {
+                  segments = const [
+                    AetherSegment(value: 0, label: 'A'),
+                    AetherSegment(value: 1, label: 'B'),
+                    AetherSegment(value: 2, label: 'C'),
+                  ];
+                }),
+                child: const Text('PopulateThree'),
+              ),
+            ],
+          ),
+        ),
+        reduced: true,
+      );
+      expect(t.takeException(), isNull);
+      expect(t.getSize(find.byType(AetherSegmentedControl<int>)), Size.zero);
+
+      // Transition empty -> non-empty with absent value (99).
+      await t.tap(find.text('Populate'));
+      await t.pump();
+      expect(t.takeException(), isNull);
+      expect(find.text('A'), findsOneWidget);
+      expect(find.text('B'), findsOneWidget);
+
+      await t.tap(find.text('B'));
+      await t.pump();
+      expect(value, 1);
+      expect(t.takeException(), isNull);
+
+      // Transition non-empty -> empty -> non-empty again.
+      await t.tap(find.text('Clear'));
+      await t.pump();
+      expect(t.takeException(), isNull);
+      expect(t.getSize(find.byType(AetherSegmentedControl<int>)), Size.zero);
+
+      await t.tap(find.text('PopulateThree'));
+      await t.pump();
+      expect(t.takeException(), isNull);
+      await t.tap(find.text('C'));
+      await t.pump();
+      expect(value, 2);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'AetherDateTimePicker time-column scrub guards collapsed viewport without throwing',
+    (t) async {
+      DateTime value = DateTime(2026, 12, 29, 9, 15);
+      final theme = AetherThemeData(reduceMotion: true);
+      t.view.physicalSize = const Size(800, 600);
+      t.view.devicePixelRatio = 1.0;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+
+      await t.pumpWidget(
+        MaterialApp(
+          theme: theme.toThemeData(),
+          home: AetherTheme(
+            data: theme,
+            child: AetherOverlayHost(
+              child: Scaffold(
+                body: Align(
+                  alignment: Alignment.topLeft,
+                  child: StatefulBuilder(
+                    builder: (_, setState) => AetherDateTimePicker(
+                      value: value,
+                      mode: AetherDateTimeMode.time,
+                      onChanged: (d) => setState(() => value = d),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      await t.tap(find.byType(AetherDateTimePicker));
+      await t.pumpAndSettle();
+
+      final hourFinder = find.byKey(const ValueKey('Hour'));
+      expect(hourFinder, findsOneWidget);
+
+      // Start scrubbing near the top edge so the auto-scroll timer activates.
+      final hourTop = t.getTopLeft(hourFinder) + const Offset(10, 4);
+      final gesture = await t.startGesture(hourTop);
+      await t.pump(const Duration(milliseconds: 40));
+
+      // Collapse the time column scroll viewport to 0.0 while scrubbing.
+      final scrollable = t.state<ScrollableState>(
+        find.descendant(of: hourFinder, matching: find.byType(Scrollable)),
+      );
+      scrollable.position.applyViewportDimension(0.0);
+      expect(scrollable.position.viewportDimension, 0.0);
+
+      await gesture.moveBy(const Offset(0, -8));
+      await t.pump(const Duration(milliseconds: 60));
+      await gesture.up();
+      await t.pump();
+      expect(t.takeException(), isNull);
+
+      // Also exercise pointer down/move directly while already collapsed.
+      final listener = t.widget<Listener>(hourFinder);
+      listener.onPointerDown?.call(
+        const PointerDownEvent(pointer: 99, position: Offset.zero),
+      );
+      listener.onPointerMove?.call(
+        const PointerMoveEvent(pointer: 99, position: Offset(0, 10)),
+      );
+      listener.onPointerUp?.call(
+        const PointerUpEvent(pointer: 99, position: Offset(0, 10)),
+      );
+      await t.pump(const Duration(milliseconds: 60));
+      expect(t.takeException(), isNull);
+    },
+  );
 }
