@@ -26,7 +26,9 @@ class AetherSortFilterModel<T> extends ChangeNotifier {
   List<T> _rows;
   List<int>? _view;
   int _sourceRevision = 0;
+  int _viewRevision = 0;
   Set<Object>? _idCache;
+  Map<Object, int>? _viewIndexById;
   final _sort =
       <String, ({Comparator<T> compare, AetherSortDirection direction})>{};
   String _query = '';
@@ -37,6 +39,19 @@ class AetherSortFilterModel<T> extends ChangeNotifier {
   Object idAt(int i) => rowId(this[i]);
   bool _containsSourceId(Object id) =>
       (_idCache ??= {for (final r in _rows) rowId(r)}).contains(id);
+  Map<Object, int> _ensureViewIndexById() {
+    final existing = _viewIndexById;
+    if (existing != null) return existing;
+    final map = <Object, int>{};
+    final count = length;
+    for (var i = 0; i < count; i++) {
+      map.putIfAbsent(idAt(i), () => i);
+    }
+    return _viewIndexById = map;
+  }
+
+  int _indexOfId(Object id) => _ensureViewIndexById()[id] ?? -1;
+  bool _containsVisibleId(Object id) => _ensureViewIndexById().containsKey(id);
   AetherSortDirection direction(String column) =>
       _sort[column]?.direction ?? AetherSortDirection.none;
 
@@ -99,6 +114,8 @@ class AetherSortFilterModel<T> extends ChangeNotifier {
       }
       _view = indices;
     }
+    _viewRevision++;
+    _viewIndexById = null;
     notifyListeners();
   }
 }
@@ -153,6 +170,8 @@ class _Table<T> extends State<AetherDataTable<T>> {
   final widths = <String, double>{}, selected = <Object>{};
   late final order = widget.columns.map((c) => c.id).toList();
   int _lastSourceRevision = 0;
+  int? _visibleSelected;
+  int _visibleSelectedRevision = -1;
   bool _scrolledDown = false, _focused = false;
   String? _draggingColId;
   Object? _currentRowId;
@@ -183,8 +202,38 @@ class _Table<T> extends State<AetherDataTable<T>> {
     final before = selected.length;
     selected.removeWhere((id) => !widget.model._containsSourceId(id));
     if (selected.length != before) {
+      _invalidateVisibleSelected();
       widget.onSelectionChanged?.call(Set.unmodifiable(selected));
     }
+  }
+
+  void _invalidateVisibleSelected() {
+    _visibleSelected = null;
+  }
+
+  int _visibleSelectedCount() {
+    final count = widget.model.length;
+    if (count <= 0 || selected.isEmpty) {
+      _visibleSelected = 0;
+      _visibleSelectedRevision = widget.model._viewRevision;
+      return 0;
+    }
+    final rev = widget.model._viewRevision;
+    final cached = _visibleSelected;
+    if (cached != null && _visibleSelectedRevision == rev) return cached;
+    var visible = 0;
+    if (selected.length <= count) {
+      for (final id in selected) {
+        if (widget.model._containsVisibleId(id)) visible++;
+      }
+    } else {
+      for (var i = 0; i < count; i++) {
+        if (selected.contains(widget.model.idAt(i))) visible++;
+      }
+    }
+    _visibleSelected = visible;
+    _visibleSelectedRevision = rev;
+    return visible;
   }
 
   @override
@@ -202,6 +251,7 @@ class _Table<T> extends State<AetherDataTable<T>> {
         old.selectionMode != widget.selectionMode) {
       selected.clear();
       _currentRowId = null;
+      _invalidateVisibleSelected();
     }
   }
 
@@ -221,6 +271,7 @@ class _Table<T> extends State<AetherDataTable<T>> {
       _currentRowId = id;
       if (widget.selectionMode == AetherSelectionMode.single) selected.clear();
       if (!selected.add(id)) selected.remove(id);
+      _invalidateVisibleSelected();
     });
     widget.onSelectionChanged?.call(Set.unmodifiable(selected));
   }
@@ -229,16 +280,20 @@ class _Table<T> extends State<AetherDataTable<T>> {
     _focus.requestFocus();
     final count = widget.model.length;
     if (count <= 0) return;
-    final visibleIds = <Object>[
-      for (var i = 0; i < count; i++) widget.model.idAt(i),
-    ];
-    final allSelected = visibleIds.every(selected.contains);
+    final allSelected = _visibleSelectedCount() == count;
     setState(() {
       if (allSelected) {
-        selected.removeAll(visibleIds);
+        for (var i = 0; i < count; i++) {
+          selected.remove(widget.model.idAt(i));
+        }
+        _visibleSelected = 0;
       } else {
-        selected.addAll(visibleIds);
+        for (var i = 0; i < count; i++) {
+          selected.add(widget.model.idAt(i));
+        }
+        _visibleSelected = count;
       }
+      _visibleSelectedRevision = widget.model._viewRevision;
     });
     widget.onSelectionChanged?.call(Set.unmodifiable(selected));
   }
@@ -262,41 +317,36 @@ class _Table<T> extends State<AetherDataTable<T>> {
     final count = widget.model.length;
     if (count <= 0) return KeyEventResult.ignored;
     final k = event.logicalKey;
-    int currentIdx = _currentRowId == null
-        ? -1
-        : [for (var i = 0; i < count; i++) widget.model.idAt(i)]
-              .indexOf(_currentRowId!);
-    final pageStep = vertical.hasClients
+    int currentIdx() =>
+        _currentRowId == null ? -1 : widget.model._indexOfId(_currentRowId!);
+    int pageStep() => vertical.hasClients
         ? math.max(
             1,
             (vertical.position.viewportDimension / widget.rowHeight).floor(),
           )
         : 6;
-    int? nextIdx;
-    if (k == LogicalKeyboardKey.arrowDown) {
-      nextIdx = (currentIdx + 1).clamp(0, count - 1);
-    } else if (k == LogicalKeyboardKey.arrowUp) {
-      nextIdx = (currentIdx <= 0 ? 0 : currentIdx - 1).clamp(0, count - 1);
-    } else if (k == LogicalKeyboardKey.home) {
+    int nextIdx;
+    if (k == LogicalKeyboardKey.home) {
       nextIdx = 0;
     } else if (k == LogicalKeyboardKey.end) {
       nextIdx = count - 1;
+    } else if (k == LogicalKeyboardKey.arrowDown) {
+      nextIdx = (currentIdx() + 1).clamp(0, count - 1);
+    } else if (k == LogicalKeyboardKey.arrowUp) {
+      final idx = currentIdx();
+      nextIdx = (idx <= 0 ? 0 : idx - 1).clamp(0, count - 1);
     } else if (k == LogicalKeyboardKey.pageDown) {
-      nextIdx = ((currentIdx < 0 ? 0 : currentIdx) + pageStep).clamp(
-        0,
-        count - 1,
-      );
+      final idx = currentIdx();
+      nextIdx = ((idx < 0 ? 0 : idx) + pageStep()).clamp(0, count - 1);
     } else if (k == LogicalKeyboardKey.pageUp) {
-      nextIdx = ((currentIdx < 0 ? 0 : currentIdx) - pageStep).clamp(
-        0,
-        count - 1,
-      );
-    } else if ((k == LogicalKeyboardKey.space ||
-            k == LogicalKeyboardKey.enter ||
-            k == LogicalKeyboardKey.numpadEnter) &&
-        currentIdx >= 0 &&
-        currentIdx < count) {
-      final id = widget.model.idAt(currentIdx);
+      final idx = currentIdx();
+      nextIdx = ((idx < 0 ? 0 : idx) - pageStep()).clamp(0, count - 1);
+    } else if (k == LogicalKeyboardKey.space ||
+        k == LogicalKeyboardKey.enter ||
+        k == LogicalKeyboardKey.numpadEnter) {
+      final idx = currentIdx();
+      if (idx < 0 || idx >= count) return KeyEventResult.ignored;
+      final id = widget.model.idAt(idx);
       if (widget.selectionMode != AetherSelectionMode.single &&
           k == LogicalKeyboardKey.space) {
         select(id);
@@ -305,6 +355,7 @@ class _Table<T> extends State<AetherDataTable<T>> {
           selected
             ..clear()
             ..add(id);
+          _invalidateVisibleSelected();
         });
         widget.onSelectionChanged?.call(Set.unmodifiable(selected));
       }
@@ -319,6 +370,7 @@ class _Table<T> extends State<AetherDataTable<T>> {
         selected
           ..clear()
           ..add(nextId);
+        _invalidateVisibleSelected();
       }
     });
     if (widget.selectionMode == AetherSelectionMode.single) {
@@ -347,12 +399,7 @@ class _Table<T> extends State<AetherDataTable<T>> {
         (sum, c) => sum + width(c),
       );
       final count = widget.model.length;
-      var visibleSelected = 0;
-      if (checks && selected.isNotEmpty) {
-        for (var i = 0; i < count; i++) {
-          if (selected.contains(widget.model.idAt(i))) visibleSelected++;
-        }
-      }
+      final visibleSelected = checks ? _visibleSelectedCount() : 0;
       final allSelected = checks && count > 0 && visibleSelected == count;
       final someSelected = checks && visibleSelected > 0 && !allSelected;
       final tableRadius = BorderRadius.circular(shapes.md);
