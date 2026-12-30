@@ -31,7 +31,7 @@ class AetherSwipeListItem extends StatefulWidget {
     this.actionWidth = 74,
     this.fullSwipeEnabled = true,
     this.showActionsButton = true,
-    this.actionsButtonLabel = 'More actions',
+    this.actionsButtonLabel,
   }) : assert(actionWidth > 0);
   final Widget child;
   final List<Widget> leadingActions, trailingActions;
@@ -40,7 +40,7 @@ class AetherSwipeListItem extends StatefulWidget {
   final double actionWidth;
   final bool fullSwipeEnabled;
   final bool showActionsButton;
-  final String actionsButtonLabel;
+  final String? actionsButtonLabel;
   @override
   State<AetherSwipeListItem> createState() => _Swipe();
 }
@@ -150,10 +150,11 @@ class _Swipe extends State<AetherSwipeListItem> {
         for (final a in trailing) toItem(a),
       ];
     }
+    final l10n = AetherLocalizations.of(context);
     return [
       if (widget.leadingActions.isNotEmpty)
         AetherMenuItem(
-          'Show leading actions',
+          l10n.showLeadingActionsLabel,
           icon: AetherIcons.chevronRight,
           onPressed: () {
             _tick(AetherHapticStyle.selection);
@@ -162,7 +163,7 @@ class _Swipe extends State<AetherSwipeListItem> {
         ),
       if (widget.trailingActions.isNotEmpty)
         AetherMenuItem(
-          'Show trailing actions',
+          l10n.showTrailingActionsLabel,
           icon: AetherIcons.chevronLeft,
           onPressed: () {
             _tick(AetherHapticStyle.selection);
@@ -172,7 +173,7 @@ class _Swipe extends State<AetherSwipeListItem> {
       if (x.value != 0) ...[
         const AetherMenuSeparator(),
         AetherMenuItem(
-          'Close actions',
+          l10n.closeActionsLabel,
           icon: AetherIcons.close,
           onPressed: () => _settleTo(0),
         ),
@@ -181,6 +182,9 @@ class _Swipe extends State<AetherSwipeListItem> {
   }
 
   Widget _buildOverflowButton() {
+    final actionsLabel =
+        widget.actionsButtonLabel ??
+        AetherLocalizations.of(context).moreActionsLabel;
     final useMenu =
         widget.actions.isNotEmpty ||
         (widget.leadingActions.isNotEmpty && widget.trailingActions.isNotEmpty);
@@ -191,8 +195,8 @@ class _Swipe extends State<AetherSwipeListItem> {
         trigger: (_, open) => AetherIconButton(
           key: const ValueKey('aether_swipe_actions_button'),
           icon: AetherIcons.moreVert,
-          semanticLabel: widget.actionsButtonLabel,
-          tooltip: widget.actionsButtonLabel,
+          semanticLabel: actionsLabel,
+          tooltip: actionsLabel,
           size: AetherControlSize.small,
           onPressed: open,
         ),
@@ -201,8 +205,8 @@ class _Swipe extends State<AetherSwipeListItem> {
     return AetherIconButton(
       key: const ValueKey('aether_swipe_actions_button'),
       icon: AetherIcons.moreVert,
-      semanticLabel: widget.actionsButtonLabel,
-      tooltip: widget.actionsButtonLabel,
+      semanticLabel: actionsLabel,
+      tooltip: actionsLabel,
       size: AetherControlSize.small,
       onPressed: () {
         _tick(AetherHapticStyle.selection);

@@ -435,7 +435,7 @@ class _ListDetailPaneState extends State<AetherListDetailPane> {
                     alignment: Alignment.centerLeft,
                     child: AetherIconButton(
                       icon: AetherIcons.arrowBack,
-                      semanticLabel: 'Back',
+                      semanticLabel: AetherLocalizations.of(context).backLabel,
                       onPressed: widget.onBack,
                     ),
                   ),

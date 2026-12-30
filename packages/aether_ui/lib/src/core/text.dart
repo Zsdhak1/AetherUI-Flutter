@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../color/palette.dart';
 import '../foundation/icons.dart';
+import '../foundation/localizations.dart';
 import '../interaction/interactive_surface.dart';
 import '../theme/theme.dart';
 import '../tokens/typography.dart';
@@ -105,7 +106,9 @@ class _AetherTextState extends State<AetherText> {
             minHitSize: 24,
             child: Semantics(
               button: true,
-              label: _copiedRecently ? 'Copied' : 'Copy',
+              label: _copiedRecently
+                  ? AetherLocalizations.of(context).copiedLabel
+                  : AetherLocalizations.of(context).copyLabel,
               child: SizedBox.square(
                 dimension: 20,
                 child: AetherInteractiveSurface(

@@ -275,7 +275,9 @@ class _Carousel extends State<AetherCarousel> {
                               : (next
                                     ? AetherIcons.arrowDownward
                                     : AetherIcons.arrowUpward),
-                          semanticLabel: next ? 'Next' : 'Previous',
+                          semanticLabel: next
+                              ? AetherLocalizations.of(context).nextLabel
+                              : AetherLocalizations.of(context).previousLabel,
                           onPressed:
                               (next
                                   ? _currentIndex + 1 < count
@@ -335,7 +337,9 @@ class AetherPageIndicator extends StatelessWidget {
             Semantics(
               button: interactive,
               selected: selected == i,
-              label: 'Page ${i + 1} of $count',
+              label: AetherLocalizations.of(
+                context,
+              ).pageIndicatorLabel(i + 1, count),
               child: _Dot(
                 selected: i == selected,
                 axis: axis,

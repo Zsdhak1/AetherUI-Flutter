@@ -538,7 +538,7 @@ class _SwitchState extends State<AetherSwitch>
         toggled: w.value,
         enabled: interactive,
         label: resolveAetherSemanticLabel(w.semanticLabel),
-        value: w.loading ? 'Loading' : null,
+        value: w.loading ? AetherLocalizations.of(context).loadingLabel : null,
         child: AetherInteractiveSurface(
           focusNode: w.focusNode,
           autofocus: w.autofocus,

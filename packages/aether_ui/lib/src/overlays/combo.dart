@@ -10,7 +10,7 @@ class AetherComboBox<T> extends StatefulWidget {
     this.selectedValues,
     this.onSelectionChanged,
     this.labelFor,
-    this.placeholder = 'Select',
+    this.placeholder,
     this.searchable = false,
     this.clearable = false,
     this.pill = false,
@@ -22,7 +22,7 @@ class AetherComboBox<T> extends StatefulWidget {
     this.semanticLabel,
     this.morphEnabled = true,
     this.adaptToMobileSheet = false,
-    this.searchHintText = 'Filter…',
+    this.searchHintText,
     this.leadingIcon,
     this.size = AetherControlSize.standard,
     this.controller,
@@ -34,7 +34,7 @@ class AetherComboBox<T> extends StatefulWidget {
   final List<T>? selectedValues;
   final ValueChanged<List<T>>? onSelectionChanged;
   final String Function(T)? labelFor;
-  final String placeholder, searchHintText;
+  final String? placeholder, searchHintText;
   final String? tooltip, semanticLabel;
   final bool searchable,
       clearable,
@@ -196,7 +196,9 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: AetherTextField(
                   focusNode: searchFocus,
-                  hintText: widget.searchHintText,
+                  hintText:
+                      widget.searchHintText ??
+                      AetherLocalizations.of(context).filterHintText,
                   leadingIcon: AetherIcons.search,
                   textInputAction: TextInputAction.search,
                   clearOnEscape: false,
@@ -364,7 +366,10 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
                                           excluding: w.semanticLabel != null,
                                           child: Text(
                                             selected.isEmpty
-                                                ? w.placeholder
+                                                ? (w.placeholder ??
+                                                      AetherLocalizations.of(
+                                                        context,
+                                                      ).selectPlaceholder)
                                                 : label(selected.first),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
@@ -400,7 +405,9 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
                                   },
                                   child: AetherIconButton(
                                     icon: AetherIcons.close,
-                                    semanticLabel: 'Clear selection',
+                                    semanticLabel: AetherLocalizations.of(
+                                      context,
+                                    ).clearSelectionLabel,
                                     size: AetherControlSize.small,
                                     onPressed: clear
                                         ? () {

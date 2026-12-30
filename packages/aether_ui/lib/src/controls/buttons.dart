@@ -404,7 +404,7 @@ class _ButtonState extends State<_ButtonSurface>
       enabled: enabled,
       selected: w.selected,
       label: semanticLabel,
-      value: w.loading ? 'Loading' : null,
+      value: w.loading ? AetherLocalizations.of(context).loadingLabel : null,
       child: AetherInteractiveSurface(
         activate: enabled ? w.onPressed : null,
         canRequestFocus: w.canRequestFocus,

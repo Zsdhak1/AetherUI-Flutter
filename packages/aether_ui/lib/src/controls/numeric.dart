@@ -505,7 +505,7 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
               divider,
               _SpinStepButton(
                 icon: AetherIcons.remove,
-                semanticLabel: 'Decrease',
+                semanticLabel: AetherLocalizations.of(context).decreaseLabel,
                 enabled: _downEnabled,
                 pill: w.pill,
                 onPressStart: () => _startRepeat(false),
@@ -516,7 +516,7 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
               const SizedBox(width: 1),
               _SpinStepButton(
                 icon: AetherIcons.add,
-                semanticLabel: 'Increase',
+                semanticLabel: AetherLocalizations.of(context).increaseLabel,
                 enabled: _upEnabled,
                 pill: w.pill,
                 onPressStart: () => _startRepeat(true),

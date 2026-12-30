@@ -27,7 +27,7 @@ class AetherDateTimePicker extends StatefulWidget {
     required this.onChanged,
     this.onClear,
     this.clearable = false,
-    this.clearLabel = 'Clear',
+    this.clearLabel,
     this.placeholder,
     this.initialDate,
     this.size = AetherControlSize.standard,
@@ -48,7 +48,7 @@ class AetherDateTimePicker extends StatefulWidget {
   final ValueChanged<DateTime> onChanged;
   final VoidCallback? onClear;
   final bool clearable, invalid, pill, enabled;
-  final String clearLabel;
+  final String? clearLabel;
   final String? placeholder;
   final AetherControlSize size;
   final AetherDateTimeMode mode;
@@ -90,8 +90,8 @@ Future<DateTime?> showAetherDatePicker({
   DateTime? initialValue,
   AetherDateTimeMode mode = AetherDateTimeMode.date,
   String? title,
-  String confirmText = 'OK',
-  String cancelText = 'Cancel',
+  String? confirmText,
+  String? cancelText,
   bool use24Hour = true,
   bool showSeconds = false,
   int minuteStep = 1,
@@ -99,10 +99,15 @@ Future<DateTime?> showAetherDatePicker({
   int minYear = 1970,
   int maxYear = 2099,
   bool adaptToBottomSheet = true,
-  String dateTabLabel = 'Date',
-  String timeTabLabel = 'Time',
+  String? dateTabLabel,
+  String? timeTabLabel,
   bool useRootNavigator = true,
 }) {
+  final l10n = AetherLocalizations.of(context);
+  final resolvedConfirmText = confirmText ?? l10n.okLabel;
+  final resolvedCancelText = cancelText ?? l10n.cancelLabel;
+  final resolvedDateTabLabel = dateTabLabel ?? l10n.dateTabLabel;
+  final resolvedTimeTabLabel = timeTabLabel ?? l10n.timeTabLabel;
   final seed = initialValue ?? DateTime.now();
   var draft = seed;
   final isCompact = MediaQuery.sizeOf(context).width < 600;
@@ -140,8 +145,8 @@ Future<DateTime?> showAetherDatePicker({
             child: _Body(
               options,
               compactTabs: compactTabs,
-              dateTabLabel: dateTabLabel,
-              timeTabLabel: timeTabLabel,
+              dateTabLabel: resolvedDateTabLabel,
+              timeTabLabel: resolvedTimeTabLabel,
             ),
           ),
           Wrap(
@@ -150,13 +155,13 @@ Future<DateTime?> showAetherDatePicker({
             alignment: WrapAlignment.end,
             children: [
               AetherButton(
-                label: cancelText,
+                label: resolvedCancelText,
                 variant: AetherButtonVariant.text,
                 tone: AetherTone.neutral,
                 onPressed: () => Navigator.of(ctx).pop(),
               ),
               AetherButton(
-                label: confirmText,
+                label: resolvedConfirmText,
                 onPressed: () => Navigator.of(ctx).pop(draft),
               ),
             ],
@@ -247,6 +252,7 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
     final typography = AetherTheme.typographyOf(context);
     final dark = colors.scheme.brightness == Brightness.dark;
     final hairline = AetherTheme.hairlineOf(context);
+    final l10n = AetherLocalizations.of(context);
     final d = widget.normalized,
         clock = widget.mode != AetherDateTimeMode.date,
         date = widget.mode != AetherDateTimeMode.time;
@@ -255,9 +261,9 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
       label =
           widget.placeholder ??
           switch (widget.mode) {
-            AetherDateTimeMode.date => 'Select date',
-            AetherDateTimeMode.time => 'Select time',
-            AetherDateTimeMode.dateTime => 'Select date & time',
+            AetherDateTimeMode.date => l10n.selectDatePlaceholder,
+            AetherDateTimeMode.time => l10n.selectTimePlaceholder,
+            AetherDateTimeMode.dateTime => l10n.selectDateTimePlaceholder,
           };
     } else {
       final h = widget.use24Hour
@@ -266,7 +272,11 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
           ? 12
           : d.hour % 12;
       final seconds = widget.showSeconds ? ':${_two(d.second)}' : '';
-      final period = widget.use24Hour ? '' : (d.hour < 12 ? ' AM' : ' PM');
+      final period = widget.use24Hour
+          ? ''
+          : (d.hour < 12
+                ? ' ${l10n.anteMeridiemAbbreviation}'
+                : ' ${l10n.postMeridiemAbbreviation}');
       label = [
         if (date) '${d.year}-${_two(d.month)}-${_two(d.day)}',
         if (clock) '${_two(h)}:${_two(d.minute)}$seconds$period',
@@ -605,7 +615,9 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
                                       }
                                       return Semantics(
                                         button: true,
-                                        label: widget.clearLabel,
+                                        label:
+                                            widget.clearLabel ??
+                                            l10n.clearLabel,
                                         onTap: showClear
                                             ? () {
                                                 handle.close();
@@ -842,15 +854,15 @@ class _Body extends StatefulWidget {
     this.formattedText,
     this.showClearInFooter = false,
     this.compactTabs = false,
-    this.dateTabLabel = 'Date',
-    this.timeTabLabel = 'Time',
+    this.dateTabLabel,
+    this.timeTabLabel,
     this.onClose,
   });
   final AetherDateTimePicker options;
   final AetherOverlayController? controller;
   final String? formattedText;
   final bool showClearInFooter, compactTabs;
-  final String dateTabLabel, timeTabLabel;
+  final String? dateTabLabel, timeTabLabel;
   final VoidCallback? onClose;
   @override
   State<_Body> createState() => _BodyState();
@@ -929,7 +941,7 @@ class _BodyState extends State<_Body> {
   }
 
   Widget calendar(BuildContext context) {
-    final names = MaterialLocalizations.of(context);
+    final l10n = AetherLocalizations.of(context);
     final colors = AetherTheme.colorsOf(context);
     final shapes = AetherTheme.shapesOf(context);
     final reduce = AetherTheme.motionOf(context).reduceMotion;
@@ -947,7 +959,7 @@ class _BodyState extends State<_Body> {
             children: [
               AetherIconButton(
                 icon: AetherIcons.chevronLeft,
-                semanticLabel: 'Previous',
+                semanticLabel: l10n.previousLabel,
                 onPressed: d.year == w.minYear && (months || d.month == 1)
                     ? null
                     : () => move(-1),
@@ -955,7 +967,7 @@ class _BodyState extends State<_Body> {
               Expanded(
                 child: Center(
                   child: _YmTogglePill(
-                    label: months ? '${d.year}' : names.formatMonthYear(d),
+                    label: months ? '${d.year}' : l10n.formatMonthYear(d),
                     expanded: months,
                     radius: shapes.sm,
                     colors: colors,
@@ -966,7 +978,7 @@ class _BodyState extends State<_Body> {
               ),
               AetherIconButton(
                 icon: AetherIcons.chevronRight,
-                semanticLabel: 'Next',
+                semanticLabel: l10n.nextLabel,
                 onPressed: d.year == w.maxYear && (months || d.month == 12)
                     ? null
                     : () => move(1),
@@ -984,7 +996,7 @@ class _BodyState extends State<_Body> {
                       width: 34,
                       child: Center(
                         child: Text(
-                          names.narrowWeekdays[(w.firstDayOfWeek + i) % 7],
+                          l10n.narrowWeekdays[(w.firstDayOfWeek + i) % 7],
                           style: Theme.of(context).textTheme.labelSmall,
                         ),
                       ),
@@ -1026,7 +1038,7 @@ class _BodyState extends State<_Body> {
     );
   }
 
-  String _footerText() {
+  String _footerText(AetherLocalizations l10n) {
     final clock = w.mode != AetherDateTimeMode.date;
     final date = w.mode != AetherDateTimeMode.time;
     final h = w.use24Hour
@@ -1035,7 +1047,11 @@ class _BodyState extends State<_Body> {
         ? 12
         : d.hour % 12;
     final seconds = w.showSeconds ? ':${_two(d.second)}' : '';
-    final period = w.use24Hour ? '' : (d.hour < 12 ? ' AM' : ' PM');
+    final period = w.use24Hour
+        ? ''
+        : (d.hour < 12
+              ? ' ${l10n.anteMeridiemAbbreviation}'
+              : ' ${l10n.postMeridiemAbbreviation}');
     return [
       if (date) '${d.year}-${_two(d.month)}-${_two(d.day)}',
       if (clock) '${_two(h)}:${_two(d.minute)}$seconds$period',
@@ -1044,6 +1060,7 @@ class _BodyState extends State<_Body> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AetherLocalizations.of(context);
     final colors = AetherTheme.colorsOf(context);
     final period = d.hour ~/ 12;
     final showFooter = widget.onClose != null;
@@ -1054,7 +1071,7 @@ class _BodyState extends State<_Body> {
       child: Row(
         children: [
           _TimeColumn(
-            'Hour',
+            l10n.hourLabel,
             w.use24Hour ? 24 : 12,
             w.use24Hour ? d.hour : d.hour % 12,
             (i) =>
@@ -1062,7 +1079,7 @@ class _BodyState extends State<_Body> {
             (i) => _two(!w.use24Hour && i == 0 ? 12 : i),
           ),
           _TimeColumn(
-            'Minute',
+            l10n.minuteLabel,
             (60 / w.minuteStep).ceil(),
             d.minute ~/ w.minuteStep,
             (i) => change(w._change(d, minute: i * w.minuteStep)),
@@ -1070,7 +1087,7 @@ class _BodyState extends State<_Body> {
           ),
           if (w.showSeconds)
             _TimeColumn(
-              'Second',
+              l10n.secondLabel,
               60,
               d.second,
               (i) => change(w._change(d, second: i)),
@@ -1095,12 +1112,12 @@ class _BodyState extends State<_Body> {
             segments: [
               AetherSegment(
                 value: 0,
-                label: widget.dateTabLabel,
+                label: widget.dateTabLabel ?? l10n.dateTabLabel,
                 icon: AetherIcons.calendarToday,
               ),
               AetherSegment(
                 value: 1,
-                label: widget.timeTabLabel,
+                label: widget.timeTabLabel ?? l10n.timeTabLabel,
                 icon: AetherIcons.timer,
               ),
             ],
@@ -1125,7 +1142,9 @@ class _BodyState extends State<_Body> {
             spacing: 8,
             children: [
               AetherButton(
-                label: w.mode == AetherDateTimeMode.date ? 'Today' : 'Now',
+                label: w.mode == AetherDateTimeMode.date
+                    ? l10n.todayLabel
+                    : l10n.nowLabel,
                 variant: AetherButtonVariant.text,
                 size: AetherControlSize.small,
                 onPressed: () {
@@ -1159,7 +1178,7 @@ class _BodyState extends State<_Body> {
               if (w.mode == AetherDateTimeMode.dateTime)
                 Expanded(
                   child: Text(
-                    _footerText(),
+                    _footerText(l10n),
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1173,7 +1192,7 @@ class _BodyState extends State<_Body> {
                 const Spacer(),
               if (widget.showClearInFooter && w.onClear != null)
                 AetherButton(
-                  label: w.clearLabel,
+                  label: w.clearLabel ?? l10n.clearLabel,
                   variant: AetherButtonVariant.text,
                   tone: AetherTone.neutral,
                   size: AetherControlSize.small,
@@ -1184,7 +1203,7 @@ class _BodyState extends State<_Body> {
                 ),
               if (w.mode != AetherDateTimeMode.date)
                 AetherButton(
-                  label: 'Done',
+                  label: l10n.doneLabel,
                   size: AetherControlSize.small,
                   onPressed: widget.onClose,
                 ),
@@ -1661,20 +1680,9 @@ class _Grid extends State<_CalendarGrid> {
                                 child: Center(
                                   child: Text(
                                     widget.months
-                                        ? const [
-                                            'Jan',
-                                            'Feb',
-                                            'Mar',
-                                            'Apr',
-                                            'May',
-                                            'Jun',
-                                            'Jul',
-                                            'Aug',
-                                            'Sep',
-                                            'Oct',
-                                            'Nov',
-                                            'Dec',
-                                          ][i]
+                                        ? AetherLocalizations.of(
+                                            context,
+                                          ).shortMonths[i]
                                         : '$n',
                                     style: TextStyle(
                                       color: i == index
@@ -2127,6 +2135,9 @@ class _AmPmTrackState extends State<_AmPmTrack> {
   Widget build(BuildContext context) {
     final c = AetherTheme.colorsOf(context);
     final shapes = AetherTheme.shapesOf(context);
+    final l10n = AetherLocalizations.of(context);
+    final am = l10n.anteMeridiemAbbreviation;
+    final pm = l10n.postMeridiemAbbreviation;
     final dark = c.scheme.brightness == Brightness.dark;
     final highContrast = AetherTheme.contrastOf(context) >= 0.8;
     final hairline = AetherTheme.hairlineOf(context);
@@ -2140,7 +2151,7 @@ class _AmPmTrackState extends State<_AmPmTrack> {
             child: Center(
               child: ExcludeSemantics(
                 child: Text(
-                  'Period',
+                  l10n.periodLabel,
                   style: Theme.of(context).textTheme.labelSmall,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -2149,10 +2160,10 @@ class _AmPmTrackState extends State<_AmPmTrack> {
           ),
           Semantics(
             container: true,
-            label: 'Period',
-            value: widget.selectedIndex == 0 ? 'AM' : 'PM',
-            increasedValue: widget.selectedIndex == 0 ? 'PM' : null,
-            decreasedValue: widget.selectedIndex == 1 ? 'AM' : null,
+            label: l10n.periodLabel,
+            value: widget.selectedIndex == 0 ? am : pm,
+            increasedValue: widget.selectedIndex == 0 ? pm : null,
+            decreasedValue: widget.selectedIndex == 1 ? am : null,
             onIncrease: widget.selectedIndex == 0
                 ? () => widget.onPick(1)
                 : null,
@@ -2275,7 +2286,7 @@ class _AmPmTrackState extends State<_AmPmTrack> {
                                   onTap: () => widget.onPick(i),
                                   child: Center(
                                     child: Text(
-                                      i == 0 ? 'AM' : 'PM',
+                                      i == 0 ? am : pm,
                                       style: TextStyle(
                                         color: i == widget.selectedIndex
                                             ? c.onPrimaryContainer

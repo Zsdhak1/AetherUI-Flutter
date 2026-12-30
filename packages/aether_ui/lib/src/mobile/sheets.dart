@@ -351,7 +351,7 @@ class AetherActionSheet extends StatefulWidget {
     this.title,
     this.message,
     this.controller,
-    this.cancelLabel = 'Cancel',
+    this.cancelLabel,
     this.onCancel,
     this.showCancel = true,
   });
@@ -359,7 +359,7 @@ class AetherActionSheet extends StatefulWidget {
   final List<AetherActionSheetItem> items;
   final String? title, message;
   final AetherOverlayController? controller;
-  final String cancelLabel;
+  final String? cancelLabel;
   final VoidCallback? onCancel;
   final bool showCancel;
   @override
@@ -396,7 +396,8 @@ class _AetherActionSheetState extends State<AetherActionSheet> {
         title: widget.title,
         message: widget.message,
         items: widget.items,
-        cancelLabel: widget.cancelLabel,
+        cancelLabel:
+            widget.cancelLabel ?? AetherLocalizations.of(context).cancelLabel,
         onCancel: widget.onCancel,
         showCancel: widget.showCancel,
       ),
@@ -609,7 +610,12 @@ Future<T?> showAetherBottomSheet<T>({
       MediaQuery.disableAnimationsOf(context);
   final resolvedLabel =
       barrierLabel ??
-      MaterialLocalizations.of(context).modalBarrierDismissLabel;
+      AetherLocalizations.maybeOf(context)?.modalBarrierDismissLabel ??
+      Localizations.of<MaterialLocalizations>(
+        context,
+        MaterialLocalizations,
+      )?.modalBarrierDismissLabel ??
+      AetherLocalizations.of(context).modalBarrierDismissLabel;
   return Navigator.of(context, rootNavigator: useRootNavigator).push<T>(
     _AetherSheetRoute<T>(
       scrimColor: scrim,
@@ -658,7 +664,7 @@ Future<T?> showAetherActionSheet<T>({
   String? title,
   String? message,
   required List<AetherActionSheetItem> items,
-  String cancelLabel = 'Cancel',
+  String? cancelLabel,
   bool showCancel = true,
   VoidCallback? onCancel,
   bool isDismissible = true,
@@ -675,9 +681,16 @@ Future<T?> showAetherActionSheet<T>({
   final reduceMotion =
       (theme?.motion.reduceMotion ?? false) ||
       MediaQuery.disableAnimationsOf(context);
+  final l10n = AetherLocalizations.of(context);
+  final resolvedCancelLabel = cancelLabel ?? l10n.cancelLabel;
   final resolvedLabel =
       barrierLabel ??
-      MaterialLocalizations.of(context).modalBarrierDismissLabel;
+      AetherLocalizations.maybeOf(context)?.modalBarrierDismissLabel ??
+      Localizations.of<MaterialLocalizations>(
+        context,
+        MaterialLocalizations,
+      )?.modalBarrierDismissLabel ??
+      l10n.modalBarrierDismissLabel;
   return Navigator.of(context, rootNavigator: useRootNavigator).push<T>(
     _AetherSheetRoute<T>(
       scrimColor: scrim,
@@ -706,7 +719,7 @@ Future<T?> showAetherActionSheet<T>({
           title: title,
           message: message,
           items: items,
-          cancelLabel: cancelLabel,
+          cancelLabel: resolvedCancelLabel,
           onCancel: onCancel,
           showCancel: showCancel,
           dismissible: isDismissible,

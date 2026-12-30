@@ -10,6 +10,7 @@ import '../core/icon.dart';
 import '../core/motion_effects.dart';
 import '../core/state_layer.dart';
 import '../foundation/icons.dart';
+import '../foundation/localizations.dart';
 import '../interaction/interactive_surface.dart';
 import '../motion/controller.dart';
 import '../motion/spring_spec.dart';
@@ -349,7 +350,7 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
       child: Semantics(
         button: true,
         enabled: widget.enabled,
-        label: 'Record shortcut',
+        label: AetherLocalizations.of(context).recordShortcutLabel,
         child: AetherInteractiveSurface.hover(
           enabled: widget.enabled,
           cursor: widget.enabled ? SystemMouseCursors.click : MouseCursor.defer,
@@ -419,8 +420,12 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
                                 if (recording || _capture.value.isEmpty)
                                   Text(
                                     recording
-                                        ? 'Press keys…'
-                                        : 'Click to record',
+                                        ? AetherLocalizations.of(
+                                            context,
+                                          ).pressKeysPrompt
+                                        : AetherLocalizations.of(
+                                            context,
+                                          ).clickToRecordPrompt,
                                     style: TextStyle(
                                       color: recording
                                           ? c.primary
@@ -463,7 +468,9 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
                                     ),
                                   ),
                                   Text(
-                                    'Recording...',
+                                    AetherLocalizations.of(
+                                      context,
+                                    ).recordingStatusLabel,
                                     style: AetherTheme.typographyOf(context)
                                         .style(AetherTypeRole.labelSmall)
                                         .copyWith(color: c.onPrimaryContainer),
@@ -496,7 +503,9 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
                               },
                               child: Semantics(
                                 button: true,
-                                label: 'Clear shortcut',
+                                label: AetherLocalizations.of(
+                                  context,
+                                ).clearShortcutLabel,
                                 child: AetherInteractiveSurface.hover(
                                   cursor: SystemMouseCursors.click,
                                   onHoverChanged: (hovered) {

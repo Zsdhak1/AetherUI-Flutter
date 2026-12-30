@@ -417,7 +417,7 @@ class _RowsState extends State<_Rows> {
             if (widget.mobileSheet && backTitle != null) ...[
               Semantics(
                 button: true,
-                label: 'Back',
+                label: AetherLocalizations.of(context).backLabel,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _popSubmenu,
@@ -479,9 +479,13 @@ class _RowsState extends State<_Rows> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             if (items.isEmpty)
-                              const Padding(
-                                padding: EdgeInsets.all(12),
-                                child: Text('No matches'),
+                              Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Text(
+                                  AetherLocalizations.of(
+                                    context,
+                                  ).noMatchesLabel,
+                                ),
                               ),
                             for (var i = 0; i < items.length; i++)
                               SizedBox(

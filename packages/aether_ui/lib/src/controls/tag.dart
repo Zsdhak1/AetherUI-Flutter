@@ -230,7 +230,9 @@ class _TagState extends State<AetherTag>
                     minHitSize: 24,
                     child: Semantics(
                       button: true,
-                      label: 'Remove ${w.label}',
+                      label: AetherLocalizations.of(
+                        context,
+                      ).removeItemLabel(w.label),
                       enabled: w.enabled,
                       child: AetherInteractiveSurface.hover(
                         onHoverChanged: (hovered) {

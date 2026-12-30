@@ -707,7 +707,9 @@ class _SelectAllCellState extends State<_SelectAllCell> {
         checked: widget.allSelected
             ? true
             : (widget.someSelected ? null : false),
-        label: widget.allSelected ? 'Deselect all' : 'Select all',
+        label: widget.allSelected
+            ? AetherLocalizations.of(context).deselectAllLabel
+            : AetherLocalizations.of(context).selectAllLabel,
         child: AetherInteractiveSurface(
           activate: widget.onTap,
           excludeFromSemantics: true,
