@@ -5,8 +5,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:material_ui/material_ui.dart';
 
-import '../core/motion_effects.dart';
-import '../motion/controller.dart';
+import '../motion/motion_channels_mixin.dart';
 import '../overlays/overlays.dart';
 import '../theme/theme.dart';
 import '../tokens/geometry.dart';
@@ -440,9 +439,9 @@ class _Caption extends StatefulWidget {
   State<_Caption> createState() => _CaptionState();
 }
 
-class _CaptionState extends State<_Caption> {
-  final scale = AetherSpringController(value: 1);
-  final bgOpacity = AetherTimedScalar(0);
+class _CaptionState extends State<_Caption> with AetherMotionChannelsMixin {
+  late final scale = spring(1);
+  late final bgOpacity = timedScalar(0);
   bool hover = false, pressed = false, focused = false;
   bool get _isHovered => hover || widget.externalHover;
   bool get _isPressed => pressed || widget.externalPressed;
@@ -469,14 +468,6 @@ class _CaptionState extends State<_Caption> {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduced = AetherTheme.motionOf(context).reduceMotion;
-    scale.reduceMotion = reduced;
-    bgOpacity.reduceMotion = reduced;
-  }
-
-  @override
   void didUpdateWidget(_Caption oldWidget) {
     super.didUpdateWidget(oldWidget);
     final wasHovered = hover || oldWidget.externalHover;
@@ -488,13 +479,6 @@ class _CaptionState extends State<_Caption> {
     if (wasHovered != _isHovered || wasPressed != nowPressed) {
       _syncBg();
     }
-  }
-
-  @override
-  void dispose() {
-    scale.dispose();
-    bgOpacity.dispose();
-    super.dispose();
   }
 
   void _animateScale(bool down) {

@@ -11,6 +11,7 @@ import '../../surface_lab.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
 import '../interaction/interactive_surface.dart';
+import '../motion/motion_channels_mixin.dart';
 
 enum AetherColorSpace { hsv, hct, rgb }
 
@@ -57,7 +58,7 @@ class AetherColorPicker extends StatefulWidget {
   State<AetherColorPicker> createState() => _Picker();
 }
 
-class _Picker extends State<AetherColorPicker> {
+class _Picker extends State<AetherColorPicker> with AetherMotionChannelsMixin {
   static final _hctHueStops = List<Color>.unmodifiable([
     for (int i = 0; i <= 12; i++) Color(Hct.from(i * 30, 80, 60).toInt()),
   ]);
@@ -106,17 +107,15 @@ class _Picker extends State<AetherColorPicker> {
     _commitTextEdit();
   }
 
-  late final _canvasX = AetherSpringController(spec: _pickerSpec(780, 0.68));
-  late final _canvasY = AetherSpringController(spec: _pickerSpec(780, 0.68));
-  late final _canvasGrab = AetherSpringController(spec: _pickerSpec(900, 0.60));
-  late final _canvasPreview = AetherSpringController(
-    spec: _pickerSpec(1200, 0.85),
-  );
-  late final _huePos = AetherSpringController(spec: _pickerSpec(780, 0.68));
-  late final _hueGrab = AetherSpringController(spec: _pickerSpec(900, 0.60));
-  late final _alphaPos = AetherSpringController(spec: _pickerSpec(780, 0.68));
-  late final _alphaGrab = AetherSpringController(spec: _pickerSpec(900, 0.60));
-  late final _swatchGrab = AetherSpringController(spec: _pickerSpec(950, 0.64));
+  late final _canvasX = spring(0, _pickerSpec(780, 0.68));
+  late final _canvasY = spring(0, _pickerSpec(780, 0.68));
+  late final _canvasGrab = spring(0, _pickerSpec(900, 0.60));
+  late final _canvasPreview = spring(0, _pickerSpec(1200, 0.85));
+  late final _huePos = spring(0, _pickerSpec(780, 0.68));
+  late final _hueGrab = spring(0, _pickerSpec(900, 0.60));
+  late final _alphaPos = spring(0, _pickerSpec(780, 0.68));
+  late final _alphaGrab = spring(0, _pickerSpec(900, 0.60));
+  late final _swatchGrab = spring(0, _pickerSpec(950, 0.64));
   late final _swatchHover = AetherHoverIndicatorController(
     hideOnSelected: true,
     geometrySpec: _pickerSpec(680, 0.72),
@@ -152,18 +151,6 @@ class _Picker extends State<AetherColorPicker> {
     return -1;
   }
 
-  List<AetherSpringController> get _springs => [
-    _canvasX,
-    _canvasY,
-    _canvasGrab,
-    _canvasPreview,
-    _huePos,
-    _hueGrab,
-    _alphaPos,
-    _alphaGrab,
-    _swatchGrab,
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -190,11 +177,9 @@ class _Picker extends State<AetherColorPicker> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
-    for (final s in _springs) {
-      s.reduceMotion = reduce;
-    }
-    _swatchHover.reduceMotion = reduce;
+    _swatchHover
+      ..reduceMotion = reduced
+      ..tickerEnabled = tickersEnabled;
   }
 
   @override
@@ -224,9 +209,6 @@ class _Picker extends State<AetherColorPicker> {
     _swatchNodes.clear();
     _hexController.dispose();
     _swatchHover.dispose();
-    for (final s in _springs) {
-      s.dispose();
-    }
     super.dispose();
   }
 
@@ -1600,15 +1582,13 @@ class AetherColorWell extends StatefulWidget {
   State<AetherColorWell> createState() => _Well();
 }
 
-class _Well extends State<AetherColorWell> {
+class _Well extends State<AetherColorWell> with AetherMotionChannelsMixin {
   final handle = AetherOverlayController();
   bool focused = false, hovered = false, pressed = false, opened = false;
-  late final _focusExpand = AetherSpringController(
-    spec: _pickerSpec(560, 0.52),
-  );
-  late final _press = AetherSpringController(spec: _pickerSpec(900, 0.62));
-  late final _chevron = AetherSpringController(spec: _pickerSpec(560, 0.56));
-  final _stateOpacity = AetherTimedScalar(0.0);
+  late final _focusExpand = spring(0, _pickerSpec(560, 0.52));
+  late final _press = spring(0, _pickerSpec(900, 0.62));
+  late final _chevron = spring(0, _pickerSpec(560, 0.56));
+  late final _stateOpacity = timedScalar(0.0);
   AetherTimedColor? _bgColor, _borderColor;
   bool _wasActive = false, _primed = false;
   late Color _latestColor = widget.alphaEnabled
@@ -1648,29 +1628,6 @@ class _Well extends State<AetherColorWell> {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
-    _focusExpand.reduceMotion = reduce;
-    _press.reduceMotion = reduce;
-    _chevron.reduceMotion = reduce;
-    _stateOpacity.reduceMotion = reduce;
-    _bgColor?.reduceMotion = reduce;
-    _borderColor?.reduceMotion = reduce;
-  }
-
-  @override
-  void dispose() {
-    _focusExpand.dispose();
-    _press.dispose();
-    _chevron.dispose();
-    _stateOpacity.dispose();
-    _bgColor?.dispose();
-    _borderColor?.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final active = focused || opened;
     final c = AetherTheme.colorsOf(context);
@@ -1694,8 +1651,8 @@ class _Well extends State<AetherColorWell> {
         : hovered
         ? c.outline
         : c.outlineVariant;
-    _bgColor ??= AetherTimedColor(bgTarget);
-    _borderColor ??= AetherTimedColor(borderTarget);
+    _bgColor ??= timedColor(bgTarget);
+    _borderColor ??= timedColor(borderTarget);
     _bgColor!.animateTo(
       bgTarget,
       duration: const Duration(milliseconds: 120),

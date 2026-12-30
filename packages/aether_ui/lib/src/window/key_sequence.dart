@@ -12,6 +12,7 @@ import '../core/state_layer.dart';
 import '../foundation/icons.dart';
 import '../interaction/interactive_surface.dart';
 import '../motion/controller.dart';
+import '../motion/motion_channels_mixin.dart';
 import '../motion/spring_spec.dart';
 import '../theme/theme.dart';
 import '../tokens/typography.dart';
@@ -143,17 +144,19 @@ class AetherKeySequenceInput extends StatefulWidget {
 }
 
 class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, AetherMotionChannelsMixin {
   final _focus = FocusNode();
-  final _shake = AetherShakeController(style: AetherShakeStyle.standard);
-  final _focusExpand = AetherSpringController(
-    spec: AetherSpringSpec.withStiffnessAndDampingRatio(
+  late final _shake = shakeController(style: AetherShakeStyle.standard);
+  late final _focusExpand = spring(
+    0,
+    AetherSpringSpec.withStiffnessAndDampingRatio(
       stiffness: 560,
       dampingRatio: 0.52,
     ),
   );
-  final _clearSpring = AetherSpringController(
-    spec: AetherSpringSpec.withStiffnessAndDampingRatio(
+  late final _clearSpring = spring(
+    0,
+    AetherSpringSpec.withStiffnessAndDampingRatio(
       stiffness: 900,
       dampingRatio: 0.56,
     ),
@@ -200,12 +203,7 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduced = AetherTheme.motionOf(context).reduceMotion;
-    _shake.reduceMotion = _reduced;
-    _focusExpand.reduceMotion = _reduced;
-    _clearSpring.reduceMotion = _reduced;
-    _bgColor?.reduceMotion = _reduced;
-    _borderColor?.reduceMotion = _reduced;
+    _reduced = reduced;
     _syncAnimations();
   }
 
@@ -253,12 +251,7 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
   void dispose() {
     _capture.dispose();
     _focus.dispose();
-    _shake.dispose();
-    _focusExpand.dispose();
-    _clearSpring.dispose();
     _pulse.dispose();
-    _bgColor?.dispose();
-    _borderColor?.dispose();
     super.dispose();
   }
 
@@ -315,22 +308,18 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
         : issue != null
         ? c.semantic.warning.base
         : c.primary;
-    final bgColor = _bgColor ??= AetherTimedColor(targetBg);
-    final borderColor = _borderColor ??= AetherTimedColor(targetBorder);
-    bgColor
-      ..reduceMotion = _reduced
-      ..animateTo(
-        targetBg,
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOutCubic,
-      );
-    borderColor
-      ..reduceMotion = _reduced
-      ..animateTo(
-        targetBorder,
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOutCubic,
-      );
+    final bgColor = _bgColor ??= timedColor(targetBg);
+    final borderColor = _borderColor ??= timedColor(targetBorder);
+    bgColor.animateTo(
+      targetBg,
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOutCubic,
+    );
+    borderColor.animateTo(
+      targetBorder,
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOutCubic,
+    );
     _syncAnimations();
     final radiusBase = AetherTheme.shapesOf(context).sm;
     return Focus(

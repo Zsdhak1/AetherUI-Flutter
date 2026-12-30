@@ -20,9 +20,11 @@ class AetherPinchZoomView extends StatefulWidget {
   State<AetherPinchZoomView> createState() => _Zoom();
 }
 
-class _Zoom extends State<AetherPinchZoomView> {
-  late final zoom = _spring(widget.minScale);
-  final x = _spring(), y = _spring();
+class _Zoom extends State<AetherPinchZoomView>
+    with AetherMotionChannelsMixin<AetherPinchZoomView> {
+  late final zoom = spring(widget.minScale, AetherSpringSpec.sheetSmooth);
+  late final x = spring(0, AetherSpringSpec.sheetSmooth),
+      y = spring(0, AetherSpringSpec.sheetSmooth);
   final local = FocusNode();
   FocusNode get focus => widget.focusNode ?? local;
   Offset get pan => Offset(x.value, y.value);
@@ -31,9 +33,6 @@ class _Zoom extends State<AetherPinchZoomView> {
   Size size = Size.zero;
   @override
   void dispose() {
-    zoom.dispose();
-    x.dispose();
-    y.dispose();
     local.dispose();
     super.dispose();
   }
@@ -92,12 +91,8 @@ class _Zoom extends State<AetherPinchZoomView> {
     final dark = colors.scheme.brightness == Brightness.dark;
     final reduceTransparency = AetherTheme.accessibilityOf(context)
         .reduceTransparency;
-    final reduceMotion = AetherTheme.motionOf(context).reduceMotion;
     final highContrast = AetherTheme.contrastOf(context) >= 0.8;
     final hairline = AetherTheme.hairlineOf(context);
-    for (final c in [zoom, x, y]) {
-      c.reduceMotion = reduceMotion;
-    }
     return LayoutBuilder(
       builder: (_, limits) {
         final next = limits.biggest;

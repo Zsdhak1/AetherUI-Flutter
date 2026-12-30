@@ -269,14 +269,12 @@ class AetherPersistentBottomSheet extends StatefulWidget {
 }
 
 class _AetherPersistentBottomSheetState
-    extends State<AetherPersistentBottomSheet> {
-  late final AetherSpringController _open = _spring(widget.visible ? 1.0 : 0.0);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _open.reduceMotion = AetherTheme.motionOf(context).reduceMotion;
-  }
+    extends State<AetherPersistentBottomSheet>
+    with AetherMotionChannelsMixin<AetherPersistentBottomSheet> {
+  late final AetherSpringController _open = spring(
+    widget.visible ? 1.0 : 0.0,
+    AetherSpringSpec.sheetSmooth,
+  );
 
   @override
   void didUpdateWidget(AetherPersistentBottomSheet oldWidget) {
@@ -284,12 +282,6 @@ class _AetherPersistentBottomSheetState
     if (oldWidget.visible != widget.visible) {
       _open.animateTo(widget.visible ? 1.0 : 0.0);
     }
-  }
-
-  @override
-  void dispose() {
-    _open.dispose();
-    super.dispose();
   }
 
   @override
@@ -735,8 +727,8 @@ class _Sheet extends StatefulWidget {
   State<_Sheet> createState() => _SheetState();
 }
 
-class _SheetState extends State<_Sheet> {
-  final position = _spring();
+class _SheetState extends State<_Sheet> with AetherMotionChannelsMixin<_Sheet> {
+  late final position = spring(0, AetherSpringSpec.sheetSmooth);
   late final _hover = AetherHoverIndicatorController(
     geometrySpec: _mobileSpec(1400, 0.86),
     opacitySpec: _mobileSpec(1400, 0.90),
@@ -829,7 +821,6 @@ class _SheetState extends State<_Sheet> {
     _disposed = true;
     widget.bottomConfig?.sheetController?._detach();
     position.removeListener(_syncScrim);
-    position.dispose();
     _hover.dispose();
     _rowsFocus.dispose();
     super.dispose();
@@ -1508,9 +1499,9 @@ class _SheetState extends State<_Sheet> {
   Widget build(BuildContext context) {
     final colors = AetherTheme.colorsOf(context), b = widget.bottomConfig;
     final radius = Radius.circular(AetherTheme.shapesOf(context).lgIncreased);
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
-    position.reduceMotion = reduce;
-    _hover.reduceMotion = reduce;
+    _hover
+      ..reduceMotion = reduced
+      ..tickerEnabled = tickersEnabled;
     final progress = widget.progressListenable;
     return Padding(
       padding: MediaQuery.viewInsetsOf(context),

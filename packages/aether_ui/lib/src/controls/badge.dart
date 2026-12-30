@@ -54,6 +54,19 @@ class _BadgeState extends State<AetherBadge>
     vsync: this,
     duration: const Duration(milliseconds: 1500),
   );
+  bool _viewportActive = false;
+
+  bool get _showPulse =>
+      widget.dot && widget.pulse && widget.visible && !reduced;
+
+  void _syncPulse() {
+    if (_showPulse && _viewportActive) {
+      if (!pulse.isAnimating) unawaited(pulse.repeat());
+    } else {
+      pulse.stop();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -64,6 +77,12 @@ class _BadgeState extends State<AetherBadge>
     if (mounted && !widget.visible && !appear.isAnimating && !reduced) {
       setState(() {});
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncPulse();
   }
 
   @override
@@ -84,6 +103,8 @@ class _BadgeState extends State<AetherBadge>
         )
         ..drive(AetherMotionTokens.badgeBump, true);
     }
+    if (!_showPulse) _viewportActive = false;
+    _syncPulse();
   }
 
   @override
@@ -97,12 +118,10 @@ class _BadgeState extends State<AetherBadge>
   Widget build(BuildContext context) {
     final w = widget,
         c = AetherTheme.colorsOf(context),
-        ink = w.tone.resolve(c),
-        activeViewport = TickerMode.valuesOf(context).enabled;
-    final showPulse = w.dot && w.pulse && w.visible && !reduced;
-    if (showPulse && activeViewport) {
-      if (!pulse.isAnimating) pulse.repeat();
-    } else {
+        ink = w.tone.resolve(c);
+    final showPulse = _showPulse;
+    if (!showPulse) {
+      _viewportActive = false;
       pulse.stop();
     }
     if (!w.visible && !appear.isAnimating) return const SizedBox.shrink();
@@ -175,21 +194,31 @@ class _BadgeState extends State<AetherBadge>
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(
-          child: Transform.translate(
-            offset: w.followOffset,
-            child: CustomPaint(
-              painter: _Paint([pulse], key: ink.base, (canvas, s) {
-                final t = Curves.easeOutCubic.transform(pulse.value);
-                final box = Rect.fromCenter(
-                  center: s.center(Offset.zero),
-                  width: s.width * (1 + 1.35 * t),
-                  height: s.height * (1 + 1.35 * t),
-                );
-                canvas.drawRRect(
-                  RRect.fromRectAndRadius(box, Radius.circular(box.height / 2)),
-                  Paint()..color = ink.base.withValues(alpha: .55 * (1 - t)),
-                );
-              }),
+          child: AetherViewportActivity(
+            margin: 0,
+            onChanged: (active) {
+              _viewportActive = active;
+              _syncPulse();
+            },
+            child: Transform.translate(
+              offset: w.followOffset,
+              child: CustomPaint(
+                painter: _Paint([pulse], key: ink.base, (canvas, s) {
+                  final t = Curves.easeOutCubic.transform(pulse.value);
+                  final box = Rect.fromCenter(
+                    center: s.center(Offset.zero),
+                    width: s.width * (1 + 1.35 * t),
+                    height: s.height * (1 + 1.35 * t),
+                  );
+                  canvas.drawRRect(
+                    RRect.fromRectAndRadius(
+                      box,
+                      Radius.circular(box.height / 2),
+                    ),
+                    Paint()..color = ink.base.withValues(alpha: .55 * (1 - t)),
+                  );
+                }),
+              ),
             ),
           ),
         ),

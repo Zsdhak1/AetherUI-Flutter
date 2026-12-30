@@ -394,20 +394,9 @@ class _BreadcrumbSegment extends StatefulWidget {
   State<_BreadcrumbSegment> createState() => _BreadcrumbSegmentState();
 }
 
-class _BreadcrumbSegmentState extends State<_BreadcrumbSegment> {
-  final _scale = AetherTimedScalar(1.0);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _scale.reduceMotion = AetherTheme.motionOf(context).reduceMotion;
-  }
-
-  @override
-  void dispose() {
-    _scale.dispose();
-    super.dispose();
-  }
+class _BreadcrumbSegmentState extends State<_BreadcrumbSegment>
+    with AetherMotionChannelsMixin<_BreadcrumbSegment> {
+  late final _scale = timedScalar(1.0);
 
   void _setPressed(bool down) {
     if (!widget.interactive) return;

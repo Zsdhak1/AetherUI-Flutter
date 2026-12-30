@@ -99,7 +99,7 @@ class _Strip extends StatefulWidget {
   State<_Strip> createState() => _StripState();
 }
 
-class _StripState extends State<_Strip> {
+class _StripState extends State<_Strip> with AetherMotionChannelsMixin<_Strip> {
   late final hover = AetherHoverIndicatorController(
     geometrySpec: AetherSpringSpec.withStiffnessAndDampingRatio(
       stiffness: 680,
@@ -112,10 +112,8 @@ class _StripState extends State<_Strip> {
     maxOffsetY: vertical ? 1.2 : 1,
     pressedRetention: .45,
   );
-  late final position = AetherSpringController(
-    value: widget.selected.toDouble(),
-  );
-  final lift = AetherSpringController();
+  late final position = spring(widget.selected.toDouble());
+  late final lift = spring();
   bool get vertical => widget.kind == _Kind.rail;
   bool get tabs => widget.kind == _Kind.tabs;
   bool get navBar =>
@@ -199,14 +197,6 @@ class _StripState extends State<_Strip> {
   bool get _grabbedActive =>
       widget.enabled && (_dragging || _pressedIndex == widget.selected);
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduced = AetherTheme.motionOf(context).reduceMotion;
-    position.reduceMotion = reduced;
-    lift.reduceMotion = reduced;
-  }
-
   void drive(
     AetherSpringController spring,
     AetherSpringSpec spec,
@@ -252,8 +242,6 @@ class _StripState extends State<_Strip> {
     node.dispose();
     magnet.dispose();
     hover.dispose();
-    position.dispose();
-    lift.dispose();
     super.dispose();
   }
 
@@ -836,15 +824,15 @@ class _TabDividers extends StatefulWidget {
   State<_TabDividers> createState() => _TabDividersState();
 }
 
-class _TabDividersState extends State<_TabDividers> {
+class _TabDividersState extends State<_TabDividers>
+    with AetherMotionChannelsMixin<_TabDividers> {
   late List<AetherTimedScalar> _opacities;
   bool _dark = true;
-  bool _reduced = false;
 
   void _create() {
     _opacities = [
       for (var i = 0; i < math.max(0, widget.items.length - 1); i++)
-        AetherTimedScalar(_dark ? 0.65 : 0.75),
+        timedScalar(_dark ? 0.65 : 0.75),
     ];
   }
 
@@ -870,7 +858,6 @@ class _TabDividersState extends State<_TabDividers> {
           divX >= hoverRect.left - 6 &&
           divX <= hoverRect.right + 6;
       final target = (nearActive || nearHover) ? 0.0 : baseAlpha;
-      _opacities[i].reduceMotion = _reduced;
       if (snap) {
         _opacities[i].snapTo(target);
       } else {
@@ -895,7 +882,6 @@ class _TabDividersState extends State<_TabDividers> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _dark = AetherTheme.colorsOf(context).scheme.brightness == Brightness.dark;
-    _reduced = AetherTheme.motionOf(context).reduceMotion;
     _sync(true);
   }
 
@@ -912,7 +898,7 @@ class _TabDividersState extends State<_TabDividers> {
     }
     if (old.items.length != widget.items.length) {
       for (final o in _opacities) {
-        o.dispose();
+        unregisterTimedScalar(o);
       }
       _create();
       _sync(true);
@@ -925,9 +911,6 @@ class _TabDividersState extends State<_TabDividers> {
   void dispose() {
     widget.position.removeListener(_sync);
     widget.hover.removeListener(_sync);
-    for (final o in _opacities) {
-      o.dispose();
-    }
     super.dispose();
   }
 

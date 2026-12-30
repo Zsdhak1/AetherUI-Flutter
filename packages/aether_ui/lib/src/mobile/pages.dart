@@ -42,9 +42,11 @@ class AetherPageStack extends StatefulWidget {
   State<AetherPageStack> createState() => _PageStack();
 }
 
-class _PageStack extends State<AetherPageStack> {
+class _PageStack extends State<AetherPageStack>
+    with AetherMotionChannelsMixin<AetherPageStack> {
   List<Widget> get pages => widget.controller?.pages ?? widget.pages!;
-  late final depth = _spring(pages.length - 1.0)..addListener(settled);
+  late final depth = spring(pages.length - 1.0, AetherSpringSpec.sheetSmooth)
+    ..addListener(settled);
   late List<Widget> cache = pages.toList();
   double _dragStartX = 0;
   bool _swipeActive = false;
@@ -54,12 +56,6 @@ class _PageStack extends State<AetherPageStack> {
   void initState() {
     super.initState();
     widget.controller?.addListener(update);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    depth.reduceMotion = AetherTheme.motionOf(context).reduceMotion;
   }
 
   @override
@@ -98,7 +94,6 @@ class _PageStack extends State<AetherPageStack> {
   @override
   void dispose() {
     widget.controller?.removeListener(update);
-    depth.dispose();
     super.dispose();
   }
 

@@ -56,17 +56,18 @@ class AetherDrawer extends StatefulWidget {
   State<AetherDrawer> createState() => _DrawerState();
 }
 
-class _DrawerState extends State<AetherDrawer> {
+class _DrawerState extends State<AetherDrawer>
+    with AetherMotionChannelsMixin<AetherDrawer> {
   final local = AetherOverlayController();
-  final _iconPop = AetherSpringController(
-    value: 1.0,
-    spec: AetherSpringSpec.withStiffnessAndDampingRatio(
+  late final _iconPop = spring(
+    1.0,
+    AetherSpringSpec.withStiffnessAndDampingRatio(
       stiffness: 620,
       dampingRatio: 0.56,
     ),
   );
-  final _pillExtent = AetherTimedScalar(36.0);
-  final _pillOpacity = AetherTimedScalar(0.55);
+  late final _pillExtent = timedScalar(36.0);
+  late final _pillOpacity = timedScalar(0.55);
   late double _extent = _isHorizontalEdge ? widget.height : widget.width;
   bool _resizeHover = false;
   bool _resizing = false;
@@ -83,15 +84,6 @@ class _DrawerState extends State<AetherDrawer> {
   };
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduced = AetherTheme.motionOf(context).reduceMotion;
-    _iconPop.reduceMotion = reduced;
-    _pillExtent.reduceMotion = reduced;
-    _pillOpacity.reduceMotion = reduced;
-  }
-
-  @override
   void didUpdateWidget(AetherDrawer old) {
     super.didUpdateWidget(old);
     if (old.width != widget.width && !_isHorizontalEdge) {
@@ -99,14 +91,6 @@ class _DrawerState extends State<AetherDrawer> {
     } else if (old.height != widget.height && _isHorizontalEdge) {
       _extent = widget.height;
     }
-  }
-
-  @override
-  void dispose() {
-    _iconPop.dispose();
-    _pillExtent.dispose();
-    _pillOpacity.dispose();
-    super.dispose();
   }
 
   void _syncPill() {
@@ -733,10 +717,11 @@ class AetherSidePanel extends StatefulWidget {
   State<AetherSidePanel> createState() => _SidePanelState();
 }
 
-class _SidePanelState extends State<AetherSidePanel> {
-  late final _spring = AetherSpringController(
-    value: widget.open ? 1.0 : 0.0,
-    spec: AetherMotionTokens.sheetSmooth,
+class _SidePanelState extends State<AetherSidePanel>
+    with AetherMotionChannelsMixin<AetherSidePanel> {
+  late final _spring = spring(
+    widget.open ? 1.0 : 0.0,
+    AetherMotionTokens.sheetSmooth,
   );
   late double _currentWidth = widget.resizable
       ? widget.width.clamp(widget.minWidth, widget.maxWidth)
@@ -773,10 +758,9 @@ class _SidePanelState extends State<AetherSidePanel> {
 
   @override
   void didChangeDependencies() {
-    super.didChangeDependencies();
     _deferSync = true;
     try {
-      _spring.reduceMotion = AetherTheme.motionOf(context).reduceMotion;
+      super.didChangeDependencies();
     } finally {
       _deferSync = false;
     }
@@ -809,9 +793,7 @@ class _SidePanelState extends State<AetherSidePanel> {
 
   @override
   void dispose() {
-    _spring
-      ..removeListener(_onTick)
-      ..dispose();
+    _spring.removeListener(_onTick);
     super.dispose();
   }
 
@@ -1166,16 +1148,14 @@ class AetherSplitView extends StatefulWidget {
   State<AetherSplitView> createState() => _SplitState();
 }
 
-class _SplitState extends State<AetherSplitView> {
+class _SplitState extends State<AetherSplitView>
+    with AetherMotionChannelsMixin<AetherSplitView> {
   List<double>? ratios;
   late List<AetherSpringController> _visibility;
 
   List<AetherSpringController> _createVisibility() => [
     for (final p in widget.panes)
-      AetherSpringController(
-        value: p.visible ? 1.0 : 0.0,
-        spec: AetherMotionTokens.sheetSmooth,
-      ),
+      spring(p.visible ? 1.0 : 0.0, AetherMotionTokens.sheetSmooth),
   ];
 
   @override
@@ -1185,26 +1165,13 @@ class _SplitState extends State<AetherSplitView> {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduced = AetherTheme.motionOf(context).reduceMotion;
-    for (final c in _visibility) {
-      c.reduceMotion = reduced;
-    }
-  }
-
-  @override
   void didUpdateWidget(AetherSplitView old) {
     super.didUpdateWidget(old);
     if (widget.axis != old.axis || widget.panes.length != old.panes.length) {
       for (final c in _visibility) {
-        c.dispose();
+        unregisterSpring(c);
       }
       _visibility = _createVisibility();
-      final reduced = AetherTheme.motionOf(context).reduceMotion;
-      for (final c in _visibility) {
-        c.reduceMotion = reduced;
-      }
       ratios = null;
     } else {
       for (var i = 0; i < widget.panes.length; i++) {
@@ -1213,14 +1180,6 @@ class _SplitState extends State<AetherSplitView> {
         }
       }
     }
-  }
-
-  @override
-  void dispose() {
-    for (final c in _visibility) {
-      c.dispose();
-    }
-    super.dispose();
   }
 
   // Redistribute residual space among panes that have not reached a limit.
@@ -1502,15 +1461,16 @@ class _SplitHandle extends StatefulWidget {
   State<_SplitHandle> createState() => _SplitHandleState();
 }
 
-class _SplitHandleState extends State<_SplitHandle> {
-  final _railThickness = AetherTimedScalar(1.0);
-  final _railOpacity = AetherTimedScalar(0.80);
-  final _railColor = AetherTimedColor(Colors.transparent);
-  final _haloOpacity = AetherTimedScalar(0.0);
-  final _gripLength = AetherTimedScalar(28.0);
-  final _gripThickness = AetherTimedScalar(4.0);
-  final _gripOpacity = AetherTimedScalar(0.70);
-  final _gripColor = AetherTimedColor(Colors.transparent);
+class _SplitHandleState extends State<_SplitHandle>
+    with AetherMotionChannelsMixin<_SplitHandle> {
+  late final _railThickness = timedScalar(1.0);
+  late final _railOpacity = timedScalar(0.80);
+  late final _railColor = timedColor(Colors.transparent);
+  late final _haloOpacity = timedScalar(0.0);
+  late final _gripLength = timedScalar(28.0);
+  late final _gripThickness = timedScalar(4.0);
+  late final _gripOpacity = timedScalar(0.70);
+  late final _gripColor = timedColor(Colors.transparent);
   bool _hovered = false;
   bool _pressed = false;
   bool _primed = false;
@@ -1589,19 +1549,6 @@ class _SplitHandleState extends State<_SplitHandle> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduced = AetherTheme.motionOf(context).reduceMotion;
-    for (final s in [
-      _railThickness,
-      _railOpacity,
-      _haloOpacity,
-      _gripLength,
-      _gripThickness,
-      _gripOpacity,
-    ]) {
-      s.reduceMotion = reduced;
-    }
-    _railColor.reduceMotion = reduced;
-    _gripColor.reduceMotion = reduced;
     _sync(context, snap: !_primed);
   }
 
@@ -1609,19 +1556,6 @@ class _SplitHandleState extends State<_SplitHandle> {
   void didUpdateWidget(_SplitHandle old) {
     super.didUpdateWidget(old);
     if (old.tone != widget.tone) _sync(context);
-  }
-
-  @override
-  void dispose() {
-    _railThickness.dispose();
-    _railOpacity.dispose();
-    _railColor.dispose();
-    _haloOpacity.dispose();
-    _gripLength.dispose();
-    _gripThickness.dispose();
-    _gripOpacity.dispose();
-    _gripColor.dispose();
-    super.dispose();
   }
 
   @override

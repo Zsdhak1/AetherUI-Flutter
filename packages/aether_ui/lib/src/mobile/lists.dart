@@ -45,8 +45,9 @@ class AetherSwipeListItem extends StatefulWidget {
   State<AetherSwipeListItem> createState() => _Swipe();
 }
 
-class _Swipe extends State<AetherSwipeListItem> {
-  final x = _spring();
+class _Swipe extends State<AetherSwipeListItem>
+    with AetherMotionChannelsMixin<AetherSwipeListItem> {
+  late final x = spring(0, AetherSpringSpec.sheetSmooth);
   double raw = 0, _restOffset = 0;
   bool armed = false,
       _fullArmed = false,
@@ -216,15 +217,8 @@ class _Swipe extends State<AetherSwipeListItem> {
   }
 
   @override
-  void dispose() {
-    x.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final colors = AetherTheme.colorsOf(context);
-    x.reduceMotion = AetherTheme.motionOf(context).reduceMotion;
     final showOverflow = widget.showActionsButton && _hasAnyActions;
     return ClipRect(
       child: GestureDetector(
@@ -393,16 +387,11 @@ class AetherPullToRefresh extends StatefulWidget {
   State<AetherPullToRefresh> createState() => _Refresh();
 }
 
-class _Refresh extends State<AetherPullToRefresh> {
-  final y = _spring();
-  late final _pillY = AetherSpringController(
-    value: -44.0,
-    spec: _mobileSpec(520, 0.78),
-  );
-  late final _pillScale = AetherSpringController(
-    value: 0.65,
-    spec: AetherSpringSpec.popoverSnappy,
-  );
+class _Refresh extends State<AetherPullToRefresh>
+    with AetherMotionChannelsMixin<AetherPullToRefresh> {
+  late final y = spring(0, AetherSpringSpec.sheetSmooth);
+  late final _pillY = spring(-44.0, _mobileSpec(520, 0.78));
+  late final _pillScale = spring(0.65, AetherSpringSpec.popoverSnappy);
   bool refreshing = false,
       active = false,
       _armed = false,
@@ -488,22 +477,10 @@ class _Refresh extends State<AetherPullToRefresh> {
   }
 
   @override
-  void dispose() {
-    y.dispose();
-    _pillY.dispose();
-    _pillScale.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final colors = AetherTheme.colorsOf(context);
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
     final highContrast = AetherTheme.contrastOf(context) >= 0.8;
     final hairline = AetherTheme.hairlineOf(context);
-    y.reduceMotion = reduce;
-    _pillY.reduceMotion = reduce;
-    _pillScale.reduceMotion = reduce;
     return AetherViewportActivity(
       margin: 0,
       onChanged: (v) {

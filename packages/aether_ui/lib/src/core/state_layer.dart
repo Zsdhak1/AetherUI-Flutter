@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../motion/controller.dart';
+import '../motion/motion_channels_mixin.dart';
 import '../theme/theme.dart';
 
 class AetherStateLayer extends StatefulWidget {
@@ -28,7 +29,8 @@ class AetherStateLayer extends StatefulWidget {
   State<AetherStateLayer> createState() => _StateLayerState();
 }
 
-class _StateLayerState extends State<AetherStateLayer> {
+class _StateLayerState extends State<AetherStateLayer>
+    with AetherMotionChannelsMixin<AetherStateLayer> {
   AetherSpringController? _opacity;
 
   @override
@@ -44,10 +46,8 @@ class _StateLayerState extends State<AetherStateLayer> {
         : hover || widget.selected
         ? .08
         : 0.0;
-    final opacity = _opacity ??= AetherSpringController(value: target);
-    opacity
-      ..reduceMotion = AetherTheme.motionOf(context).reduceMotion
-      ..animateTo(target);
+    final opacity = _opacity ??= spring(target);
+    opacity.animateTo(target);
     return CustomPaint(
       size: Size.infinite,
       foregroundPainter: _LayerPaint(
@@ -59,12 +59,6 @@ class _StateLayerState extends State<AetherStateLayer> {
       ),
       child: widget.child,
     );
-  }
-
-  @override
-  void dispose() {
-    _opacity?.dispose();
-    super.dispose();
   }
 }
 

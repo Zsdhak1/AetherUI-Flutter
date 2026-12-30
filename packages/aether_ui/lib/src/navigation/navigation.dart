@@ -10,6 +10,7 @@ import '../../aether_ui.dart';
 import '../../surface_lab.dart';
 import '../core/motion_effects.dart';
 import '../interaction/interactive_surface.dart';
+import '../motion/motion_channels_mixin.dart';
 
 part 'strip.dart';
 part 'destinations.dart';

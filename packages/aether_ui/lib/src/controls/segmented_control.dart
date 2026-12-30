@@ -61,10 +61,10 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
       widget.onChanged != null && widget.segments.any((s) => s.enabled);
   late final position = spring(selected.toDouble()), lift = spring();
   late final dragDepth = spring();
-  final _tintOpacity = AetherTimedScalar(0);
-  final _glowOpacity = AetherTimedScalar(0);
-  final _topSpecularOpacity = AetherTimedScalar(.85);
-  final _capsuleBorderColor = AetherTimedColor(Colors.transparent);
+  late final _tintOpacity = timedScalar(0);
+  late final _glowOpacity = timedScalar(0);
+  late final _topSpecularOpacity = timedScalar(.85);
+  late final _capsuleBorderColor = timedColor(Colors.transparent);
   final List<AetherTimedScalar> _dividerOpacities = [];
   late final flexY = spring();
   int pressed = -1, preview = -1, _hoveredSeg = -1;
@@ -87,16 +87,14 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
   void _syncDividerCount() {
     final target = math.max(0, widget.segments.length - 1);
     while (_dividerOpacities.length > target) {
-      _dividerOpacities.removeLast().dispose();
+      unregisterTimedScalar(_dividerOpacities.removeLast());
     }
     while (_dividerOpacities.length < target) {
       final idx = _dividerOpacities.length;
       final hidden =
           (position.value - idx).abs() < .72 ||
           (position.value - (idx + 1)).abs() < .72;
-      _dividerOpacities.add(
-        AetherTimedScalar(hidden ? 0.0 : .75)..reduceMotion = reduced,
-      );
+      _dividerOpacities.add(timedScalar(hidden ? 0.0 : .75));
     }
   }
 
@@ -162,19 +160,14 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
     feel = reduced ? null : depth;
     mag.configure(
       reduceMotion: reduced,
+      tickerEnabled: tickersEnabled,
       hoverSuppressed: suppressed,
       depth: feel,
     );
     hover
       ..hoverSuppressed = suppressed
-      ..reduceMotion = reduced;
-    _tintOpacity.reduceMotion = reduced;
-    _glowOpacity.reduceMotion = reduced;
-    _topSpecularOpacity.reduceMotion = reduced;
-    _capsuleBorderColor.reduceMotion = reduced;
-    for (final d in _dividerOpacities) {
-      d.reduceMotion = reduced;
-    }
+      ..reduceMotion = reduced
+      ..tickerEnabled = tickersEnabled;
     if (suppressed) {
       pointer = null;
       _glowOpacity.snapTo(0);
@@ -214,13 +207,6 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
   void dispose() {
     position.removeListener(_updateDividers);
     hover.removeListener(_updateDividers);
-    for (final d in _dividerOpacities) {
-      d.dispose();
-    }
-    _tintOpacity.dispose();
-    _glowOpacity.dispose();
-    _topSpecularOpacity.dispose();
-    _capsuleBorderColor.dispose();
     detent.reset();
     owned.dispose();
     hover.dispose();

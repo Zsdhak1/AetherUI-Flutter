@@ -467,25 +467,11 @@ class _FabState extends State<_FabBody>
       width = spring(
         widget.expanded && (widget.label?.isNotEmpty ?? false) ? 1 : 0,
       );
-  final _bg = AetherTimedColor(Colors.transparent);
-  final _radius = AetherTimedScalar(0);
+  late final _bg = timedColor(Colors.transparent);
+  late final _radius = timedScalar(0);
   bool _primed = false;
 
   BorderRadius _resolveRadius() => BorderRadius.circular(_radius.value);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _bg.reduceMotion = reduced;
-    _radius.reduceMotion = reduced;
-  }
-
-  @override
-  void dispose() {
-    _bg.dispose();
-    _radius.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -678,7 +664,7 @@ class _DialState extends State<AetherFabMenu>
   final _overlay = OverlayPortalController();
   final _link = LayerLink();
   late final _open = spring(0);
-  final _rotation = AetherTimedScalar(0);
+  late final _rotation = timedScalar(0);
   bool _expanded = false;
 
   @override
@@ -709,15 +695,8 @@ class _DialState extends State<AetherFabMenu>
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _rotation.reduceMotion = reduced;
-  }
-
-  @override
   void dispose() {
     _open.removeListener(_syncOverlay);
-    _rotation.dispose();
     super.dispose();
   }
 

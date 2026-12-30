@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../aether_ui.dart';
 import '../../surface_lab.dart';
 import '../interaction/interactive_surface.dart';
+import '../motion/motion_channels_mixin.dart';
 
 part 'sheets.dart';
 part 'pages.dart';
@@ -15,8 +16,6 @@ part 'lists.dart';
 part 'carousel.dart';
 part 'zoom.dart';
 
-AetherSpringController _spring([double value = 0]) =>
-    AetherSpringController(value: value, spec: AetherSpringSpec.sheetSmooth);
 void _tick([AetherHapticStyle style = AetherHapticStyle.selection]) =>
     unawaited(AetherHaptics.shared.trigger(style));
 

@@ -196,9 +196,6 @@ class _FieldState extends State<AetherTextField>
   @override
   void dispose() {
     _watch(widget.controller, false);
-    _bgColor?.dispose();
-    _borderColor?.dispose();
-    _leadingColor?.dispose();
     owned.dispose();
     _focusOwner.dispose();
     shakeTime.dispose();
@@ -312,34 +309,26 @@ class _FieldState extends State<AetherTextField>
                     : focused
                     ? accent
                     : c.onSurfaceVariant;
-                final bgColor = _bgColor ??= AetherTimedColor(bg);
-                final borderColor = _borderColor ??= AetherTimedColor(
-                  targetBorder,
-                );
-                final leadingColor = _leadingColor ??= AetherTimedColor(
+                final bgColor = _bgColor ??= timedColor(bg);
+                final borderColor = _borderColor ??= timedColor(targetBorder);
+                final leadingColor = _leadingColor ??= timedColor(
                   targetLeading,
                 );
-                bgColor
-                  ..reduceMotion = reduced
-                  ..animateTo(
-                    bg,
-                    duration: const Duration(milliseconds: 120),
-                    curve: Curves.easeOutCubic,
-                  );
-                borderColor
-                  ..reduceMotion = reduced
-                  ..animateTo(
-                    targetBorder,
-                    duration: const Duration(milliseconds: 120),
-                    curve: Curves.easeOutCubic,
-                  );
-                leadingColor
-                  ..reduceMotion = reduced
-                  ..animateTo(
-                    targetLeading,
-                    duration: const Duration(milliseconds: 120),
-                    curve: Curves.easeOutCubic,
-                  );
+                bgColor.animateTo(
+                  bg,
+                  duration: const Duration(milliseconds: 120),
+                  curve: Curves.easeOutCubic,
+                );
+                borderColor.animateTo(
+                  targetBorder,
+                  duration: const Duration(milliseconds: 120),
+                  curve: Curves.easeOutCubic,
+                );
+                leadingColor.animateTo(
+                  targetLeading,
+                  duration: const Duration(milliseconds: 120),
+                  curve: Curves.easeOutCubic,
+                );
                 final clear =
                     w.enabled &&
                     w.clearable &&

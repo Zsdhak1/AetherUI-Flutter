@@ -84,8 +84,8 @@ class _SliderState extends State<AetherSlider>
       bubble = spring(
         widget.alwaysShowBubble && enabled && widget.showValueBubble ? 1 : 0,
       );
-  final _haloOpacity = AetherTimedScalar(0);
-  final _focusOpacity = AetherTimedScalar(0);
+  late final _haloOpacity = timedScalar(0);
+  late final _focusOpacity = timedScalar(0);
   bool _visualPrimed = false;
   bool down = false, hover = false, focused = false;
   Duration? lastTap;
@@ -242,17 +242,8 @@ class _SliderState extends State<AetherSlider>
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _haloOpacity.reduceMotion = reduced;
-    _focusOpacity.reduceMotion = reduced;
-  }
-
-  @override
   void dispose() {
     detent.reset();
-    _haloOpacity.dispose();
-    _focusOpacity.dispose();
     owned.dispose();
     super.dispose();
   }

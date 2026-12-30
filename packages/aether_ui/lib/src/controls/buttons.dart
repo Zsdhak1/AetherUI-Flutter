@@ -1367,7 +1367,8 @@ class _ToggleGroupState extends State<AetherToggleGroup> {
     super.didChangeDependencies();
     _hover
       ..hoverSuppressed = AetherTheme.modalityOf(context).hoverSuppressed
-      ..reduceMotion = AetherTheme.motionOf(context).reduceMotion;
+      ..reduceMotion = AetherTheme.motionOf(context).reduceMotion
+      ..tickerEnabled = TickerMode.valuesOf(context).enabled;
   }
 
   @override

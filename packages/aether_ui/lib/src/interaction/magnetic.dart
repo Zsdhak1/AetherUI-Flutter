@@ -95,7 +95,11 @@ class AetherMagneticController extends ChangeNotifier {
   Offset _normal = Offset.zero;
   Offset _localPos = Offset.zero;
   Offset get localPosition => _localPos;
-  bool _inside = false, _pressed = false, _reduce = false, _suppressed = false;
+  bool _inside = false,
+      _pressed = false,
+      _reduce = false,
+      _suppressed = false,
+      _tickerEnabled = true;
   bool get pressed => _pressed;
   set pressed(bool value) {
     if (value != _pressed) {
@@ -104,22 +108,37 @@ class AetherMagneticController extends ChangeNotifier {
     }
   }
 
+  bool get tickerEnabled => _tickerEnabled;
+  set tickerEnabled(bool value) {
+    if (_tickerEnabled == value) return;
+    _tickerEnabled = value;
+    _x.tickerEnabled = _y.tickerEnabled = value;
+  }
+
   AetherDepth? _depth;
   void configure({
     required bool reduceMotion,
     required bool hoverSuppressed,
     AetherDepth? depth,
+    bool tickerEnabled = true,
   }) {
     if (_reduce == reduceMotion &&
         _suppressed == hoverSuppressed &&
-        _depth == depth) {
+        _depth == depth &&
+        _tickerEnabled == tickerEnabled) {
       return;
     }
     _depth = depth;
     _reduce = reduceMotion;
     _suppressed = hoverSuppressed;
+    _tickerEnabled = tickerEnabled;
     if (_reduce || _suppressed) _inside = false;
-    _x.reduceMotion = _y.reduceMotion = _reduce;
+    _x
+      ..reduceMotion = _reduce
+      ..tickerEnabled = _tickerEnabled;
+    _y
+      ..reduceMotion = _reduce
+      ..tickerEnabled = _tickerEnabled;
     _sync();
   }
 
@@ -276,6 +295,7 @@ class _MagneticState extends State<AetherMagneticRegion> {
             !AetherTheme.performanceOf(context).decorativeMotionEnabled,
         hoverSuppressed:
             AetherTheme.modalityOf(context).hoverSuppressed || !widget.enabled,
+        tickerEnabled: TickerMode.valuesOf(context).enabled,
       )
       ..pressed = widget.pressed ?? _down;
     return MouseRegion(
