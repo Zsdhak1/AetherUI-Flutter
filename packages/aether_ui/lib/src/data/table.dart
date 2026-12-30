@@ -464,9 +464,20 @@ class _Table<T> extends State<AetherDataTable<T>> {
                                               final c = columns[ci];
                                               setState(
                                                 () => widths[c.id] = math.max(
-                                                  72,
+                                                  _kMinColumnWidth,
                                                   width(c) + dx,
                                                 ),
+                                              );
+                                              widget.onResize?.call(
+                                                c.id,
+                                                width(c),
+                                              );
+                                            },
+                                            onResizeToMin: () {
+                                              final c = columns[ci];
+                                              setState(
+                                                () => widths[c.id] =
+                                                    _kMinColumnWidth,
                                               );
                                               widget.onResize?.call(
                                                 c.id,
@@ -750,6 +761,7 @@ class _HeaderCell<T> extends StatefulWidget {
     required this.onDragChanged,
     required this.onReorderTo,
     required this.onResizeDelta,
+    required this.onResizeToMin,
     required this.onResizeReset,
   });
   final AetherDataColumn<T> column;
@@ -762,6 +774,7 @@ class _HeaderCell<T> extends StatefulWidget {
   final ValueChanged<String?> onDragChanged;
   final void Function(String fromId, String toId) onReorderTo;
   final ValueChanged<double> onResizeDelta;
+  final VoidCallback onResizeToMin;
   final VoidCallback onResizeReset;
   @override
   State<_HeaderCell<T>> createState() => _HeaderCellState<T>();
@@ -911,7 +924,10 @@ class _HeaderCellState<T> extends State<_HeaderCell<T>> {
             ),
             if (widget.showResize)
               _ResizeHandle(
+                columnLabel: c.label,
+                currentWidth: widget.width,
                 onDelta: widget.onResizeDelta,
+                onResizeToMin: widget.onResizeToMin,
                 onDoubleTap: widget.onResizeReset,
               ),
           ],
@@ -921,46 +937,82 @@ class _HeaderCellState<T> extends State<_HeaderCell<T>> {
   }
 }
 
+const double _kMinColumnWidth = 72.0;
+const double _kColumnResizeStep = 8.0;
+
 class _ResizeHandle extends StatefulWidget {
-  const _ResizeHandle({required this.onDelta, required this.onDoubleTap});
+  const _ResizeHandle({
+    required this.columnLabel,
+    required this.currentWidth,
+    required this.onDelta,
+    required this.onResizeToMin,
+    required this.onDoubleTap,
+  });
+  final String columnLabel;
+  final double currentWidth;
   final ValueChanged<double> onDelta;
+  final VoidCallback onResizeToMin;
   final VoidCallback onDoubleTap;
   @override
   State<_ResizeHandle> createState() => _ResizeHandleState();
 }
 
 class _ResizeHandleState extends State<_ResizeHandle> {
-  bool _hovered = false, _pressed = false;
+  bool _pressed = false;
   @override
   Widget build(BuildContext context) {
     final colors = AetherTheme.colorsOf(context);
     final hairline = AetherTheme.hairlineOf(context);
-    final active = _hovered || _pressed;
-    return AetherInteractiveSurface.hover(
-      cursor: SystemMouseCursors.resizeColumn,
-      onHoverChanged: (hovered) {
-        if (_hovered != hovered) setState(() => _hovered = hovered);
-      },
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onDoubleTap: widget.onDoubleTap,
-        onHorizontalDragStart: (_) => setState(() => _pressed = true),
-        onHorizontalDragUpdate: (d) => widget.onDelta(d.delta.dx),
-        onHorizontalDragEnd: (_) => setState(() => _pressed = false),
-        onHorizontalDragCancel: () => setState(() => _pressed = false),
-        child: SizedBox(
-          width: 10,
-          child: Opacity(
-            opacity: active ? 1.0 : 0.7,
-            child: VerticalDivider(
+    final canDecrease = widget.currentWidth > _kMinColumnWidth;
+    final currentPx = widget.currentWidth.round();
+    final increasedPx = (widget.currentWidth + _kColumnResizeStep).round();
+    final decreasedPx = math
+        .max(_kMinColumnWidth, widget.currentWidth - _kColumnResizeStep)
+        .round();
+    return AetherTouchHitArea(
+      minHitSize: 24,
+      child: AetherAdjustable(
+        axis: Axis.horizontal,
+        coarseMultiplier: 4.0,
+        cursor: SystemMouseCursors.resizeColumn,
+        focusRingBorderRadius: BorderRadius.circular(4),
+        semanticLabel: 'Resize ${widget.columnLabel} column',
+        semanticValue: '$currentPx px',
+        increasedValue: '$increasedPx px',
+        decreasedValue: canDecrease ? '$decreasedPx px' : null,
+        onStep: (steps) => widget.onDelta(steps * _kColumnResizeStep),
+        onHome: widget.onResizeToMin,
+        onEnd: widget.onDoubleTap,
+        onActivate: widget.onDoubleTap,
+        onIncrease: () => widget.onDelta(_kColumnResizeStep),
+        onDecrease: canDecrease
+            ? () => widget.onDelta(-_kColumnResizeStep)
+            : null,
+        builder: (context, hovered, focused) {
+          final active = hovered || _pressed || focused;
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onDoubleTap: widget.onDoubleTap,
+            onHorizontalDragStart: (_) => setState(() => _pressed = true),
+            onHorizontalDragUpdate: (d) => widget.onDelta(d.delta.dx),
+            onHorizontalDragEnd: (_) => setState(() => _pressed = false),
+            onHorizontalDragCancel: () => setState(() => _pressed = false),
+            child: SizedBox(
               width: 10,
-              thickness: active ? 2 : hairline,
-              indent: active ? 4 : 7,
-              endIndent: active ? 4 : 7,
-              color: active ? colors.primary : colors.outlineVariant,
+              child: Opacity(
+                opacity: active ? 1.0 : 0.7,
+                child: VerticalDivider(
+                  width: 10,
+                  thickness: active ? 2 : hairline,
+                  indent: active ? 4 : 7,
+                  endIndent: active ? 4 : 7,
+                  color: active ? colors.primary : colors.outlineVariant,
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

@@ -332,24 +332,20 @@ class AetherPageIndicator extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < count; i++)
-            Semantics(
-              button: interactive,
-              selected: selected == i,
-              label: 'Page ${i + 1} of $count',
-              child: _Dot(
-                selected: i == selected,
-                axis: axis,
-                interactive: interactive,
-                dotSize: dotSize,
-                activeDotWidth: activeDotWidth,
-                spacing: spacing,
-                onTap: interactive
-                    ? () {
-                        if (c != null) _go(c, i, reduceMotion: reduce);
-                        onChanged?.call(i);
-                      }
-                    : null,
-              ),
+            _Dot(
+              selected: i == selected,
+              axis: axis,
+              interactive: interactive,
+              dotSize: dotSize,
+              activeDotWidth: activeDotWidth,
+              spacing: spacing,
+              semanticLabel: 'Page ${i + 1} of $count',
+              onTap: interactive
+                  ? () {
+                      if (c != null) _go(c, i, reduceMotion: reduce);
+                      onChanged?.call(i);
+                    }
+                  : null,
             ),
         ],
       );
@@ -391,11 +387,13 @@ class _Dot extends StatefulWidget {
     required this.dotSize,
     required this.activeDotWidth,
     required this.spacing,
+    required this.semanticLabel,
     this.onTap,
   });
   final bool selected, interactive;
   final Axis axis;
   final double dotSize, activeDotWidth, spacing;
+  final String semanticLabel;
   final VoidCallback? onTap;
   @override
   State<_Dot> createState() => _DotState();
@@ -407,7 +405,6 @@ class _DotState extends State<_Dot> with SingleTickerProviderStateMixin {
     duration: const Duration(milliseconds: 180),
     value: widget.selected ? 1.0 : 0.0,
   );
-  bool _hovered = false, _pressed = false;
 
   @override
   void didUpdateWidget(_Dot old) {
@@ -440,64 +437,56 @@ class _DotState extends State<_Dot> with SingleTickerProviderStateMixin {
     final reduce = AetherTheme.motionOf(context).reduceMotion;
     final horizontal = widget.axis == Axis.horizontal;
     final targetColor = widget.selected ? c.primary : c.outlineVariant;
-    return MouseRegion(
-      cursor: widget.interactive
-          ? SystemMouseCursors.click
-          : SystemMouseCursors.basic,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() {
-        _hovered = false;
-        _pressed = false;
-      }),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: widget.interactive
-            ? (_) => setState(() => _pressed = true)
-            : null,
-        onTapUp: widget.interactive
-            ? (_) => setState(() => _pressed = false)
-            : null,
-        onTapCancel: widget.interactive
-            ? () => setState(() => _pressed = false)
-            : null,
-        onTap: widget.onTap,
-        child: SizedBox.square(
-          dimension: 36,
-          child: Center(
-            child: _MobileTimedStateLayer(
-              hovered: widget.interactive && _hovered,
-              pressed: widget.interactive && _pressed,
-              color: c.primary,
-              borderRadius: BorderRadius.circular(18),
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: AnimatedBuilder(
-                  animation: _size,
-                  builder: (_, _) {
-                    final dim =
-                        widget.dotSize +
-                        (widget.activeDotWidth - widget.dotSize) * _size.value;
-                    return TweenAnimationBuilder<Color?>(
-                      tween: ColorTween(end: targetColor),
-                      duration: reduce
-                          ? Duration.zero
-                          : const Duration(milliseconds: 160),
-                      curve: Curves.easeOutCubic,
-                      builder: (_, color, _) => Container(
-                        width: horizontal ? dim : widget.dotSize,
-                        height: horizontal ? widget.dotSize : dim,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(
-                            widget.dotSize * 0.5,
-                          ),
-                          color: color,
-                        ),
-                      ),
-                    );
-                  },
-                ),
+    final dotPill = Padding(
+      padding: const EdgeInsets.all(4),
+      child: AnimatedBuilder(
+        animation: _size,
+        builder: (_, _) {
+          final dim =
+              widget.dotSize +
+              (widget.activeDotWidth - widget.dotSize) * _size.value;
+          return TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: targetColor),
+            duration: reduce
+                ? Duration.zero
+                : const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            builder: (_, color, _) => Container(
+              width: horizontal ? dim : widget.dotSize,
+              height: horizontal ? widget.dotSize : dim,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(widget.dotSize * 0.5),
+                color: color,
               ),
             ),
+          );
+        },
+      ),
+    );
+    if (!widget.interactive) {
+      return Semantics(
+        selected: widget.selected,
+        label: widget.semanticLabel,
+        child: SizedBox.square(dimension: 36, child: Center(child: dotPill)),
+      );
+    }
+    return AetherInteractive(
+      onTap: widget.onTap,
+      semanticLabel: widget.semanticLabel,
+      button: true,
+      selected: widget.selected,
+      cursor: SystemMouseCursors.click,
+      borderRadius: BorderRadius.circular(18),
+      showStateLayer: false,
+      builder: (context, hovered, pressed, focused) => SizedBox.square(
+        dimension: 36,
+        child: Center(
+          child: _MobileTimedStateLayer(
+            hovered: hovered,
+            pressed: pressed,
+            color: c.primary,
+            borderRadius: BorderRadius.circular(18),
+            child: dotPill,
           ),
         ),
       ),
