@@ -1339,7 +1339,7 @@ class _SplitState extends State<AetherSplitView> {
               }
             }
 
-            void resize(int leftIdx, int rightIdx, DragUpdateDetails d) {
+            void resizeBy(int leftIdx, int rightIdx, double rawDelta) {
               if (p[leftIdx] < 0.999 || p[rightIdx] < 0.999) return;
               final a = panes[leftIdx], b = panes[rightIdx];
               final min = math.max(
@@ -1351,10 +1351,8 @@ class _SplitState extends State<AetherSplitView> {
                 actual[rightIdx] - b.minExtent,
               );
               if (min > max || usableSpan <= 0) return;
-              final delta = (horizontal ? d.delta.dx : d.delta.dy).clamp(
-                min,
-                max,
-              );
+              final delta = rawDelta.clamp(min, max);
+              if (delta == 0) return;
               final next = List<double>.from(weights);
               final baseSum = active.fold(0.0, (s, i) => s + weights[i]);
               final nextTotal = usableSpan > 0 && baseSum > 0
@@ -1442,6 +1440,40 @@ class _SplitState extends State<AetherSplitView> {
                     rightIdx >= 0 &&
                     p[leftIdx] >= 0.999 &&
                     p[rightIdx] >= 0.999;
+                final double minDelta = canDrag
+                    ? math.max(
+                        panes[leftIdx].minExtent - actual[leftIdx],
+                        actual[rightIdx] - panes[rightIdx].maxExtent,
+                      )
+                    : 0.0;
+                final double maxDelta = canDrag
+                    ? math.min(
+                        panes[leftIdx].maxExtent - actual[leftIdx],
+                        actual[rightIdx] - panes[rightIdx].minExtent,
+                      )
+                    : 0.0;
+                final double pairSpan = canDrag
+                    ? actual[leftIdx] + actual[rightIdx]
+                    : 0.0;
+                final int pct = pairSpan > 0
+                    ? (actual[leftIdx] / pairSpan * 100).round().clamp(0, 100)
+                    : 0;
+                final bool canIncrease = canDrag && maxDelta > 0.001;
+                final bool canDecrease = canDrag && minDelta < -0.001;
+                final String? increasedVal = canIncrease && pairSpan > 0
+                    ? '${((actual[leftIdx] + math.min(_kSplitResizeStep, maxDelta)) / pairSpan * 100).round().clamp(0, 100)}%'
+                    : null;
+                final String? decreasedVal = canDecrease && pairSpan > 0
+                    ? '${((actual[leftIdx] + math.max(-_kSplitResizeStep, minDelta)) / pairSpan * 100).round().clamp(0, 100)}%'
+                    : null;
+                void resetSplit() {
+                  if (widget.onHandleDoubleTap != null) {
+                    widget.onHandleDoubleTap!();
+                  } else {
+                    setState(() => ratios = null);
+                  }
+                }
+
                 children.add(
                   _SplitHandle(
                     horizontal: horizontal,
@@ -1452,15 +1484,36 @@ class _SplitState extends State<AetherSplitView> {
                     showGripPill: widget.showGripPill,
                     showHairline: widget.showHairline,
                     tone: widget.tone,
-                    onDoubleTap: () {
-                      if (widget.onHandleDoubleTap != null) {
-                        widget.onHandleDoubleTap!();
-                      } else {
-                        setState(() => ratios = null);
-                      }
-                    },
+                    semanticLabel: 'Resize split pane',
+                    semanticValue: '$pct%',
+                    increasedValue: increasedVal,
+                    decreasedValue: decreasedVal,
+                    onDoubleTap: resetSplit,
                     onDragUpdate: canDrag
-                        ? (d) => resize(leftIdx, rightIdx, d)
+                        ? (d) => resizeBy(
+                            leftIdx,
+                            rightIdx,
+                            horizontal ? d.delta.dx : d.delta.dy,
+                          )
+                        : null,
+                    onStep: canDrag
+                        ? (steps) => resizeBy(
+                            leftIdx,
+                            rightIdx,
+                            steps * _kSplitResizeStep,
+                          )
+                        : null,
+                    onHome: canDrag && minDelta <= maxDelta
+                        ? () => resizeBy(leftIdx, rightIdx, minDelta)
+                        : null,
+                    onEnd: canDrag && minDelta <= maxDelta
+                        ? () => resizeBy(leftIdx, rightIdx, maxDelta)
+                        : null,
+                    onIncrease: canIncrease
+                        ? () => resizeBy(leftIdx, rightIdx, _kSplitResizeStep)
+                        : null,
+                    onDecrease: canDecrease
+                        ? () => resizeBy(leftIdx, rightIdx, -_kSplitResizeStep)
                         : null,
                   ),
                 );
@@ -1479,6 +1532,8 @@ class _SplitState extends State<AetherSplitView> {
   }
 }
 
+const double _kSplitResizeStep = 16.0;
+
 class _SplitHandle extends StatefulWidget {
   const _SplitHandle({
     required this.horizontal,
@@ -1489,14 +1544,27 @@ class _SplitHandle extends StatefulWidget {
     required this.showGripPill,
     required this.showHairline,
     required this.tone,
+    required this.semanticLabel,
+    required this.semanticValue,
+    required this.increasedValue,
+    required this.decreasedValue,
     required this.onDoubleTap,
     required this.onDragUpdate,
+    required this.onStep,
+    required this.onHome,
+    required this.onEnd,
+    required this.onIncrease,
+    required this.onDecrease,
   });
   final bool horizontal, canDrag, showGripPill, showHairline;
   final double slotExtent, handleSize, opacityFactor;
   final AetherTone tone;
+  final String semanticLabel, semanticValue;
+  final String? increasedValue, decreasedValue;
   final VoidCallback onDoubleTap;
   final GestureDragUpdateCallback? onDragUpdate;
+  final ValueChanged<double>? onStep;
+  final VoidCallback? onHome, onEnd, onIncrease, onDecrease;
 
   @override
   State<_SplitHandle> createState() => _SplitHandleState();
@@ -1513,6 +1581,7 @@ class _SplitHandleState extends State<_SplitHandle> {
   final _gripColor = AetherTimedColor(Colors.transparent);
   bool _hovered = false;
   bool _pressed = false;
+  bool _focused = false;
   bool _primed = false;
 
   void _sync(BuildContext context, {bool snap = false}) {
@@ -1521,15 +1590,15 @@ class _SplitHandleState extends State<_SplitHandle> {
     final accent = widget.tone == AetherTone.neutral
         ? c.onSurface
         : widget.tone.resolve(c).base;
-    final active = _hovered || _pressed;
+    final active = _hovered || _pressed || _focused;
 
     final rThick = active ? 2.0 : hairline;
-    final rOp = _pressed ? 0.92 : (_hovered ? 0.50 : 0.80);
+    final rOp = _pressed ? 0.92 : ((_hovered || _focused) ? 0.50 : 0.80);
     final rCol = active ? accent : c.outlineVariant;
-    final hOp = _pressed ? 0.22 : (_hovered ? 0.12 : 0.0);
-    final gLen = _pressed ? 52.0 : (_hovered ? 40.0 : 28.0);
+    final hOp = _pressed ? 0.22 : ((_hovered || _focused) ? 0.12 : 0.0);
+    final gLen = _pressed ? 52.0 : ((_hovered || _focused) ? 40.0 : 28.0);
     final gThick = _pressed ? 5.0 : 4.0;
-    final gOp = _pressed ? 1.0 : (_hovered ? 0.95 : 0.70);
+    final gOp = _pressed ? 1.0 : ((_hovered || _focused) ? 0.95 : 0.70);
     final gCol = active ? accent : c.outline;
 
     if (snap || !_primed) {
@@ -1641,120 +1710,145 @@ class _SplitHandleState extends State<_SplitHandle> {
       _gripOpacity,
       _gripColor,
     ]);
-    return AetherInteractiveSurface.hover(
-      enabled: widget.canDrag,
-      cursor: widget.canDrag
-          ? (horizontal
-                ? SystemMouseCursors.resizeColumn
-                : SystemMouseCursors.resizeRow)
-          : MouseCursor.defer,
-      onHoverChanged: (hovered) {
-        _hovered = hovered;
-        _sync(context);
-      },
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        dragStartBehavior: DragStartBehavior.down,
-        onDoubleTap: widget.onDoubleTap,
-        onHorizontalDragStart: horizontal && widget.canDrag
-            ? (_) {
-                _pressed = true;
-                _sync(context);
-              }
-            : null,
-        onHorizontalDragEnd: horizontal && widget.canDrag
-            ? (_) {
-                _pressed = false;
-                _sync(context);
-              }
-            : null,
-        onHorizontalDragCancel: horizontal && widget.canDrag
-            ? () {
-                _pressed = false;
-                _sync(context);
-              }
-            : null,
-        onHorizontalDragUpdate: horizontal ? widget.onDragUpdate : null,
-        onVerticalDragStart: !horizontal && widget.canDrag
-            ? (_) {
-                _pressed = true;
-                _sync(context);
-              }
-            : null,
-        onVerticalDragEnd: !horizontal && widget.canDrag
-            ? (_) {
-                _pressed = false;
-                _sync(context);
-              }
-            : null,
-        onVerticalDragCancel: !horizontal && widget.canDrag
-            ? () {
-                _pressed = false;
-                _sync(context);
-              }
-            : null,
-        onVerticalDragUpdate: !horizontal ? widget.onDragUpdate : null,
-        child: SizedBox(
-          width: horizontal ? widget.slotExtent : null,
-          height: horizontal ? null : widget.slotExtent,
-          child: Opacity(
-            opacity: widget.opacityFactor,
-            child: LayoutBuilder(
-              builder: (_, box) {
-                final cross = horizontal ? box.maxHeight : box.maxWidth;
-                final showHalo = widget.showGripPill && cross >= 40;
-                final showGrip = widget.showGripPill && cross >= 36;
-                final haloThick = math.max(8.0, widget.handleSize - 2.0);
-                return ListenableBuilder(
-                  listenable: merged,
-                  builder: (_, _) => Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      if (widget.showHairline || _hovered || _pressed)
-                        Container(
-                          width: horizontal
-                              ? _railThickness.value
-                              : double.infinity,
-                          height: horizontal
-                              ? double.infinity
-                              : _railThickness.value,
-                          decoration: BoxDecoration(
-                            color: _railColor.value.withValues(
-                              alpha: _railColor.value.a * _railOpacity.value,
+    return AetherTouchHitArea(
+      minHitSize: 24,
+      child: AetherAdjustable(
+        enabled: widget.canDrag,
+        axis: horizontal ? Axis.horizontal : Axis.vertical,
+        invertVertical: !horizontal,
+        coarseMultiplier: 4.0,
+        cursor: widget.canDrag
+            ? (horizontal
+                  ? SystemMouseCursors.resizeColumn
+                  : SystemMouseCursors.resizeRow)
+            : MouseCursor.defer,
+        focusRingBorderRadius: BorderRadius.circular(4),
+        semanticLabel: widget.semanticLabel,
+        semanticValue: widget.semanticValue,
+        increasedValue: widget.increasedValue,
+        decreasedValue: widget.decreasedValue,
+        onStep: widget.onStep,
+        onHome: widget.onHome,
+        onEnd: widget.onEnd,
+        onActivate: widget.canDrag ? widget.onDoubleTap : null,
+        onIncrease: widget.onIncrease,
+        onDecrease: widget.onDecrease,
+        onHoverChange: (hovered) {
+          _hovered = hovered;
+          _sync(context);
+        },
+        onFocusChange: (focused) {
+          _focused = focused;
+          _sync(context);
+        },
+        builder: (context, _, _) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          dragStartBehavior: DragStartBehavior.down,
+          onDoubleTap: widget.onDoubleTap,
+          onHorizontalDragStart: horizontal && widget.canDrag
+              ? (_) {
+                  _pressed = true;
+                  _sync(context);
+                }
+              : null,
+          onHorizontalDragEnd: horizontal && widget.canDrag
+              ? (_) {
+                  _pressed = false;
+                  _sync(context);
+                }
+              : null,
+          onHorizontalDragCancel: horizontal && widget.canDrag
+              ? () {
+                  _pressed = false;
+                  _sync(context);
+                }
+              : null,
+          onHorizontalDragUpdate: horizontal ? widget.onDragUpdate : null,
+          onVerticalDragStart: !horizontal && widget.canDrag
+              ? (_) {
+                  _pressed = true;
+                  _sync(context);
+                }
+              : null,
+          onVerticalDragEnd: !horizontal && widget.canDrag
+              ? (_) {
+                  _pressed = false;
+                  _sync(context);
+                }
+              : null,
+          onVerticalDragCancel: !horizontal && widget.canDrag
+              ? () {
+                  _pressed = false;
+                  _sync(context);
+                }
+              : null,
+          onVerticalDragUpdate: !horizontal ? widget.onDragUpdate : null,
+          child: SizedBox(
+            width: horizontal ? widget.slotExtent : null,
+            height: horizontal ? null : widget.slotExtent,
+            child: Opacity(
+              opacity: widget.opacityFactor,
+              child: LayoutBuilder(
+                builder: (_, box) {
+                  final cross = horizontal ? box.maxHeight : box.maxWidth;
+                  final showHalo = widget.showGripPill && cross >= 40;
+                  final showGrip = widget.showGripPill && cross >= 36;
+                  final haloThick = math.max(8.0, widget.handleSize - 2.0);
+                  return ListenableBuilder(
+                    listenable: merged,
+                    builder: (_, _) => Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        if (widget.showHairline ||
+                            _hovered ||
+                            _pressed ||
+                            _focused)
+                          Container(
+                            width: horizontal
+                                ? _railThickness.value
+                                : double.infinity,
+                            height: horizontal
+                                ? double.infinity
+                                : _railThickness.value,
+                            decoration: BoxDecoration(
+                              color: _railColor.value.withValues(
+                                alpha: _railColor.value.a * _railOpacity.value,
+                              ),
+                              borderRadius: BorderRadius.circular(1),
                             ),
-                            borderRadius: BorderRadius.circular(1),
                           ),
-                        ),
-                      if (showHalo && _haloOpacity.value > 0.004)
-                        Container(
-                          width: horizontal ? haloThick : 48,
-                          height: horizontal ? 48 : haloThick,
-                          decoration: BoxDecoration(
-                            color: accent.withValues(
-                              alpha: accent.a * _haloOpacity.value,
+                        if (showHalo && _haloOpacity.value > 0.004)
+                          Container(
+                            width: horizontal ? haloThick : 48,
+                            height: horizontal ? 48 : haloThick,
+                            decoration: BoxDecoration(
+                              color: accent.withValues(
+                                alpha: accent.a * _haloOpacity.value,
+                              ),
+                              borderRadius: BorderRadius.circular(4),
                             ),
-                            borderRadius: BorderRadius.circular(4),
                           ),
-                        ),
-                      if (showGrip)
-                        Container(
-                          width: horizontal
-                              ? _gripThickness.value
-                              : _gripLength.value,
-                          height: horizontal
-                              ? _gripLength.value
-                              : _gripThickness.value,
-                          decoration: BoxDecoration(
-                            color: _gripColor.value.withValues(
-                              alpha: _gripColor.value.a * _gripOpacity.value,
+                        if (showGrip)
+                          Container(
+                            width: horizontal
+                                ? _gripThickness.value
+                                : _gripLength.value,
+                            height: horizontal
+                                ? _gripLength.value
+                                : _gripThickness.value,
+                            decoration: BoxDecoration(
+                              color: _gripColor.value.withValues(
+                                alpha: _gripColor.value.a * _gripOpacity.value,
+                              ),
+                              borderRadius: BorderRadius.circular(2.5),
                             ),
-                            borderRadius: BorderRadius.circular(2.5),
                           ),
-                        ),
-                    ],
-                  ),
-                );
-              },
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),

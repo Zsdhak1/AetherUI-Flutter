@@ -7,8 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../surface_lab.dart';
 import '../controls/controls.dart';
 import '../core/icon.dart';
+import '../core/interactive.dart';
 import '../core/motion_effects.dart';
-import '../core/state_layer.dart';
+import '../core/touch_hit_area.dart';
 import '../foundation/icons.dart';
 import '../interaction/interactive_surface.dart';
 import '../motion/controller.dart';
@@ -166,7 +167,7 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
   late AetherKeySequenceCapture _capture;
   late List<String> _last;
   String? _warning;
-  bool _hovered = false, _clearHovered = false, _clearPressed = false;
+  bool _hovered = false;
   bool _wasFocused = false, _clearInit = false, _reduced = false;
   void _init(List<String> initial) {
     _capture = AetherKeySequenceCapture(
@@ -479,59 +480,42 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
                                 if (!showClear && v <= 0.02) {
                                   return const SizedBox.shrink();
                                 }
-                                return IgnorePointer(
-                                  ignoring: !showClear,
-                                  child: Align(
-                                    widthFactor: v.clamp(0.0, 1.0),
-                                    alignment: Alignment.center,
-                                    child: Opacity(
-                                      opacity: v.clamp(0.0, 1.0),
-                                      child: Transform.scale(
-                                        scale: 0.55 + 0.45 * v,
-                                        child: child,
+                                return AetherTouchHitArea(
+                                  minHitSize: 24,
+                                  child: IgnorePointer(
+                                    ignoring: !showClear,
+                                    child: Align(
+                                      widthFactor: v.clamp(0.0, 1.0),
+                                      alignment: Alignment.center,
+                                      child: Opacity(
+                                        opacity: v.clamp(0.0, 1.0),
+                                        child: Transform.scale(
+                                          scale: 0.55 + 0.45 * v,
+                                          child: child,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 );
                               },
-                              child: Semantics(
-                                button: true,
-                                label: 'Clear shortcut',
-                                child: AetherInteractiveSurface.hover(
-                                  cursor: SystemMouseCursors.click,
-                                  onHoverChanged: (hovered) {
-                                    if (_clearHovered != hovered) {
-                                      setState(() => _clearHovered = hovered);
-                                    }
-                                  },
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTapDown: (_) =>
-                                        setState(() => _clearPressed = true),
-                                    onTapCancel: () =>
-                                        setState(() => _clearPressed = false),
-                                    onTapUp: (_) =>
-                                        setState(() => _clearPressed = false),
-                                    onTap: () {
-                                      _capture.clear();
-                                      widget.onChanged?.call(_capture.value);
-                                      _focus.requestFocus();
-                                    },
-                                    child: SizedBox.square(
-                                      dimension: 22,
-                                      child: AetherStateLayer(
-                                        hovered: _clearHovered,
-                                        pressed: _clearPressed,
-                                        color: c.onSurface,
-                                        borderRadius: BorderRadius.circular(11),
-                                        child: Center(
-                                          child: AetherIcon(
-                                            AetherIcons.close,
-                                            size: 14,
-                                            color: c.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ),
+                              child: AetherInteractive(
+                                enabled: showClear,
+                                semanticLabel: 'Clear shortcut',
+                                borderRadius: BorderRadius.circular(11),
+                                stateLayerColor: c.onSurface,
+                                cursor: SystemMouseCursors.click,
+                                onTap: () {
+                                  _capture.clear();
+                                  widget.onChanged?.call(_capture.value);
+                                  _focus.requestFocus();
+                                },
+                                child: SizedBox.square(
+                                  dimension: 22,
+                                  child: Center(
+                                    child: AetherIcon(
+                                      AetherIcons.close,
+                                      size: 14,
+                                      color: c.onSurfaceVariant,
                                     ),
                                   ),
                                 ),
