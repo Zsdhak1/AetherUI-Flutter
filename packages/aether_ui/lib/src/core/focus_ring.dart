@@ -65,11 +65,20 @@ class _FocusRingState extends State<AetherFocusRing>
     _keyboard = AetherTheme.inputOf(context).keyboardHighlight
       ..addListener(_sync);
     _reduce = AetherTheme.motionOf(context).reduceMotion;
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(AetherFocusRing oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focused != widget.focused ||
+        oldWidget.keyboardHighlight != widget.keyboardHighlight) {
+      _sync();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    _sync();
     final colors = AetherTheme.colorsOf(context);
     final shape = AetherTheme.shapesOf(context);
     return CustomPaint(

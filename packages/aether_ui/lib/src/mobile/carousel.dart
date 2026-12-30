@@ -101,6 +101,14 @@ class _Carousel extends State<AetherCarousel> {
   @override
   void didUpdateWidget(AetherCarousel old) {
     super.didUpdateWidget(old);
+    final maxIndex = math.max(0, widget.children.length - 1);
+    if (old.controller != widget.controller) {
+      _currentIndex = _page(pages).round().clamp(0, maxIndex);
+    } else if (old.children.length != widget.children.length) {
+      _currentIndex = _currentIndex.clamp(0, maxIndex);
+    }
+    if (_hoveredSlide >= widget.children.length) _hoveredSlide = -1;
+    if (_pressedSlide >= widget.children.length) _pressedSlide = -1;
     if (old.autoPlay != widget.autoPlay ||
         old.interval != widget.interval ||
         old.children.length != widget.children.length ||
@@ -185,6 +193,7 @@ class _Carousel extends State<AetherCarousel> {
               fit: StackFit.expand,
               children: [
                 PageView.builder(
+                  key: ObjectKey(pages),
                   scrollBehavior: ScrollConfiguration.of(context)
                       .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
                   controller: pages,

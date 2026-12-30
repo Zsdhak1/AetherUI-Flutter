@@ -398,17 +398,43 @@ class _AetherThemeState extends State<AetherTheme> {
   }
 
   AetherInputModalityController? _owned;
+  final List<AetherInputModalityController> _pendingDispose = [];
+  bool _disposeScheduled = false;
+
   AetherInputModalityController get _input =>
       widget.inputController ??
       (_owned ??= AetherInputModalityController(initial: widget.data.modality));
+
+  void _retireOwned() {
+    final old = _owned;
+    if (old == null) return;
+    _owned = null;
+    _pendingDispose.add(old);
+    if (!_disposeScheduled) {
+      _disposeScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _disposeScheduled = false;
+        if (!mounted) return;
+        _flushPendingDispose();
+      });
+    }
+  }
+
+  void _flushPendingDispose() {
+    if (_pendingDispose.isEmpty) return;
+    final pending = List<AetherInputModalityController>.of(_pendingDispose);
+    _pendingDispose.clear();
+    for (final controller in pending) {
+      controller.dispose();
+    }
+  }
 
   @override
   void didUpdateWidget(AetherTheme oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.inputController != null ||
         widget.data.modality != oldWidget.data.modality) {
-      _owned?.dispose();
-      _owned = null;
+      _retireOwned();
     }
   }
 
@@ -416,6 +442,8 @@ class _AetherThemeState extends State<AetherTheme> {
   void dispose() {
     FocusManager.instance.removeEarlyKeyEventHandler(_keyboard);
     _owned?.dispose();
+    _owned = null;
+    _flushPendingDispose();
     super.dispose();
   }
 
