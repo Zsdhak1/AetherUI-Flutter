@@ -53,20 +53,16 @@ class AetherComboBox<T> extends StatefulWidget {
   State<AetherComboBox<T>> createState() => _ComboState<T>();
 }
 
-class _ComboState<T> extends State<AetherComboBox<T>> {
+class _ComboState<T> extends State<AetherComboBox<T>>
+    with AetherMotionChannelsMixin<AetherComboBox<T>> {
   final local = AetherOverlayController();
   AetherOverlayController get control => widget.controller ?? local;
   late final _focusOwner = AetherFocusNodeOwner(external: widget.focusNode);
   FocusNode get focus => _focusOwner.node;
   final searchFocus = FocusNode();
-  final chevron = AetherSpringController(spec: _spec(560, .56));
-  final focusExpand = AetherSpringController(
-    spec: AetherMotionTokens.inputFocus.enter,
-  );
-  late final clearSpring = AetherSpringController(
-    value: _hasClear ? 1.0 : 0.0,
-    spec: _spec(900, .56),
-  );
+  late final chevron = spring(0, _spec(560, .56));
+  late final focusExpand = spring(0, AetherMotionTokens.inputFocus.enter);
+  late final clearSpring = spring(_hasClear ? 1.0 : 0.0, _spec(900, .56));
   bool focused = false, open = false, hovered = false, pressed = false;
   bool _wasActive = false;
   String query = '';
@@ -131,21 +127,9 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
-    chevron.reduceMotion = reduce;
-    focusExpand.reduceMotion = reduce;
-    clearSpring.reduceMotion = reduce;
-  }
-
-  @override
   void dispose() {
     _focusOwner.dispose();
     searchFocus.dispose();
-    chevron.dispose();
-    focusExpand.dispose();
-    clearSpring.dispose();
     super.dispose();
   }
 

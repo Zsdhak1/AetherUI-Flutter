@@ -9,6 +9,7 @@ import '../../aether_ui.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
 import '../interaction/interactive_surface.dart';
+import '../motion/motion_channels_mixin.dart';
 
 enum AetherDateTimeMode { date, time, dateTime }
 
@@ -167,16 +168,17 @@ Future<DateTime?> showAetherDatePicker({
   );
 }
 
-class AetherDateTimePickerState extends State<AetherDateTimePicker> {
+class AetherDateTimePickerState extends State<AetherDateTimePicker>
+    with AetherMotionChannelsMixin {
   final handle = AetherOverlayController();
   final _focus = FocusNode();
   final _clearFocus = FocusNode();
-  final _shake = AetherShakeController(style: AetherShakeStyle.standard);
-  late final _focusExpand = AetherSpringController(spec: _dtSpec(560, 0.52));
-  late final _chevron = AetherSpringController(spec: _dtSpec(560, 0.56));
-  late final _clearSpring = AetherSpringController(spec: _dtSpec(900, 0.56));
-  final _stateOpacity = AetherTimedScalar(0.0);
-  final _clearStateOpacity = AetherTimedScalar(0.0);
+  late final _shake = shakeController(style: AetherShakeStyle.standard);
+  late final _focusExpand = spring(0, _dtSpec(560, 0.52));
+  late final _chevron = spring(0, _dtSpec(560, 0.56));
+  late final _clearSpring = spring(0, _dtSpec(900, 0.56));
+  late final _stateOpacity = timedScalar(0.0);
+  late final _clearStateOpacity = timedScalar(0.0);
   AetherTimedColor? _bgColor, _borderColor, _iconColor;
   bool _focused = false,
       _clearFocused = false,
@@ -203,21 +205,6 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
-    _shake.reduceMotion = reduce;
-    _focusExpand.reduceMotion = reduce;
-    _chevron.reduceMotion = reduce;
-    _clearSpring.reduceMotion = reduce;
-    _stateOpacity.reduceMotion = reduce;
-    _clearStateOpacity.reduceMotion = reduce;
-    _bgColor?.reduceMotion = reduce;
-    _borderColor?.reduceMotion = reduce;
-    _iconColor?.reduceMotion = reduce;
-  }
-
-  @override
   void didUpdateWidget(AetherDateTimePicker oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.enabled != widget.enabled) _syncActive();
@@ -227,15 +214,6 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
   void dispose() {
     _focus.dispose();
     _clearFocus.dispose();
-    _shake.dispose();
-    _focusExpand.dispose();
-    _chevron.dispose();
-    _clearSpring.dispose();
-    _stateOpacity.dispose();
-    _clearStateOpacity.dispose();
-    _bgColor?.dispose();
-    _borderColor?.dispose();
-    _iconColor?.dispose();
     super.dispose();
   }
 
@@ -302,9 +280,9 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
         : active
         ? colors.primary
         : colors.onSurfaceVariant;
-    _bgColor ??= AetherTimedColor(bgTarget);
-    _borderColor ??= AetherTimedColor(borderTarget);
-    _iconColor ??= AetherTimedColor(iconTarget);
+    _bgColor ??= timedColor(bgTarget);
+    _borderColor ??= timedColor(borderTarget);
+    _iconColor ??= timedColor(iconTarget);
     _bgColor!.animateTo(
       bgTarget,
       duration: const Duration(milliseconds: 120),
@@ -856,31 +834,16 @@ class _Body extends StatefulWidget {
   State<_Body> createState() => _BodyState();
 }
 
-class _BodyState extends State<_Body> {
+class _BodyState extends State<_Body> with AetherMotionChannelsMixin {
   AetherDateTimePicker get w => widget.options;
   late DateTime d = w._seed;
   bool months = false;
   bool _refocusGrid = false;
   int _compactTab = 0;
-  late final _monthSlide = AetherSpringController(spec: _dtSpec(520, 0.72));
-  late final _monthOpacity = AetherSpringController(
-    value: 1,
-    spec: _dtSpec(620, 0.90),
-  );
-  late final _yearSlide = AetherSpringController(spec: _dtSpec(520, 0.72));
-  late final _yearOpacity = AetherSpringController(
-    value: 1,
-    spec: _dtSpec(620, 0.90),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
-    for (final s in [_monthSlide, _monthOpacity, _yearSlide, _yearOpacity]) {
-      s.reduceMotion = reduce;
-    }
-  }
+  late final _monthSlide = spring(0, _dtSpec(520, 0.72));
+  late final _monthOpacity = spring(1, _dtSpec(620, 0.90));
+  late final _yearSlide = spring(0, _dtSpec(520, 0.72));
+  late final _yearOpacity = spring(1, _dtSpec(620, 0.90));
 
   @override
   void didUpdateWidget(_Body old) {
@@ -888,15 +851,6 @@ class _BodyState extends State<_Body> {
     if (old.options.normalized != w.normalized && w.normalized != null) {
       d = w.normalized!;
     }
-  }
-
-  @override
-  void dispose() {
-    _monthSlide.dispose();
-    _monthOpacity.dispose();
-    _yearSlide.dispose();
-    _yearOpacity.dispose();
-    super.dispose();
   }
 
   void change(DateTime next) {
@@ -1307,20 +1261,14 @@ class _CalendarGrid extends StatefulWidget {
   State<_CalendarGrid> createState() => _Grid();
 }
 
-class _Grid extends State<_CalendarGrid> {
+class _Grid extends State<_CalendarGrid> with AetherMotionChannelsMixin {
   int get columns => widget.months ? 3 : 7;
   double get width => widget.months ? 80 : 34;
   double get height => widget.months ? 50 : 34;
   int get index => widget.start + widget.selected - 1;
-  late final x = AetherSpringController(
-    value: index % columns * width,
-    spec: _dtSpec(780, 0.66),
-  );
-  late final y = AetherSpringController(
-    value: index ~/ columns * height,
-    spec: _dtSpec(780, 0.66),
-  );
-  late final grab = AetherSpringController(spec: _dtSpec(950, 0.64));
+  late final x = spring(index % columns * width, _dtSpec(780, 0.66));
+  late final y = spring(index ~/ columns * height, _dtSpec(780, 0.66));
+  late final grab = spring(0, _dtSpec(950, 0.64));
   late final _hover = AetherHoverIndicatorController(
     hideOnSelected: true,
     geometrySpec: _dtSpec(680, 0.72),
@@ -1393,11 +1341,9 @@ class _Grid extends State<_CalendarGrid> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
-    for (final s in [x, y, grab]) {
-      s.reduceMotion = reduce;
-    }
-    _hover.reduceMotion = reduce;
+    _hover
+      ..reduceMotion = reduced
+      ..tickerEnabled = tickersEnabled;
   }
 
   @override
@@ -1430,9 +1376,6 @@ class _Grid extends State<_CalendarGrid> {
       node.dispose();
     }
     _cellNodes.clear();
-    x.dispose();
-    y.dispose();
-    grab.dispose();
     _hover.dispose();
     super.dispose();
   }
@@ -1737,17 +1680,14 @@ class _TimeColumn extends StatefulWidget {
   State<_TimeColumn> createState() => _Time();
 }
 
-class _Time extends State<_TimeColumn> {
+class _Time extends State<_TimeColumn> with AetherMotionChannelsMixin {
   late final scroll = ScrollController(
     initialScrollOffset:
         math.max(0, math.min(widget.index - 3, widget.count - 7)) *
         widget.stride,
   );
-  late final _pillY = AetherSpringController(
-    value: widget.index * widget.stride,
-    spec: _dtSpec(780, 0.68),
-  );
-  late final _grab = AetherSpringController(spec: _dtSpec(950, 0.64));
+  late final _pillY = spring(widget.index * widget.stride, _dtSpec(780, 0.68));
+  late final _grab = spring(0, _dtSpec(950, 0.64));
   late final _hover = AetherHoverIndicatorController(
     hideOnSelected: true,
     geometrySpec: _dtSpec(680, 0.72),
@@ -1815,10 +1755,9 @@ class _Time extends State<_TimeColumn> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
-    _pillY.reduceMotion = reduce;
-    _grab.reduceMotion = reduce;
-    _hover.reduceMotion = reduce;
+    _hover
+      ..reduceMotion = reduced
+      ..tickerEnabled = tickersEnabled;
   }
 
   @override
@@ -1890,8 +1829,6 @@ class _Time extends State<_TimeColumn> {
   void dispose() {
     _focus.dispose();
     timer?.cancel();
-    _pillY.dispose();
-    _grab.dispose();
     _hover.dispose();
     scroll.dispose();
     super.dispose();
@@ -2052,13 +1989,10 @@ class _AmPmTrack extends StatefulWidget {
   State<_AmPmTrack> createState() => _AmPmTrackState();
 }
 
-class _AmPmTrackState extends State<_AmPmTrack> {
+class _AmPmTrackState extends State<_AmPmTrack> with AetherMotionChannelsMixin {
   static const _slotH = 31.0;
-  late final _pillY = AetherSpringController(
-    value: widget.selectedIndex * _slotH,
-    spec: _dtSpec(780, 0.68),
-  );
-  late final _grab = AetherSpringController(spec: _dtSpec(950, 0.64));
+  late final _pillY = spring(widget.selectedIndex * _slotH, _dtSpec(780, 0.68));
+  late final _grab = spring(0, _dtSpec(950, 0.64));
   late final _hover = AetherHoverIndicatorController(
     hideOnSelected: true,
     geometrySpec: _dtSpec(680, 0.72),
@@ -2090,10 +2024,9 @@ class _AmPmTrackState extends State<_AmPmTrack> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
-    _pillY.reduceMotion = reduce;
-    _grab.reduceMotion = reduce;
-    _hover.reduceMotion = reduce;
+    _hover
+      ..reduceMotion = reduced
+      ..tickerEnabled = tickersEnabled;
   }
 
   @override
@@ -2117,8 +2050,6 @@ class _AmPmTrackState extends State<_AmPmTrack> {
   @override
   void dispose() {
     _focus.dispose();
-    _pillY.dispose();
-    _grab.dispose();
     _hover.dispose();
     super.dispose();
   }

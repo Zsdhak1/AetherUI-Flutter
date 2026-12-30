@@ -74,8 +74,8 @@ class _RangeState extends State<AetherRangeSlider>
             : 0,
       ),
       mergedBubble = spring();
-  final _firstHalo = AetherTimedScalar(0);
-  final _secondHalo = AetherTimedScalar(0);
+  late final _firstHalo = timedScalar(0);
+  late final _secondHalo = timedScalar(0);
   bool _halosPrimed = false;
   bool upper = false, ambiguous = false;
   bool firstHover = false, secondHover = false;
@@ -85,16 +85,7 @@ class _RangeState extends State<AetherRangeSlider>
   double origin = 0;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _firstHalo.reduceMotion = reduced;
-    _secondHalo.reduceMotion = reduced;
-  }
-
-  @override
   void dispose() {
-    _firstHalo.dispose();
-    _secondHalo.dispose();
     _ownedFirstFocus.dispose();
     _secondFocus.dispose();
     super.dispose();

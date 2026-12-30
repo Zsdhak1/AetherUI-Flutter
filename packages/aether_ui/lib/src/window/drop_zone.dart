@@ -8,7 +8,7 @@ import '../../surface_lab.dart';
 import '../core/motion_effects.dart';
 import '../foundation/icons.dart';
 import '../interaction/interactive_surface.dart';
-import '../motion/controller.dart';
+import '../motion/motion_channels_mixin.dart';
 import '../motion/spring_spec.dart';
 import '../motion/viewport_activity.dart';
 import '../rendering/runtime_shader.dart';
@@ -37,7 +37,10 @@ class AetherDropZone extends StatefulWidget {
 }
 
 class AetherDropZoneState extends State<AetherDropZone>
-    with SingleTickerProviderStateMixin, RuntimeShader<AetherDropZone> {
+    with
+        SingleTickerProviderStateMixin,
+        RuntimeShader<AetherDropZone>,
+        AetherMotionChannelsMixin {
   final _files = <String>[];
   List<String> get files => List.unmodifiable(_files);
   List<String> _rejected = const [];
@@ -46,26 +49,29 @@ class AetherDropZoneState extends State<AetherDropZone>
   bool get dragOver => _drag || widget.dragOver;
   bool get _effectiveInvalid => widget.invalid || _rejected.isNotEmpty;
   final _focus = FocusNode();
-  final _dragBloom = AetherSpringController(
-    spec: AetherSpringSpec.withStiffnessAndDampingRatio(
+  late final _dragBloom = spring(
+    0,
+    AetherSpringSpec.withStiffnessAndDampingRatio(
       stiffness: 560,
       dampingRatio: 0.52,
     ),
   );
-  final _focusExpand = AetherSpringController(
-    spec: AetherSpringSpec.withStiffnessAndDampingRatio(
+  late final _focusExpand = spring(
+    0,
+    AetherSpringSpec.withStiffnessAndDampingRatio(
       stiffness: 560,
       dampingRatio: 0.52,
     ),
   );
-  final _iconLift = AetherSpringController(
-    spec: AetherSpringSpec.withStiffnessAndDampingRatio(
+  late final _iconLift = spring(
+    0,
+    AetherSpringSpec.withStiffnessAndDampingRatio(
       stiffness: 620,
       dampingRatio: 0.62,
     ),
   );
-  final _shake = AetherShakeController(style: AetherShakeStyle.standard);
-  final _tintOpacity = AetherTimedScalar(0);
+  late final _shake = shakeController(style: AetherShakeStyle.standard);
+  late final _tintOpacity = timedScalar(0);
   AetherTimedColor? _bgColor;
   late final _dash = AnimationController(
     vsync: this,
@@ -84,13 +90,7 @@ class AetherDropZoneState extends State<AetherDropZone>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduced = AetherTheme.motionOf(context).reduceMotion;
-    _dragBloom.reduceMotion = _reduced;
-    _focusExpand.reduceMotion = _reduced;
-    _iconLift.reduceMotion = _reduced;
-    _shake.reduceMotion = _reduced;
-    _tintOpacity.reduceMotion = _reduced;
-    _bgColor?.reduceMotion = _reduced;
+    _reduced = reduced;
     _animate();
   }
 
@@ -103,12 +103,6 @@ class AetherDropZoneState extends State<AetherDropZone>
   @override
   void dispose() {
     _focus.dispose();
-    _dragBloom.dispose();
-    _focusExpand.dispose();
-    _iconLift.dispose();
-    _shake.dispose();
-    _tintOpacity.dispose();
-    _bgColor?.dispose();
     _dash.dispose();
     super.dispose();
   }
@@ -227,14 +221,12 @@ class AetherDropZoneState extends State<AetherDropZone>
     final targetBg = _hover
         ? c.surfaceContainerHigh
         : (dark ? c.surfaceContainerLow : c.surfaceContainerLowest);
-    final bgColor = _bgColor ??= AetherTimedColor(targetBg);
-    bgColor
-      ..reduceMotion = _reduced
-      ..animateTo(
-        targetBg,
-        duration: const Duration(milliseconds: 140),
-        curve: Curves.easeOutCubic,
-      );
+    final bgColor = _bgColor ??= timedColor(targetBg);
+    bgColor.animateTo(
+      targetBg,
+      duration: const Duration(milliseconds: 140),
+      curve: Curves.easeOutCubic,
+    );
     final targetTint = invalid
         ? (dark ? 0.30 : 0.45)
         : (dragOver ? (dark ? 0.34 : 0.48) : 0.0);

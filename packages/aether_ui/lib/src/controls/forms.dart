@@ -252,11 +252,12 @@ class AetherFormField<T> extends FormField<T> {
   AetherFormFieldState<T> createState() => AetherFormFieldState<T>();
 }
 
-class AetherFormFieldState<T> extends FormFieldState<T> {
-  final _shake = AetherShakeController(style: AetherShakeStyle.standard);
-  final _statusSpring = AetherSpringController(
-    value: 1.0,
-    spec: AetherSpringSpec.withStiffnessAndDampingRatio(
+class AetherFormFieldState<T> extends FormFieldState<T>
+    with AetherMotionChannelsMixin<FormField<T>> {
+  late final _shake = shakeController(style: AetherShakeStyle.standard);
+  late final _statusSpring = spring(
+    1.0,
+    AetherSpringSpec.withStiffnessAndDampingRatio(
       stiffness: 820,
       dampingRatio: 0.52,
     ),
@@ -265,8 +266,6 @@ class AetherFormFieldState<T> extends FormFieldState<T> {
   bool _statusInit = false;
 
   void _syncStatus(int kind, bool reduced, bool shakeOnError) {
-    _shake.reduceMotion = reduced;
-    _statusSpring.reduceMotion = reduced;
     if (!_statusInit) {
       _statusInit = true;
       _lastStatusKind = kind;
@@ -300,13 +299,6 @@ class AetherFormFieldState<T> extends FormFieldState<T> {
       shake();
     }
     return valid;
-  }
-
-  @override
-  void dispose() {
-    _shake.dispose();
-    _statusSpring.dispose();
-    super.dispose();
   }
 }
 

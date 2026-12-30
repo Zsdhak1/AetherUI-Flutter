@@ -106,7 +106,7 @@ class _ProgressState extends State<AetherProgressBar>
         RuntimeShader<AetherProgressBar> {
   double get fraction => (widget.value ?? 0).clamp(0.0, 1.0);
   late final progress = spring(fraction);
-  late final _waveAmpFactor = AetherTimedScalar(
+  late final _waveAmpFactor = timedScalar(
     widget.wavy && widget.enabled ? 1.0 : 0.0,
   );
   late final _sheen = AnimationController(
@@ -126,7 +126,6 @@ class _ProgressState extends State<AetherProgressBar>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _waveAmpFactor.reduceMotion = reduced;
     if (reduced) {
       progress.snapTo(fraction);
       _sheen
@@ -152,7 +151,6 @@ class _ProgressState extends State<AetherProgressBar>
 
   @override
   void dispose() {
-    _waveAmpFactor.dispose();
     _sheen.dispose();
     super.dispose();
   }
@@ -639,8 +637,8 @@ class _BusyState extends State<AetherBusyIndicator>
   bool get _shouldShow =>
       (_indeterminate || widget.morphing) ? widget.running : true;
   late final _progress = spring(_fraction);
-  late final _showFactor = AetherTimedScalar(_shouldShow ? 1.0 : 0.0);
-  late final _waveAmpFactor = AetherTimedScalar(
+  late final _showFactor = timedScalar(_shouldShow ? 1.0 : 0.0);
+  late final _waveAmpFactor = timedScalar(
     widget.wavy && widget.enabled ? 1.0 : 0.0,
   );
   late final _pulse = AnimationController(
@@ -660,8 +658,6 @@ class _BusyState extends State<AetherBusyIndicator>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _showFactor.reduceMotion = reduced;
-    _waveAmpFactor.reduceMotion = reduced;
     if (reduced) {
       _progress.snapTo(_fraction);
       _pulse
@@ -696,8 +692,6 @@ class _BusyState extends State<AetherBusyIndicator>
 
   @override
   void dispose() {
-    _showFactor.dispose();
-    _waveAmpFactor.dispose();
     _pulse.dispose();
     super.dispose();
   }

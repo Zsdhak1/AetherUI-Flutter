@@ -266,29 +266,22 @@ class _DialogIconBadge extends StatefulWidget {
   State<_DialogIconBadge> createState() => _DialogIconBadgeState();
 }
 
-class _DialogIconBadgeState extends State<_DialogIconBadge> {
-  final _scale = AetherSpringController(value: 0.58, spec: _spec(650, .52));
+class _DialogIconBadgeState extends State<_DialogIconBadge>
+    with AetherMotionChannelsMixin<_DialogIconBadge> {
+  late final _scale = spring(0.58, _spec(650, .52));
   bool _started = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
-    _scale.reduceMotion = reduce;
     if (!_started) {
       _started = true;
-      if (reduce) {
+      if (reduced) {
         _scale.snapTo(1.0);
       } else {
         _scale.animateTo(1.0);
       }
     }
-  }
-
-  @override
-  void dispose() {
-    _scale.dispose();
-    super.dispose();
   }
 
   @override

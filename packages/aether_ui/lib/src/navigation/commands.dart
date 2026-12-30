@@ -250,11 +250,13 @@ class AetherCommandPalette extends StatefulWidget {
   State<AetherCommandPalette> createState() => _PaletteState();
 }
 
-class _PaletteState extends State<AetherCommandPalette> {
+class _PaletteState extends State<AetherCommandPalette>
+    with AetherMotionChannelsMixin<AetherCommandPalette> {
   final local = AetherOverlayController();
   AetherOverlayController get control => widget.controller ?? local;
-  final _slide = AetherSpringController(
-    spec: AetherSpringSpec.withStiffnessAndDampingRatio(
+  late final _slide = spring(
+    0,
+    AetherSpringSpec.withStiffnessAndDampingRatio(
       stiffness: 420,
       dampingRatio: 0.76,
     ),
@@ -266,15 +268,8 @@ class _PaletteState extends State<AetherCommandPalette> {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _slide.reduceMotion = AetherTheme.motionOf(context).reduceMotion;
-  }
-
-  @override
   void dispose() {
     FocusManager.instance.removeEarlyKeyEventHandler(shortcut);
-    _slide.dispose();
     super.dispose();
   }
 

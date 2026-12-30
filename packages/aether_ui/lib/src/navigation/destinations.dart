@@ -81,14 +81,9 @@ class AetherNavigationRail extends StatefulWidget {
   State<AetherNavigationRail> createState() => _Rail();
 }
 
-class _Rail extends State<AetherNavigationRail> {
-  late final progress = AetherTimedScalar(widget.expanded ? 1 : 0);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    progress.reduceMotion = AetherTheme.motionOf(context).reduceMotion;
-  }
+class _Rail extends State<AetherNavigationRail>
+    with AetherMotionChannelsMixin<AetherNavigationRail> {
+  late final progress = timedScalar(widget.expanded ? 1 : 0);
 
   @override
   void didUpdateWidget(AetherNavigationRail old) {
@@ -100,12 +95,6 @@ class _Rail extends State<AetherNavigationRail> {
         curve: Curves.easeOutCubic,
       );
     }
-  }
-
-  @override
-  void dispose() {
-    progress.dispose();
-    super.dispose();
   }
 
   Widget _buildDefaultHeader(
@@ -662,17 +651,18 @@ class AetherTabButton extends StatefulWidget {
   State<AetherTabButton> createState() => _TabButtonState();
 }
 
-class _TabButtonState extends State<AetherTabButton> {
-  final _pressSpring = AetherSpringController(
-    value: 1.0,
-    spec: AetherSpringSpec.withStiffnessAndDampingRatio(
+class _TabButtonState extends State<AetherTabButton>
+    with AetherMotionChannelsMixin<AetherTabButton> {
+  late final _pressSpring = spring(
+    1.0,
+    AetherSpringSpec.withStiffnessAndDampingRatio(
       stiffness: 700,
       dampingRatio: 0.64,
     ),
   );
-  final _opacity = AetherTimedScalar(1.0);
-  final _fgColor = AetherTimedColor(const Color(0xFFFFFFFF));
-  final _stateOpacity = AetherTimedScalar(0.0);
+  late final _opacity = timedScalar(1.0);
+  late final _fgColor = timedColor(const Color(0xFFFFFFFF));
+  late final _stateOpacity = timedScalar(0.0);
   bool _primed = false;
   bool _localHover = false;
   bool _localPressed = false;
@@ -718,25 +708,6 @@ class _TabButtonState extends State<AetherTabButton> {
       duration: Duration(milliseconds: pressed ? 60 : 120),
       curve: Curves.easeOutCubic,
     );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduced = AetherTheme.motionOf(context).reduceMotion;
-    _pressSpring.reduceMotion = reduced;
-    _opacity.reduceMotion = reduced;
-    _fgColor.reduceMotion = reduced;
-    _stateOpacity.reduceMotion = reduced;
-  }
-
-  @override
-  void dispose() {
-    _pressSpring.dispose();
-    _opacity.dispose();
-    _fgColor.dispose();
-    _stateOpacity.dispose();
-    super.dispose();
   }
 
   @override

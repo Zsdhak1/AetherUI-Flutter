@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../color/palette.dart';
 import '../core/motion_effects.dart';
 import '../motion/controller.dart';
+import '../motion/motion_channels_mixin.dart';
 import '../motion/spring_spec.dart';
 import '../theme/theme.dart';
 import '../tokens/motion.dart';
@@ -111,6 +112,19 @@ class AetherHoverIndicatorController extends ChangeNotifier {
   }
 
   bool _reduced = false;
+  bool _tickerEnabled = true;
+
+  bool get tickerEnabled => _tickerEnabled;
+  set tickerEnabled(bool value) {
+    if (_tickerEnabled == value) return;
+    _tickerEnabled = value;
+    _mutating = true;
+    for (final s in _geometry) {
+      s.tickerEnabled = value;
+    }
+    _opacity.tickerEnabled = value;
+    _mutating = false;
+  }
 
   set hoverSuppressed(bool value) {
     if (value == _suppressed) return;
@@ -356,9 +370,10 @@ class AetherHoverIndicatorLayer extends StatefulWidget {
       _AetherHoverIndicatorLayerState();
 }
 
-class _AetherHoverIndicatorLayerState extends State<AetherHoverIndicatorLayer> {
-  final _scale = AetherTimedScalar(1.0);
-  final _pressFade = AetherTimedScalar(0.0);
+class _AetherHoverIndicatorLayerState extends State<AetherHoverIndicatorLayer>
+    with AetherMotionChannelsMixin<AetherHoverIndicatorLayer> {
+  late final _scale = timedScalar(1.0);
+  late final _pressFade = timedScalar(0.0);
   bool _primed = false;
 
   void _sync() {
@@ -407,27 +422,23 @@ class _AetherHoverIndicatorLayerState extends State<AetherHoverIndicatorLayer> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
-    _scale.reduceMotion = reduce;
-    _pressFade.reduceMotion = reduce;
+    widget.controller.tickerEnabled = tickersEnabled;
     _sync();
   }
 
   @override
   void dispose() {
     widget.controller.removeListener(_sync);
-    _scale.dispose();
-    _pressFade.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
+    c.tickerEnabled = tickersEnabled;
     c._syncFromTheme(
       hoverSuppressed: AetherTheme.modalityOf(context).hoverSuppressed,
-      reduceMotion: reduce,
+      reduceMotion: reduced,
     );
     return IgnorePointer(
       child: RepaintBoundary(
@@ -449,7 +460,7 @@ class _AetherHoverIndicatorLayerState extends State<AetherHoverIndicatorLayer> {
             velocityStretchY: widget.velocityStretchY,
             velocityDivisor: widget.velocityDivisor,
             colorOverride: widget.colorOverride,
-            reduceMotion: reduce,
+            reduceMotion: reduced,
           ),
         ),
       ),

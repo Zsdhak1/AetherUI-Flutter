@@ -10,6 +10,7 @@ import '../../surface_lab.dart';
 import '../core/control_contract.dart';
 import '../core/motion_effects.dart';
 import '../interaction/interactive_surface.dart';
+import '../motion/motion_channels_mixin.dart';
 
 part 'popup.dart';
 part 'menu.dart';
@@ -197,7 +198,9 @@ class AetherOverlayAnchor extends StatefulWidget {
 }
 
 class _Anchor extends State<AetherOverlayAnchor>
-    with SingleTickerProviderStateMixin {
+    with
+        SingleTickerProviderStateMixin,
+        AetherMotionChannelsMixin<AetherOverlayAnchor> {
   AnimationController? timed;
   Timer? _closeTimer;
   AetherShakeController? _keyShake;
@@ -207,8 +210,8 @@ class _Anchor extends State<AetherOverlayAnchor>
   final scope = FocusScopeNode(
     traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
   );
-  final width = AetherSpringController(), height = AetherSpringController();
-  final shake = AetherSpringController(spec: _spec(950, .24));
+  late final width = spring(), height = spring();
+  late final shake = spring(0, _spec(950, .24));
   double get shakeOffset => _keyShake?.value ?? shake.value;
   Listenable get shakeListenable => _keyShake ?? shake;
   bool get isClosing => closing;
@@ -243,7 +246,7 @@ class _Anchor extends State<AetherOverlayAnchor>
   void initState() {
     super.initState();
     if (widget.shakeStyle != null) {
-      _keyShake = AetherShakeController(style: widget.shakeStyle!);
+      _keyShake = shakeController(style: widget.shakeStyle!);
     }
     bind();
     width.addListener(finish);
@@ -263,11 +266,10 @@ class _Anchor extends State<AetherOverlayAnchor>
       bind();
     }
     if (widget.shakeStyle != old.shakeStyle) {
-      _keyShake?.dispose();
+      if (_keyShake != null) unregisterShake(_keyShake!);
       _keyShake = widget.shakeStyle == null
           ? null
-          : AetherShakeController(style: widget.shakeStyle!);
-      _keyShake?.reduceMotion = width.reduceMotion;
+          : shakeController(style: widget.shakeStyle!);
     }
     if (!widget.enabled && portal.isShowing) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -284,11 +286,6 @@ class _Anchor extends State<AetherOverlayAnchor>
       host?.entries.remove(this);
       host = nextHost;
     }
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
-    for (final s in [width, height, shake]) {
-      s.reduceMotion = reduce;
-    }
-    _keyShake?.reduceMotion = reduce;
   }
 
   void drive(bool enter) {
@@ -478,10 +475,6 @@ class _Anchor extends State<AetherOverlayAnchor>
     control._owner = null;
     timed?.dispose();
     scope.dispose();
-    width.dispose();
-    height.dispose();
-    shake.dispose();
-    _keyShake?.dispose();
     super.dispose();
   }
 
@@ -638,11 +631,11 @@ class _TimedStateLayer extends StatefulWidget {
   State<_TimedStateLayer> createState() => _TimedStateLayerState();
 }
 
-class _TimedStateLayerState extends State<_TimedStateLayer> {
-  final _opacity = AetherTimedScalar(0.0);
+class _TimedStateLayerState extends State<_TimedStateLayer>
+    with AetherMotionChannelsMixin<_TimedStateLayer> {
+  late final _opacity = timedScalar(0.0);
   bool _primed = false;
   bool _hoverSuppressed = false;
-  bool _reduceMotion = false;
 
   void _sync() {
     final target = widget.pressed
@@ -650,7 +643,6 @@ class _TimedStateLayerState extends State<_TimedStateLayer> {
         : (widget.hovered && !_hoverSuppressed)
         ? 0.08
         : 0.0;
-    _opacity.reduceMotion = _reduceMotion;
     if (!_primed) {
       _primed = true;
       _opacity.snapTo(target);
@@ -667,7 +659,6 @@ class _TimedStateLayerState extends State<_TimedStateLayer> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _hoverSuppressed = AetherTheme.modalityOf(context).hoverSuppressed;
-    _reduceMotion = AetherTheme.motionOf(context).reduceMotion;
     _sync();
   }
 
@@ -677,12 +668,6 @@ class _TimedStateLayerState extends State<_TimedStateLayer> {
     if (old.pressed != widget.pressed || old.hovered != widget.hovered) {
       _sync();
     }
-  }
-
-  @override
-  void dispose() {
-    _opacity.dispose();
-    super.dispose();
   }
 
   @override

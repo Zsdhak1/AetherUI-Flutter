@@ -26,7 +26,8 @@ export 'src/input/modality.dart';
 export 'src/input/modality_controller.dart';
 export 'src/interaction/hover_indicator.dart';
 export 'src/mobile/mobile.dart';
-export 'src/motion/controller.dart';
+export 'src/motion/controller.dart'
+    show AetherMotionScheduler, AetherSpringController;
 export 'src/motion/simulation.dart';
 export 'src/motion/spring_spec.dart';
 export 'src/motion/viewport_activity.dart';

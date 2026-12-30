@@ -595,33 +595,21 @@ class _MenuRow extends StatefulWidget {
   State<_MenuRow> createState() => _MenuRowState();
 }
 
-class _MenuRowState extends State<_MenuRow> {
-  final _pressScale = AetherTimedScalar(1.0);
+class _MenuRowState extends State<_MenuRow>
+    with AetherMotionChannelsMixin<_MenuRow> {
+  late final _pressScale = timedScalar(1.0);
   bool _pressed = false;
 
   void _setPressed(bool value) {
     if (_pressed == value) return;
     setState(() => _pressed = value);
     if (!widget.combo) {
-      _pressScale.reduceMotion = AetherTheme.motionOf(context).reduceMotion;
       _pressScale.animateTo(
         value ? 0.985 : 1.0,
         duration: const Duration(milliseconds: 90),
         curve: Curves.easeOutCubic,
       );
     }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _pressScale.reduceMotion = AetherTheme.motionOf(context).reduceMotion;
-  }
-
-  @override
-  void dispose() {
-    _pressScale.dispose();
-    super.dispose();
   }
 
   @override
@@ -774,11 +762,8 @@ class _Check extends StatefulWidget {
   State<_Check> createState() => _CheckState();
 }
 
-class _CheckState extends State<_Check> {
-  late final scale = AetherSpringController(
-    value: widget.checked ? 1.0 : 0.0,
-    spec: _spec(1000, .66),
-  );
+class _CheckState extends State<_Check> with AetherMotionChannelsMixin<_Check> {
+  late final scale = spring(widget.checked ? 1.0 : 0.0, _spec(1000, .66));
 
   @override
   void didUpdateWidget(_Check old) {
@@ -786,18 +771,6 @@ class _CheckState extends State<_Check> {
     if (old.checked != widget.checked) {
       scale.animateTo(widget.checked ? 1.0 : 0.0);
     }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    scale.reduceMotion = AetherTheme.motionOf(context).reduceMotion;
-  }
-
-  @override
-  void dispose() {
-    scale.dispose();
-    super.dispose();
   }
 
   @override

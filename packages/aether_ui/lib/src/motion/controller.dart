@@ -5,6 +5,17 @@ import 'package:flutter/scheduler.dart';
 import 'simulation.dart';
 import 'spring_spec.dart';
 
+/// Package-internal channel registration for [AetherMotionScheduler].
+@internal
+final class AetherMotionChannel {
+  AetherMotionChannel({required this.onTick, required this.onReduceMotion});
+
+  final void Function(int nowUs) onTick;
+  final VoidCallback onReduceMotion;
+  bool isActive = false;
+  bool isPaused = false;
+}
+
 /// One frame callback per active set. Paused segments use no frame callbacks.
 final class AetherMotionScheduler {
   AetherMotionScheduler({TickerProvider? vsync}) {
@@ -13,9 +24,9 @@ final class AetherMotionScheduler {
   }
   static final shared = AetherMotionScheduler();
   late final Ticker _ticker;
-  final _active = <AetherSpringController>{};
-  final _paused = <AetherSpringController>{};
-  final _batch = <AetherSpringController>[];
+  final _active = <AetherMotionChannel>{};
+  final _paused = <AetherMotionChannel>{};
+  final _batch = <AetherMotionChannel>[];
   // An idle scheduler may outlive its sampling clock (e.g. a test binding
   // replacing fake time). Paused segments resume from sampled position/velocity.
   Stopwatch? _clock;
@@ -23,6 +34,9 @@ final class AetherMotionScheduler {
       _frameTime ??
       (_clock ??= GestureBinding.instance.samplingClock.stopwatch()..start())
           .elapsedMicroseconds;
+
+  @internal
+  int get nowUs => _now;
 
   void _releaseIdleClock() {
     if (_active.isEmpty && _frameTime == null) {
@@ -39,7 +53,7 @@ final class AetherMotionScheduler {
     _reduceMotion = value;
     if (value) {
       for (final c in [..._active, ..._paused]) {
-        if (c._segment != null) c.snapTo(c.target);
+        c.onReduceMotion();
       }
     }
   }
@@ -48,17 +62,18 @@ final class AetherMotionScheduler {
   int get pausedCount => _paused.length;
   bool get isTicking => _ticker.isActive;
 
-  void _sync(AetherSpringController c) {
+  @internal
+  void syncChannel(AetherMotionChannel channel) {
     if (_disposed) throw StateError('Scheduler disposed');
-    if (c.isAnimating) {
-      _active.add(c);
-      _paused.remove(c);
+    if (channel.isActive) {
+      _active.add(channel);
+      _paused.remove(channel);
     } else {
-      _active.remove(c);
-      if (c._segment != null) {
-        _paused.add(c);
+      _active.remove(channel);
+      if (channel.isPaused) {
+        _paused.add(channel);
       } else {
-        _paused.remove(c);
+        _paused.remove(channel);
       }
     }
     if (_active.isEmpty && _ticker.isActive) _ticker.stop();
@@ -72,7 +87,7 @@ final class AetherMotionScheduler {
       // Listeners may retarget, stop or dispose any controller during this pass.
       _batch.addAll(_active);
       for (final c in _batch) {
-        if (_active.contains(c)) c._tick(_now);
+        if (_active.contains(c)) c.onTick(_now);
       }
     } finally {
       _batch.clear();
@@ -102,23 +117,57 @@ final class AetherSpringController extends ChangeNotifier {
        _value = value,
        _target = value {
     if (!value.isFinite) throw ArgumentError.value(value);
+    _channel = AetherMotionChannel(
+      onTick: _tick,
+      onReduceMotion: () {
+        if (_segment != null) snapTo(_target);
+      },
+    );
   }
   final AetherMotionScheduler scheduler;
+  late final AetherMotionChannel _channel;
   AetherSpringSpec _spec;
   AetherSpringSpec get spec => _spec;
   AetherSpringSimulation? _segment;
   int _origin = 0;
   double _value, _target, _velocity = 0;
-  bool _paused = false, _reduceMotion;
+  bool _paused = false, _reduceMotion, _tickerEnabled = true;
   double get value => _value;
   double get target => _target;
   double get velocity => _velocity;
-  bool get isAnimating => _segment != null && !_paused;
+  bool get isAnimating => _segment != null && !_paused && _tickerEnabled;
   bool get isPaused => _paused;
+  bool get tickerEnabled => _tickerEnabled;
+  set tickerEnabled(bool value) {
+    if (_tickerEnabled == value) return;
+    if (!value) {
+      if (isAnimating) _sample(scheduler._now);
+      _tickerEnabled = false;
+      _sync();
+      return;
+    }
+    _tickerEnabled = true;
+    if (_segment != null && !_paused) {
+      if (reduceMotion) {
+        snapTo(_target);
+      } else {
+        _origin = scheduler._now;
+        _segment = AetherSpringSimulation(_spec, _value, _target, _velocity);
+        _sync();
+      }
+    }
+  }
+
   bool get reduceMotion => _reduceMotion || scheduler.reduceMotion;
   set reduceMotion(bool value) {
     _reduceMotion = value;
     if (reduceMotion && _segment != null) snapTo(_target);
+  }
+
+  void _sync() {
+    _channel.isActive = isAnimating;
+    _channel.isPaused = _segment != null && !isAnimating;
+    scheduler.syncChannel(_channel);
   }
 
   void _sample(int now) {
@@ -146,7 +195,7 @@ final class AetherSpringController extends ChangeNotifier {
     }
     _origin = now;
     _segment = AetherSpringSimulation(_spec, _value, _target, _velocity);
-    scheduler._sync(this);
+    _sync();
     notifyListeners();
   }
 
@@ -165,7 +214,7 @@ final class AetherSpringController extends ChangeNotifier {
     _velocity = 0;
     _paused = false;
     _segment = null;
-    scheduler._sync(this);
+    _sync();
     notifyListeners();
   }
 
@@ -187,10 +236,10 @@ final class AetherSpringController extends ChangeNotifier {
   }
 
   void pause() {
-    if (!isAnimating) return;
-    _sample(scheduler._now);
+    if (_segment == null || _paused) return;
+    if (isAnimating) _sample(scheduler._now);
     _paused = true;
-    scheduler._sync(this);
+    _sync();
     notifyListeners();
   }
 
@@ -203,7 +252,8 @@ final class AetherSpringController extends ChangeNotifier {
   @override
   void dispose() {
     _segment = null;
-    scheduler._sync(this);
+    _paused = false;
+    _sync();
     super.dispose();
   }
 }

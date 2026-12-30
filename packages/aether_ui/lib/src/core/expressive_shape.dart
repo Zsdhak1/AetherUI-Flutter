@@ -6,7 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../surface_lab.dart';
-import '../motion/controller.dart';
+import '../motion/motion_channels_mixin.dart';
 import '../motion/viewport_activity.dart';
 import '../rendering/runtime_shader.dart';
 import '../rendering/shape_geometry.dart';
@@ -61,14 +61,14 @@ class AetherExpressiveShape extends StatefulWidget {
 }
 
 class AetherExpressiveShapeState extends State<AetherExpressiveShape>
-    with SingleTickerProviderStateMixin, RuntimeShader {
-  late final _morph = AetherSpringController(
-    value: 1,
-    spec: AetherMotionTokens.expressiveMorph.enter,
-  );
-  late final _amp = AetherSpringController(
-    value: widget.amplitude,
-    spec: AetherMotionTokens.expressiveAmplitude.enter,
+    with
+        SingleTickerProviderStateMixin,
+        AetherMotionChannelsMixin<AetherExpressiveShape>,
+        RuntimeShader {
+  late final _morph = spring(1, AetherMotionTokens.expressiveMorph.enter);
+  late final _amp = spring(
+    widget.amplitude,
+    AetherMotionTokens.expressiveAmplitude.enter,
   );
   late AetherContour _from = widget.shape.contour;
   late final Ticker _ticker = createTicker(_tick);
@@ -106,9 +106,7 @@ class AetherExpressiveShapeState extends State<AetherExpressiveShape>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduce = AetherTheme.motionOf(context).reduceMotion;
-    _morph.reduceMotion = _reduce;
-    _amp.reduceMotion = _reduce;
+    _reduce = reduced;
     _sync();
   }
 
@@ -206,8 +204,6 @@ class AetherExpressiveShapeState extends State<AetherExpressiveShape>
   @override
   void dispose() {
     _ticker.dispose();
-    _morph.dispose();
-    _amp.dispose();
     _time.dispose();
     rotationNotifier.dispose();
     super.dispose();

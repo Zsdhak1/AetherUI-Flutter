@@ -421,10 +421,10 @@ class _ToastBannerState extends State<AetherToastBanner>
       ),
     )
     ..addListener(_emitSync);
-  late final _hoverY = AetherTimedScalar(0.0)..addListener(_emitSync);
-  late final _sheenOpacity = AetherTimedScalar(0.0);
-  late final _borderOpacity = AetherTimedScalar(0.34);
-  late final _countdownOpacity = AetherTimedScalar(0.72);
+  late final _hoverY = timedScalar(0.0)..addListener(_emitSync);
+  late final _sheenOpacity = timedScalar(0.0);
+  late final _borderOpacity = timedScalar(0.34);
+  late final _countdownOpacity = timedScalar(0.72);
   late final _countdownTicker = createTicker(_onCountdownTick);
   final _progress = ValueNotifier<double>(1.0);
 
@@ -580,10 +580,6 @@ class _ToastBannerState extends State<AetherToastBanner>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _hoverY.reduceMotion = reduced;
-    _sheenOpacity.reduceMotion = reduced;
-    _borderOpacity.reduceMotion = reduced;
-    _countdownOpacity.reduceMotion = reduced;
     if (reduced) {
       _iconSpring.snapTo(_effectiveOpen ? 1.0 : 0.55);
       _swipeSpring.snapTo(0.0);
@@ -646,10 +642,6 @@ class _ToastBannerState extends State<AetherToastBanner>
     _countdownTicker.dispose();
     _progress.dispose();
     _pointerNotifier.dispose();
-    _hoverY.dispose();
-    _sheenOpacity.dispose();
-    _borderOpacity.dispose();
-    _countdownOpacity.dispose();
     super.dispose();
   }
 

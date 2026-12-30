@@ -56,10 +56,10 @@ class _ListItemState extends State<AetherListItem>
   late final _indicator = spring(
     widget.showSelectedIndicator && widget.selected ? 1.0 : 0.0,
   );
-  final _chevronX = AetherTimedScalar(0.0);
-  final _stateOpacity = AetherTimedScalar(0.0);
-  final _selectedBg = AetherTimedColor(Colors.transparent);
-  final _badgeBg = AetherTimedColor(Colors.transparent);
+  late final _chevronX = timedScalar(0.0);
+  late final _stateOpacity = timedScalar(0.0);
+  late final _selectedBg = timedColor(Colors.transparent);
+  late final _badgeBg = timedColor(Colors.transparent);
   bool _primed = false;
 
   static final _pressPair = (
@@ -82,24 +82,6 @@ class _ListItemState extends State<AetherListItem>
       dampingRatio: 0.56,
     ),
   );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _chevronX.reduceMotion = reduced;
-    _stateOpacity.reduceMotion = reduced;
-    _selectedBg.reduceMotion = reduced;
-    _badgeBg.reduceMotion = reduced;
-  }
-
-  @override
-  void dispose() {
-    _chevronX.dispose();
-    _stateOpacity.dispose();
-    _selectedBg.dispose();
-    _badgeBg.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -891,27 +873,11 @@ class _ExpanderState extends State<AetherExpander>
   bool get open => widget.expanded ?? local;
   late final height = spring(open ? 1 : 0);
   late final chevron = spring(open ? 0.0 : -math.pi / 2);
-  final _borderColor = AetherTimedColor(Colors.transparent);
-  final _headerBg = AetherTimedColor(Colors.transparent);
-  final _iconColor = AetherTimedColor(Colors.transparent);
+  late final _borderColor = timedColor(Colors.transparent);
+  late final _headerBg = timedColor(Colors.transparent);
+  late final _iconColor = timedColor(Colors.transparent);
   bool _hovered = false;
   bool _primed = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _borderColor.reduceMotion = reduced;
-    _headerBg.reduceMotion = reduced;
-    _iconColor.reduceMotion = reduced;
-  }
-
-  @override
-  void dispose() {
-    _borderColor.dispose();
-    _headerBg.dispose();
-    _iconColor.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1424,18 +1390,18 @@ class AetherScrollBar extends StatefulWidget {
   State<AetherScrollBar> createState() => _ScrollState();
 }
 
-class _ScrollState extends State<AetherScrollBar> {
-  final _trackOpacity = AetherTimedScalar(0.0);
-  final _thumbThickness = AetherTimedScalar(5.0);
-  final _thumbOpacity = AetherTimedScalar(0.0);
-  final _thumbColor = AetherTimedColor(Colors.transparent);
+class _ScrollState extends State<AetherScrollBar>
+    with AetherMotionChannelsMixin<AetherScrollBar> {
+  late final _trackOpacity = timedScalar(0.0);
+  late final _thumbThickness = timedScalar(5.0);
+  late final _thumbOpacity = timedScalar(0.0);
+  late final _thumbColor = timedColor(Colors.transparent);
   Timer? _hideTimer;
   bool _scrollActive = false;
   bool _hovered = false;
   bool _pressed = false;
   bool _primed = false;
   bool _dark = true;
-  bool _reduced = false;
   AetherColorPalette? _colors;
   double _dragStartOffset = 0;
   double _dragStartPointer = 0;
@@ -1551,11 +1517,6 @@ class _ScrollState extends State<AetherScrollBar> {
     final c = AetherTheme.colorsOf(context);
     _colors = c;
     _dark = c.scheme.brightness == Brightness.dark;
-    _reduced = AetherTheme.motionOf(context).reduceMotion;
-    _trackOpacity.reduceMotion = _reduced;
-    _thumbThickness.reduceMotion = _reduced;
-    _thumbOpacity.reduceMotion = _reduced;
-    _thumbColor.reduceMotion = _reduced;
     _sync(context, snap: !_primed);
   }
 
@@ -1578,10 +1539,6 @@ class _ScrollState extends State<AetherScrollBar> {
     _hideTimer?.cancel();
     widget.crossAxisActive?.removeListener(_onCrossChanged);
     widget.controller.removeListener(_onControllerTick);
-    _trackOpacity.dispose();
-    _thumbThickness.dispose();
-    _thumbOpacity.dispose();
-    _thumbColor.dispose();
     super.dispose();
   }
 

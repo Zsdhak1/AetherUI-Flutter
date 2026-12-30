@@ -36,25 +36,11 @@ class AetherTag extends StatefulWidget {
 class _TagState extends State<AetherTag>
     with AetherMotionChannelsMixin<AetherTag> {
   late final press = spring(), check = spring(widget.checked ? 1 : 0);
-  final _bgColor = AetherTimedColor(Colors.transparent);
-  final _borderColor = AetherTimedColor(Colors.transparent);
+  late final _bgColor = timedColor(Colors.transparent);
+  late final _borderColor = timedColor(Colors.transparent);
   bool _colorsPrimed = false;
   bool _closeHover = false;
   bool _closePressed = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _bgColor.reduceMotion = reduced;
-    _borderColor.reduceMotion = reduced;
-  }
-
-  @override
-  void dispose() {
-    _bgColor.dispose();
-    _borderColor.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {

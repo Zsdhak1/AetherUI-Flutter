@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+
+import '../motion/controller.dart';
 
 /// Exact radial Gaussian alpha profile sampled from Qt AetherUI's
 /// `assets/specular_glow.png` (128x128 RGBA centered radial glow).
@@ -138,46 +138,81 @@ class AetherOutBackCurve extends Curve {
 }
 
 /// Lightweight duration-based scalar transition that paints directly via
-/// [Listenable] without rebuilding widgets and honors `reduceMotion`.
+/// [Listenable] without rebuilding widgets and honors `reduceMotion` and
+/// `TickerMode` via [AetherMotionScheduler].
 class AetherTimedScalar extends ChangeNotifier {
-  AetherTimedScalar([double initial = 0.0])
-    : _value = initial,
+  AetherTimedScalar([double initial = 0.0, AetherMotionScheduler? scheduler])
+    : scheduler = scheduler ?? AetherMotionScheduler.shared,
+      _value = initial,
       _from = initial,
-      _target = initial;
+      _target = initial {
+    _channel = AetherMotionChannel(
+      onTick: _tick,
+      onReduceMotion: () {
+        if (!_disposed && _pending) snapTo(_target);
+      },
+    );
+  }
 
-  Ticker? _ticker;
-  Stopwatch? _clock;
+  final AetherMotionScheduler scheduler;
+  late final AetherMotionChannel _channel;
   double _value, _from, _target;
   Duration _duration = Duration.zero;
   Curve _curve = Curves.easeOutCubic;
   int? _originUs;
+  int _elapsedUs = 0;
+  bool _pending = false;
   bool _reduceMotion = false;
+  bool _tickerEnabled = true;
   bool _disposed = false;
-
-  int get _nowUs =>
-      (_clock ??= GestureBinding.instance.samplingClock.stopwatch()..start())
-          .elapsedMicroseconds;
-
-  void _releaseIdleClock() {
-    if (!isAnimating) {
-      _clock?.stop();
-      _clock = null;
-    }
-  }
 
   double get value => _value;
   double get target => _target;
-  bool get isAnimating => _ticker?.isActive ?? false;
-  bool get reduceMotion => _reduceMotion;
+  bool get isAnimating => _pending && _tickerEnabled;
+  bool get reduceMotion => _reduceMotion || scheduler.reduceMotion;
   set reduceMotion(bool value) {
     if (_reduceMotion == value) return;
     _reduceMotion = value;
-    if (value && isAnimating) snapTo(_target);
+    if (reduceMotion && _pending) snapTo(_target);
   }
 
-  void _sampleCurrent() {
+  bool get tickerEnabled => _tickerEnabled;
+  set tickerEnabled(bool value) {
+    if (_disposed || _tickerEnabled == value) return;
+    if (!value) {
+      if (_pending && _originUs != null) {
+        final nowUs = scheduler.nowUs;
+        _sampleCurrent(nowUs);
+        _elapsedUs = (nowUs - _originUs!).clamp(
+          0,
+          math.max(1, _duration.inMicroseconds),
+        );
+        _originUs = null;
+      }
+      _tickerEnabled = false;
+      _sync();
+      return;
+    }
+    _tickerEnabled = true;
+    if (_pending) {
+      if (reduceMotion) {
+        snapTo(_target);
+      } else {
+        _originUs = scheduler.nowUs - _elapsedUs;
+        _sync();
+      }
+    }
+  }
+
+  void _sync() {
+    _channel.isActive = !_disposed && _pending && _tickerEnabled;
+    _channel.isPaused = !_disposed && _pending && !_tickerEnabled;
+    scheduler.syncChannel(_channel);
+  }
+
+  void _sampleCurrent(int nowUs) {
     if (!isAnimating || _originUs == null) return;
-    final dtUs = _nowUs - _originUs!;
+    final dtUs = nowUs - _originUs!;
     final durUs = math.max(1, _duration.inMicroseconds);
     final t = (dtUs / durUs).clamp(0.0, 1.0);
     _value = _from + (_target - _from) * _curve.transform(t);
@@ -189,46 +224,50 @@ class AetherTimedScalar extends ChangeNotifier {
     Curve curve = Curves.easeOutCubic,
   }) {
     if (_disposed) return;
-    if ((_target - target).abs() <= 1e-6 && !isAnimating) return;
-    if (_reduceMotion || duration <= Duration.zero) {
+    if ((_target - target).abs() <= 1e-6 && !_pending) return;
+    if (reduceMotion || duration <= Duration.zero) {
       snapTo(target);
       return;
     }
     if ((_target - target).abs() <= 1e-6 &&
         _duration == duration &&
         _curve == curve &&
-        isAnimating) {
+        _pending) {
       return;
     }
-    _sampleCurrent();
+    final nowUs = _tickerEnabled ? scheduler.nowUs : null;
+    if (nowUs != null) _sampleCurrent(nowUs);
     _from = _value;
     _target = target;
     _duration = duration;
     _curve = curve;
-    _originUs = _nowUs;
-    final ticker = _ticker ??= Ticker(_tick, debugLabel: 'AetherTimedScalar');
-    if (!ticker.isActive) ticker.start();
+    _elapsedUs = 0;
+    _pending = true;
+    _originUs = nowUs;
+    _sync();
   }
 
   void snapTo(double value) {
     if (_disposed) return;
-    _ticker?.stop();
+    _pending = false;
     _originUs = null;
-    _releaseIdleClock();
+    _elapsedUs = 0;
+    _sync();
     final changed = (_value - value).abs() > 1e-6 || _target != value;
     _value = _from = _target = value;
     if (changed) notifyListeners();
   }
 
-  void _tick(Duration elapsed) {
-    if (_disposed) return;
-    final origin = _originUs ??= _nowUs;
-    final dtUs = _nowUs - origin;
+  void _tick(int nowUs) {
+    if (_disposed || !_pending || !_tickerEnabled) return;
+    final origin = _originUs ??= nowUs - _elapsedUs;
+    final dtUs = nowUs - origin;
     final durUs = math.max(1, _duration.inMicroseconds);
     if (dtUs >= durUs) {
-      _ticker?.stop();
+      _pending = false;
       _originUs = null;
-      _releaseIdleClock();
+      _elapsedUs = 0;
+      _sync();
       _value = _from = _target;
       notifyListeners();
       return;
@@ -241,54 +280,89 @@ class AetherTimedScalar extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _ticker?.dispose();
-    _ticker = null;
-    _clock?.stop();
-    _clock = null;
+    _pending = false;
+    _originUs = null;
+    _elapsedUs = 0;
+    _sync();
     super.dispose();
   }
 }
 
-/// Lightweight duration-based color transition matching QML `ColorAnimation`.
+/// Lightweight duration-based color transition matching QML `ColorAnimation`,
+/// coalesced onto [AetherMotionScheduler].
 class AetherTimedColor extends ChangeNotifier {
-  AetherTimedColor(Color initial)
-    : _value = initial,
+  AetherTimedColor(Color initial, {AetherMotionScheduler? scheduler})
+    : scheduler = scheduler ?? AetherMotionScheduler.shared,
+      _value = initial,
       _from = initial,
-      _target = initial;
+      _target = initial {
+    _channel = AetherMotionChannel(
+      onTick: _tick,
+      onReduceMotion: () {
+        if (!_disposed && _pending) snapTo(_target);
+      },
+    );
+  }
 
-  Ticker? _ticker;
-  Stopwatch? _clock;
+  final AetherMotionScheduler scheduler;
+  late final AetherMotionChannel _channel;
   Color _value, _from, _target;
   Duration _duration = Duration.zero;
   Curve _curve = Curves.easeOutCubic;
   int? _originUs;
+  int _elapsedUs = 0;
+  bool _pending = false;
   bool _reduceMotion = false;
+  bool _tickerEnabled = true;
   bool _disposed = false;
-
-  int get _nowUs =>
-      (_clock ??= GestureBinding.instance.samplingClock.stopwatch()..start())
-          .elapsedMicroseconds;
-
-  void _releaseIdleClock() {
-    if (!isAnimating) {
-      _clock?.stop();
-      _clock = null;
-    }
-  }
 
   Color get value => _value;
   Color get target => _target;
-  bool get isAnimating => _ticker?.isActive ?? false;
-  bool get reduceMotion => _reduceMotion;
+  bool get isAnimating => _pending && _tickerEnabled;
+  bool get reduceMotion => _reduceMotion || scheduler.reduceMotion;
   set reduceMotion(bool value) {
     if (_reduceMotion == value) return;
     _reduceMotion = value;
-    if (value && isAnimating) snapTo(_target);
+    if (reduceMotion && _pending) snapTo(_target);
   }
 
-  void _sampleCurrent() {
+  bool get tickerEnabled => _tickerEnabled;
+  set tickerEnabled(bool value) {
+    if (_disposed || _tickerEnabled == value) return;
+    if (!value) {
+      if (_pending && _originUs != null) {
+        final nowUs = scheduler.nowUs;
+        _sampleCurrent(nowUs);
+        _elapsedUs = (nowUs - _originUs!).clamp(
+          0,
+          math.max(1, _duration.inMicroseconds),
+        );
+        _originUs = null;
+      }
+      _tickerEnabled = false;
+      _sync();
+      return;
+    }
+    _tickerEnabled = true;
+    if (_pending) {
+      if (reduceMotion) {
+        snapTo(_target);
+      } else {
+        _originUs = scheduler.nowUs - _elapsedUs;
+        _sync();
+      }
+    }
+  }
+
+  void _sync() {
+    _channel.isActive = !_disposed && _pending && _tickerEnabled;
+    _channel.isPaused = !_disposed && _pending && !_tickerEnabled;
+    scheduler.syncChannel(_channel);
+  }
+
+  void _sampleCurrent(int nowUs) {
     if (!isAnimating || _originUs == null) return;
-    final dtUs = _nowUs - _originUs!;
+    final dtUs = nowUs - _originUs!;
     final durUs = math.max(1, _duration.inMicroseconds);
     final t = (dtUs / durUs).clamp(0.0, 1.0);
     _value = Color.lerp(_from, _target, _curve.transform(t)) ?? _target;
@@ -300,46 +374,50 @@ class AetherTimedColor extends ChangeNotifier {
     Curve curve = Curves.easeOutCubic,
   }) {
     if (_disposed) return;
-    if (_target == target && !isAnimating) return;
-    if (_reduceMotion || duration <= Duration.zero) {
+    if (_target == target && !_pending) return;
+    if (reduceMotion || duration <= Duration.zero) {
       snapTo(target);
       return;
     }
     if (_target == target &&
         _duration == duration &&
         _curve == curve &&
-        isAnimating) {
+        _pending) {
       return;
     }
-    _sampleCurrent();
+    final nowUs = _tickerEnabled ? scheduler.nowUs : null;
+    if (nowUs != null) _sampleCurrent(nowUs);
     _from = _value;
     _target = target;
     _duration = duration;
     _curve = curve;
-    _originUs = _nowUs;
-    final ticker = _ticker ??= Ticker(_tick, debugLabel: 'AetherTimedColor');
-    if (!ticker.isActive) ticker.start();
+    _elapsedUs = 0;
+    _pending = true;
+    _originUs = nowUs;
+    _sync();
   }
 
   void snapTo(Color value) {
     if (_disposed) return;
-    _ticker?.stop();
+    _pending = false;
     _originUs = null;
-    _releaseIdleClock();
+    _elapsedUs = 0;
+    _sync();
     final changed = _value != value || _target != value;
     _value = _from = _target = value;
     if (changed) notifyListeners();
   }
 
-  void _tick(Duration elapsed) {
-    if (_disposed) return;
-    final origin = _originUs ??= _nowUs;
-    final dtUs = _nowUs - origin;
+  void _tick(int nowUs) {
+    if (_disposed || !_pending || !_tickerEnabled) return;
+    final origin = _originUs ??= nowUs - _elapsedUs;
+    final dtUs = nowUs - origin;
     final durUs = math.max(1, _duration.inMicroseconds);
     if (dtUs >= durUs) {
-      _ticker?.stop();
+      _pending = false;
       _originUs = null;
-      _releaseIdleClock();
+      _elapsedUs = 0;
+      _sync();
       _value = _from = _target;
       notifyListeners();
       return;
@@ -352,10 +430,10 @@ class AetherTimedColor extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _ticker?.dispose();
-    _ticker = null;
-    _clock?.stop();
-    _clock = null;
+    _pending = false;
+    _originUs = null;
+    _elapsedUs = 0;
+    _sync();
     super.dispose();
   }
 }
@@ -371,26 +449,28 @@ typedef _ShakeSegment = ({double to, int ms, Curve curve});
 enum AetherShakeStyle { standard, dialog }
 
 class AetherShakeController extends ChangeNotifier {
-  AetherShakeController({this.style = AetherShakeStyle.standard});
+  AetherShakeController({
+    this.style = AetherShakeStyle.standard,
+    AetherMotionScheduler? scheduler,
+  }) : scheduler = scheduler ?? AetherMotionScheduler.shared {
+    _channel = AetherMotionChannel(
+      onTick: _tick,
+      onReduceMotion: () {
+        if (!_disposed && _pending) stop();
+      },
+    );
+  }
 
   final AetherShakeStyle style;
-  Ticker? _ticker;
-  Stopwatch? _clock;
+  final AetherMotionScheduler scheduler;
+  late final AetherMotionChannel _channel;
   double _value = 0.0;
   bool _reduceMotion = false;
+  bool _tickerEnabled = true;
+  bool _pending = false;
   bool _disposed = false;
   int? _originUs;
-
-  int get _nowUs =>
-      (_clock ??= GestureBinding.instance.samplingClock.stopwatch()..start())
-          .elapsedMicroseconds;
-
-  void _releaseIdleClock() {
-    if (!isAnimating) {
-      _clock?.stop();
-      _clock = null;
-    }
-  }
+  int _elapsedUs = 0;
 
   static const _standardSegments = <_ShakeSegment>[
     (to: -7.0, ms: 48, curve: Curves.easeOutQuad),
@@ -413,44 +493,73 @@ class AetherShakeController extends ChangeNotifier {
       style == AetherShakeStyle.dialog ? _dialogSegments : _standardSegments;
 
   double get value => _value;
-  bool get isAnimating => _ticker?.isActive ?? false;
-  bool get reduceMotion => _reduceMotion;
+  bool get isAnimating => _pending && _tickerEnabled;
+  bool get reduceMotion => _reduceMotion || scheduler.reduceMotion;
   set reduceMotion(bool value) {
     if (_reduceMotion == value) return;
     _reduceMotion = value;
-    if (value) stop();
+    if (reduceMotion) stop();
+  }
+
+  bool get tickerEnabled => _tickerEnabled;
+  set tickerEnabled(bool value) {
+    if (_disposed || _tickerEnabled == value) return;
+    if (!value) {
+      if (_pending && _originUs != null) {
+        _elapsedUs = math.max(0, scheduler.nowUs - _originUs!);
+        _originUs = null;
+      }
+      _tickerEnabled = false;
+      _sync();
+      return;
+    }
+    _tickerEnabled = true;
+    if (_pending) {
+      if (reduceMotion) {
+        stop();
+      } else {
+        _originUs = scheduler.nowUs - _elapsedUs;
+        _sync();
+      }
+    }
+  }
+
+  void _sync() {
+    _channel.isActive = !_disposed && _pending && _tickerEnabled;
+    _channel.isPaused = !_disposed && _pending && !_tickerEnabled;
+    scheduler.syncChannel(_channel);
   }
 
   void trigger() {
     if (_disposed) return;
-    if (_reduceMotion) {
+    if (reduceMotion) {
       stop();
       return;
     }
-    _originUs = _nowUs;
     _value = 0.0;
-    final ticker = _ticker ??= Ticker(_tick, debugLabel: 'AetherShake');
-    ticker
-      ..stop()
-      ..start();
+    _elapsedUs = 0;
+    _pending = true;
+    _originUs = _tickerEnabled ? scheduler.nowUs : null;
+    _sync();
     notifyListeners();
   }
 
   void stop() {
     if (_disposed) return;
-    _ticker?.stop();
+    _pending = false;
     _originUs = null;
-    _releaseIdleClock();
+    _elapsedUs = 0;
+    _sync();
     if (_value != 0.0) {
       _value = 0.0;
       notifyListeners();
     }
   }
 
-  void _tick(Duration elapsed) {
-    if (_disposed) return;
-    final origin = _originUs ??= _nowUs;
-    var ms = (_nowUs - origin) / 1000.0;
+  void _tick(int nowUs) {
+    if (_disposed || !_pending || !_tickerEnabled) return;
+    final origin = _originUs ??= nowUs - _elapsedUs;
+    var ms = (nowUs - origin) / 1000.0;
     var from = 0.0;
     for (final seg in _segments) {
       if (ms < seg.ms) {
@@ -462,9 +571,10 @@ class AetherShakeController extends ChangeNotifier {
       ms -= seg.ms;
       from = seg.to;
     }
-    _ticker?.stop();
+    _pending = false;
     _originUs = null;
-    _releaseIdleClock();
+    _elapsedUs = 0;
+    _sync();
     _value = 0.0;
     notifyListeners();
   }
@@ -472,10 +582,10 @@ class AetherShakeController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _ticker?.dispose();
-    _ticker = null;
-    _clock?.stop();
-    _clock = null;
+    _pending = false;
+    _originUs = null;
+    _elapsedUs = 0;
+    _sync();
     super.dispose();
   }
 }

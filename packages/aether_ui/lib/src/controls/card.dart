@@ -59,32 +59,17 @@ class _CardState extends State<AetherCard>
     exitSpec: AetherMotionTokens.cardMagnetic.exit,
   );
   final _cursorPos = ValueNotifier<Offset>(Offset.zero);
-  final _fillColor = AetherTimedColor(Colors.transparent);
-  final _borderColor = AetherTimedColor(Colors.transparent);
-  final _selectionTint = AetherTimedScalar(0);
-  final _sheenOpacity = AetherTimedScalar(0);
-  final _scrimOpacity = AetherTimedScalar(0);
+  late final _fillColor = timedColor(Colors.transparent);
+  late final _borderColor = timedColor(Colors.transparent);
+  late final _selectionTint = timedScalar(0);
+  late final _sheenOpacity = timedScalar(0);
+  late final _scrimOpacity = timedScalar(0);
   bool _primed = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _fillColor.reduceMotion = reduced;
-    _borderColor.reduceMotion = reduced;
-    _selectionTint.reduceMotion = reduced;
-    _sheenOpacity.reduceMotion = reduced;
-    _scrimOpacity.reduceMotion = reduced;
-  }
 
   @override
   void dispose() {
     mag.dispose();
     _cursorPos.dispose();
-    _fillColor.dispose();
-    _borderColor.dispose();
-    _selectionTint.dispose();
-    _sheenOpacity.dispose();
-    _scrimOpacity.dispose();
     super.dispose();
   }
 

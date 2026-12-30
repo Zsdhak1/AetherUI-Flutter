@@ -8,6 +8,7 @@ import '../../aether_ui.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
 import '../interaction/interactive_surface.dart';
+import '../motion/motion_channels_mixin.dart';
 
 class AetherTreeNode<T> {
   AetherTreeNode({
@@ -146,21 +147,22 @@ class AetherTreeViewDelegate extends StatefulWidget {
   State<AetherTreeViewDelegate> createState() => _AetherTreeViewDelegateState();
 }
 
-class _AetherTreeViewDelegateState extends State<AetherTreeViewDelegate> {
-  late final _chevron = AetherSpringController(
-    value: widget.expanded ? 90.0 : 0.0,
-    spec: AetherSpringSpec.withStiffnessAndDampingRatio(
+class _AetherTreeViewDelegateState extends State<AetherTreeViewDelegate>
+    with AetherMotionChannelsMixin<AetherTreeViewDelegate> {
+  late final _chevron = spring(
+    widget.expanded ? 90.0 : 0.0,
+    AetherSpringSpec.withStiffnessAndDampingRatio(
       stiffness: 620.0,
       dampingRatio: 0.68,
     ),
   );
-  final _stateOpacity = AetherTimedScalar(0.0);
+  late final _stateOpacity = timedScalar(0.0);
   AetherTimedColor? _pillColor;
   bool _hovered = false, _pressed = false, _primed = false;
   DateTime? _lastTap;
 
   void _syncVisuals(Color pillTarget) {
-    _pillColor ??= AetherTimedColor(pillTarget);
+    _pillColor ??= timedColor(pillTarget);
     _pillColor!.animateTo(
       pillTarget,
       duration: const Duration(milliseconds: 110),
@@ -187,11 +189,7 @@ class _AetherTreeViewDelegateState extends State<AetherTreeViewDelegate> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
     final c = AetherTheme.colorsOf(context);
-    _chevron.reduceMotion = reduce;
-    _stateOpacity.reduceMotion = reduce;
-    _pillColor?.reduceMotion = reduce;
     _syncVisuals(widget.selected ? c.primaryContainer : Colors.transparent);
   }
 
@@ -201,14 +199,6 @@ class _AetherTreeViewDelegateState extends State<AetherTreeViewDelegate> {
     if (old.expanded != widget.expanded) {
       _chevron.animateTo(widget.expanded ? 90.0 : 0.0);
     }
-  }
-
-  @override
-  void dispose() {
-    _chevron.dispose();
-    _stateOpacity.dispose();
-    _pillColor?.dispose();
-    super.dispose();
   }
 
   void _handleTap() {
@@ -228,8 +218,6 @@ class _AetherTreeViewDelegateState extends State<AetherTreeViewDelegate> {
   Widget build(BuildContext context) {
     final c = AetherTheme.colorsOf(context);
     final shapes = AetherTheme.shapesOf(context);
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
-    _pillColor?.reduceMotion = reduce;
     _syncVisuals(widget.selected ? c.primaryContainer : Colors.transparent);
     final pillRadius = BorderRadius.circular(shapes.sm);
     final stateColor = widget.selected ? c.onPrimaryContainer : c.onSurface;
@@ -426,10 +414,12 @@ class AetherTreeView<T> extends StatefulWidget {
   State<AetherTreeView<T>> createState() => _Tree<T>();
 }
 
-class _Tree<T> extends State<AetherTreeView<T>> {
+class _Tree<T> extends State<AetherTreeView<T>>
+    with AetherMotionChannelsMixin<AetherTreeView<T>> {
   final focus = FocusNode(), scroll = ScrollController(), selected = <Object>{};
-  final _focusExpand = AetherSpringController(
-    spec: AetherSpringSpec.withStiffnessAndDampingRatio(
+  late final _focusExpand = spring(
+    0,
+    AetherSpringSpec.withStiffnessAndDampingRatio(
       stiffness: 560.0,
       dampingRatio: 0.52,
     ),
@@ -442,14 +432,6 @@ class _Tree<T> extends State<AetherTreeView<T>> {
   void initState() {
     super.initState();
     widget.model.addListener(_onModelChanged);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduce = AetherTheme.motionOf(context).reduceMotion;
-    _focusExpand.reduceMotion = reduce;
-    _borderColor?.reduceMotion = reduce;
   }
 
   void _syncFocusVisuals(bool focused) {
@@ -496,8 +478,6 @@ class _Tree<T> extends State<AetherTreeView<T>> {
   @override
   void dispose() {
     widget.model.removeListener(_onModelChanged);
-    _focusExpand.dispose();
-    _borderColor?.dispose();
     focus.dispose();
     scroll.dispose();
     super.dispose();
@@ -560,7 +540,6 @@ class _Tree<T> extends State<AetherTreeView<T>> {
     final dark = c.scheme.brightness == Brightness.dark;
     final hairline = AetherTheme.hairlineOf(context);
     final highContrast = AetherTheme.contrastOf(context) >= 0.8;
-    final reduceMotion = AetherTheme.motionOf(context).reduceMotion;
     final borderTarget = !widget.enabled
         ? c.outlineVariant
         : _focused
@@ -568,8 +547,7 @@ class _Tree<T> extends State<AetherTreeView<T>> {
         : _hovered
         ? c.outline
         : c.outlineVariant;
-    _borderColor ??= AetherTimedColor(borderTarget);
-    _borderColor!.reduceMotion = reduceMotion;
+    _borderColor ??= timedColor(borderTarget);
     _borderColor!.animateTo(
       borderTarget,
       duration: const Duration(milliseconds: 120),

@@ -206,27 +206,11 @@ class _Choice extends StatefulWidget {
 class _ChoiceState extends State<_Choice>
     with AetherMotionChannelsMixin<_Choice> {
   late final box = spring(), glyph = spring(widget.value == false ? 0 : 1);
-  final _haloOpacity = AetherTimedScalar(0);
-  final _fillColor = AetherTimedColor(Colors.transparent);
-  final _borderColor = AetherTimedColor(Colors.transparent);
+  late final _haloOpacity = timedScalar(0);
+  late final _fillColor = timedColor(Colors.transparent);
+  late final _borderColor = timedColor(Colors.transparent);
   bool _colorsPrimed = false;
   late bool _lastMixed = widget.value == null;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _haloOpacity.reduceMotion = reduced;
-    _fillColor.reduceMotion = reduced;
-    _borderColor.reduceMotion = reduced;
-  }
-
-  @override
-  void dispose() {
-    _haloOpacity.dispose();
-    _fillColor.dispose();
-    _borderColor.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -476,30 +460,17 @@ class _SwitchState extends State<AetherSwitch>
   final detent = _MovingDetent();
   late final pos = spring(widget.value ? 1 : 0), press = spring();
   late final flexY = spring();
-  final _trackColor = AetherTimedColor(Colors.transparent);
-  final _trackBorderColor = AetherTimedColor(Colors.transparent);
-  final _thumbFill = AetherTimedColor(Colors.transparent);
-  final _trackStateOpacity = AetherTimedScalar(0);
+  late final _trackColor = timedColor(Colors.transparent);
+  late final _trackBorderColor = timedColor(Colors.transparent);
+  late final _thumbFill = timedColor(Colors.transparent);
+  late final _trackStateOpacity = timedScalar(0);
   bool _colorsPrimed = false;
   double? grabY;
   double? drag, dragTarget;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _trackColor.reduceMotion = reduced;
-    _trackBorderColor.reduceMotion = reduced;
-    _thumbFill.reduceMotion = reduced;
-    _trackStateOpacity.reduceMotion = reduced;
-  }
-
-  @override
   void dispose() {
     detent.reset();
-    _trackColor.dispose();
-    _trackBorderColor.dispose();
-    _thumbFill.dispose();
-    _trackStateOpacity.dispose();
     super.dispose();
   }
 
