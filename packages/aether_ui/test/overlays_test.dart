@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:aether_ui/aether_ui.dart';
+import 'package:aether_ui/src/overlays/overlays.dart'
+    show debugBuildAetherMenuRow;
 import 'package:aether_ui/surface_lab.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -1415,7 +1417,7 @@ void main() {
   });
 
   testWidgets(
-    'AetherMenuItem iconWidget overrides icon and inherits size, color and disabled opacity',
+    'AetherMenuItem iconWidget overrides icon and inherits size and color without double-dimming',
     (t) async {
       IconThemeData? normalTheme;
       IconThemeData? destructiveTheme;
@@ -1479,19 +1481,15 @@ void main() {
       expect(destructiveTheme?.color, colors.danger);
       expect(disabledTheme?.size, 17);
       expect(disabledTheme?.color, colors.outline);
-      expect(
-        t
-            .widget<Opacity>(
-              find
-                  .ancestor(
-                    of: find.byKey(const ValueKey('mi-disabled')),
-                    matching: find.byType(Opacity),
-                  )
-                  .first,
-            )
-            .opacity,
-        closeTo(0.38, 0.01),
-      );
+      final doubleDimOpacities = t
+          .widgetList<Opacity>(
+            find.ancestor(
+              of: find.byKey(const ValueKey('mi-disabled')),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .where((o) => (o.opacity - 0.38).abs() < 0.01);
+      expect(doubleDimOpacities, isEmpty);
     },
   );
 
@@ -2372,4 +2370,107 @@ void main() {
       },
     );
   });
+
+  testWidgets(
+    'AetherMenu combo row disabled checked paints surfaceContainerHighest and renders check icon in outline',
+    (t) async {
+      await t.pumpWidget(
+        app(
+          SizedBox(
+            width: 240,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  key: const ValueKey('combo-disabled-checked'),
+                  height: 36,
+                  child: debugBuildAetherMenuRow(
+                    combo: true,
+                    item: const AetherMenuItem(
+                      'Disabled Checked',
+                      checked: true,
+                      enabled: false,
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  key: const ValueKey('combo-enabled-checked'),
+                  height: 36,
+                  child: debugBuildAetherMenuRow(
+                    combo: true,
+                    item: const AetherMenuItem(
+                      'Enabled Checked',
+                      checked: true,
+                      enabled: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final colors = AetherTheme.colorsOf(
+        t.element(find.byKey(const ValueKey('combo-disabled-checked'))),
+      );
+
+      final disabledRow = find.byKey(const ValueKey('combo-disabled-checked'));
+      final disabledBg = t
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: disabledRow,
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .where((d) {
+            final dec = d.decoration;
+            return dec is BoxDecoration &&
+                dec.color == colors.surfaceContainerHighest;
+          });
+      expect(disabledBg, isNotEmpty);
+
+      final disabledPrimaryBg = t
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: disabledRow,
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .where((d) {
+            final dec = d.decoration;
+            return dec is BoxDecoration && dec.color == colors.primaryContainer;
+          });
+      expect(disabledPrimaryBg, isEmpty);
+
+      final disabledCheck = t.widget<AetherIcon>(
+        find.descendant(of: disabledRow, matching: find.byType(AetherIcon)),
+      );
+      expect(disabledCheck.color, colors.outline);
+
+      final disabledLabel = t.widget<Text>(
+        find.descendant(of: disabledRow, matching: find.byType(Text)),
+      );
+      expect(disabledLabel.style?.color, colors.outline);
+
+      final enabledRow = find.byKey(const ValueKey('combo-enabled-checked'));
+      final enabledBg = t
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: enabledRow,
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .where((d) {
+            final dec = d.decoration;
+            return dec is BoxDecoration && dec.color == colors.primaryContainer;
+          });
+      expect(enabledBg, isNotEmpty);
+
+      final enabledCheck = t.widget<AetherIcon>(
+        find.descendant(of: enabledRow, matching: find.byType(AetherIcon)),
+      );
+      expect(enabledCheck.color, colors.onPrimaryContainer);
+    },
+  );
 }

@@ -121,7 +121,7 @@ class _ListItemState extends State<AetherListItem>
         : widget.tone.resolve(c);
     final toneAccent = toneGroup.base;
     final selectedBgTarget = widget.selected
-        ? toneGroup.container
+        ? (widget.enabled ? toneGroup.container : c.surfaceContainerHighest)
         : Colors.transparent;
     final badgeBgTarget = !widget.enabled
         ? c.surfaceContainerHighest
@@ -332,7 +332,9 @@ class _ListItemState extends State<AetherListItem>
                                           width: 3,
                                           height: 18,
                                           decoration: BoxDecoration(
-                                            color: toneAccent,
+                                            color: widget.enabled
+                                                ? toneAccent
+                                                : c.outline,
                                             borderRadius: BorderRadius.circular(
                                               1.5,
                                             ),

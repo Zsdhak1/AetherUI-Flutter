@@ -161,6 +161,7 @@ final class AetherPaletteEngine {
       Color(s.onSecondary),
       Color(s.secondaryContainer),
       Color(s.onSecondaryContainer),
+      onSurface: true,
     );
     final tertiary = group(
       'Tertiary',
@@ -168,6 +169,7 @@ final class AetherPaletteEngine {
       Color(s.onTertiary),
       Color(s.tertiaryContainer),
       Color(s.onTertiaryContainer),
+      onSurface: true,
     );
     final error = group(
       'Danger',

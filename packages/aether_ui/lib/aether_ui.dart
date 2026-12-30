@@ -31,7 +31,7 @@ export 'src/motion/simulation.dart';
 export 'src/motion/spring_spec.dart';
 export 'src/motion/viewport_activity.dart';
 export 'src/navigation/navigation.dart';
-export 'src/overlays/overlays.dart';
+export 'src/overlays/overlays.dart' hide debugBuildAetherMenuRow;
 export 'src/pickers/color.dart';
 export 'src/pickers/date_time.dart';
 export 'src/rendering/runtime_shader.dart' show AetherShaderScope;

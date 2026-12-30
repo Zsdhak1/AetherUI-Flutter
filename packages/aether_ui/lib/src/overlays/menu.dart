@@ -687,11 +687,7 @@ class _MenuRowState extends State<_MenuRow> {
           if (r.checked != null)
             widget.combo
                 ? (r.checked!
-                      ? AetherIcon(
-                          AetherIcons.check,
-                          size: 16,
-                          color: colors.onPrimaryContainer,
-                        )
+                      ? AetherIcon(AetherIcons.check, size: 16, color: fg)
                       : const SizedBox.shrink())
                 : _Check(
                     r.checked!,
@@ -723,7 +719,9 @@ class _MenuRowState extends State<_MenuRow> {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: selectedCombo
-                    ? colors.primaryContainer
+                    ? (r.enabled
+                          ? colors.primaryContainer
+                          : colors.surfaceContainerHighest)
                     : Colors.transparent,
                 borderRadius: radius,
               ),
@@ -756,15 +754,27 @@ Widget _buildMenuIconWidget(
   required Color color,
   required bool disabled,
 }) {
-  final themed = IconTheme.merge(
+  return IconTheme.merge(
     data: IconThemeData(size: size, color: color, opacity: 1.0),
     child: SizedBox.square(
       dimension: size,
       child: Center(child: child),
     ),
   );
-  return disabled ? Opacity(opacity: 0.38, child: themed) : themed;
 }
+
+@visibleForTesting
+Widget debugBuildAetherMenuRow({
+  required AetherMenuItem item,
+  bool combo = false,
+}) => _MenuRow(
+  item: item,
+  combo: combo,
+  onHover: () {},
+  onHoverEvent: (_) {},
+  onExit: () {},
+  onTap: () {},
+);
 
 class _Check extends StatefulWidget {
   const _Check(this.checked, this.color);

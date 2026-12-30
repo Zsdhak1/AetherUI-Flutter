@@ -67,23 +67,23 @@ class _TagState extends State<AetherTag>
             .resolve(c);
     final plain = w.outlined || filter && !w.checked;
     final high = AetherTheme.contrastOf(context) >= .8;
-    final hasBorder = plain || (high && filter);
+    final hasBorder = plain || (high && filter) || (!w.enabled && w.checked);
     final bg = !w.enabled
-        ? c.surfaceContainer
+        ? (w.checked ? c.surfaceContainerHighest : c.surfaceContainer)
         : plain
         ? Colors.transparent
         : ink.container;
     final borderColor = !hasBorder
         ? Colors.transparent
         : !w.enabled
-        ? c.outlineVariant
+        ? (w.checked ? c.outline : c.outlineVariant)
         : w.checked
         ? ink.base
         : c.outlineVariant;
     final fg = !w.enabled
         ? c.outline
         : plain
-        ? c.onSurfaceVariant
+        ? (w.checked ? ink.base : c.onSurfaceVariant)
         : ink.onContainer;
     if (!_colorsPrimed) {
       _colorsPrimed = true;
