@@ -1,4 +1,5 @@
 import 'package:aether_ui/aether_ui.dart';
+import 'package:aether_ui/surface_lab.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -743,6 +744,102 @@ void main() {
       );
       expect(maybeQueue, isNotNull);
       expect(maybeQueue, same(queue));
+    },
+  );
+
+  testWidgets(
+    'MediaQuery highContrast raises contrastOf to 1.0, enforces 7.0:1 floor, and enables high-contrast borders',
+    (tester) async {
+      late double contrast;
+      late AetherColorPalette colors;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(size: Size(800, 600), highContrast: true),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: AetherTheme(
+              data: AetherThemeData(brightness: Brightness.light),
+              child: Builder(
+                builder: (context) {
+                  contrast = AetherTheme.contrastOf(context);
+                  colors = AetherTheme.colorsOf(context);
+                  return AetherTag(
+                    label: 'Filter',
+                    checked: true,
+                    onChanged: (_) {},
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(contrast, 1.0);
+      expect(
+        AetherColorMath.contrastRatio(colors.primary, colors.surface),
+        greaterThanOrEqualTo(7.0),
+      );
+      expect(
+        AetherColorMath.contrastRatio(colors.secondary, colors.surface),
+        greaterThanOrEqualTo(7.0),
+      );
+      expect(
+        AetherColorMath.contrastRatio(colors.tertiary, colors.surface),
+        greaterThanOrEqualTo(7.0),
+      );
+
+      final surfaceBox = tester.widget<AetherSurfaceBox>(
+        find.descendant(
+          of: find.byType(AetherTag),
+          matching: find.byType(AetherSurfaceBox),
+        ),
+      );
+      expect(surfaceBox.borderColor, colors.primary);
+    },
+  );
+
+  testWidgets(
+    'OS highContrast does not lower explicit contrastLevel and reuses palette when unchanged',
+    (tester) async {
+      final base = AetherThemeData(contrastLevel: 0.5);
+      late AetherThemeData resolvedOff;
+      late AetherThemeData resolvedOn;
+      late AetherThemeData resolvedNoMedia;
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(size: Size(800, 600), highContrast: false),
+          child: AetherTheme(
+            data: base,
+            child: capture((data) => resolvedOff = data),
+          ),
+        ),
+      );
+      expect(resolvedOff.contrastLevel, 0.5);
+      expect(resolvedOff.colors, same(base.colors));
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(size: Size(800, 600), highContrast: true),
+          child: AetherTheme(
+            data: base,
+            child: capture((data) => resolvedOn = data),
+          ),
+        ),
+      );
+      expect(resolvedOn.contrastLevel, 1.0);
+      expect(resolvedOn.colors, isNot(same(base.colors)));
+
+      // Without MediaQuery (MediaQuery.maybeSizeOf == null), explicit contrastLevel is preserved and palette reused.
+      await tester.pumpWidget(
+        AetherTheme(
+          data: base,
+          child: capture((data) => resolvedNoMedia = data),
+        ),
+      );
+      expect(resolvedNoMedia.contrastLevel, 0.5);
+      expect(resolvedNoMedia.colors, same(base.colors));
     },
   );
 }

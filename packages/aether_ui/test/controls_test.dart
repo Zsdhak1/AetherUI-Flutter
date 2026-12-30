@@ -1975,4 +1975,280 @@ void otherControls() {
       expect(t.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'AetherListItem disabled selected uses neutral disabled container and muted indicator',
+    (t) async {
+      await mount(
+        t,
+        const SizedBox(
+          width: 280,
+          child: AetherListItem(
+            title: 'Disabled Selected',
+            leadingIcon: AetherIcons.folder,
+            selected: true,
+            showSelectedIndicator: true,
+            enabled: false,
+            tone: AetherTone.primary,
+          ),
+        ),
+      );
+      final itemFinder = find.byType(AetherListItem);
+      final colors = AetherTheme.colorsOf(t.element(itemFinder));
+
+      final bgDecorated = t
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: itemFinder,
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .where((d) {
+            final dec = d.decoration;
+            return dec is BoxDecoration &&
+                dec.color == colors.surfaceContainerHighest;
+          });
+      expect(bgDecorated, isNotEmpty);
+
+      final coloredContainerDecorations = t
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: itemFinder,
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .where((d) {
+            final dec = d.decoration;
+            return dec is BoxDecoration && dec.color == colors.primaryContainer;
+          });
+      expect(coloredContainerDecorations, isEmpty);
+
+      final indicatorContainers = t
+          .widgetList<Container>(
+            find.descendant(of: itemFinder, matching: find.byType(Container)),
+          )
+          .where((c) {
+            final dec = c.decoration;
+            return c.constraints?.maxWidth == 3 &&
+                dec is BoxDecoration &&
+                dec.color == colors.outline;
+          });
+      expect(indicatorContainers, isNotEmpty);
+
+      final titleText = t.widget<AetherText>(
+        find.descendant(of: itemFinder, matching: find.byType(AetherText)),
+      );
+      expect(titleText.color, colors.outline);
+    },
+  );
+
+  testWidgets(
+    'non-flat disabled AetherButton and AetherIconButton do not double-dim custom iconWidget',
+    (t) async {
+      IconThemeData? btnDisabledTheme;
+      IconThemeData? iconBtnDisabledTheme;
+
+      Widget probe(void Function(IconThemeData) capture, Key key) => Builder(
+        key: key,
+        builder: (ctx) {
+          capture(IconTheme.of(ctx));
+          return const SizedBox.expand();
+        },
+      );
+
+      await mount(
+        t,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            AetherButton(
+              label: 'Disabled',
+              iconWidget: probe(
+                (d) => btnDisabledTheme = d,
+                const ValueKey('nonflat-btn-dis'),
+              ),
+              onPressed: null,
+            ),
+            AetherIconButton(
+              semanticLabel: 'Disabled icon',
+              flat: false,
+              iconWidget: probe(
+                (d) => iconBtnDisabledTheme = d,
+                const ValueKey('nonflat-ib-dis'),
+              ),
+              onPressed: null,
+            ),
+          ],
+        ),
+      );
+
+      final colors = AetherTheme.colorsOf(
+        t.element(find.byKey(const ValueKey('nonflat-btn-dis'))),
+      );
+      expect(btnDisabledTheme?.color, colors.onSurfaceVariant);
+      expect(iconBtnDisabledTheme?.color, colors.onSurfaceVariant);
+
+      // No 0.38 double-dimming Opacity wrapper above non-flat disabled custom icons.
+      for (final key in const [
+        ValueKey('nonflat-btn-dis'),
+        ValueKey('nonflat-ib-dis'),
+      ]) {
+        final opacities = t
+            .widgetList<Opacity>(
+              find.ancestor(
+                of: find.byKey(key),
+                matching: find.byType(Opacity),
+              ),
+            )
+            .where((o) => (o.opacity - 0.38).abs() < 0.01);
+        expect(opacities, isEmpty);
+      }
+    },
+  );
+
+  testWidgets(
+    'AetherTag preserves tone foreground on outlined checked and distinguishes checked disabled from unchecked disabled',
+    (t) async {
+      await mount(
+        t,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            AetherTag(
+              key: const ValueKey('tag-outlined-checked'),
+              label: 'Outlined Checked',
+              outlined: true,
+              checked: true,
+              tone: AetherTone.danger,
+              onChanged: (_) {},
+            ),
+            AetherTag(
+              key: const ValueKey('tag-checked-disabled'),
+              label: 'Checked Disabled',
+              checked: true,
+              enabled: false,
+              onChanged: (_) {},
+            ),
+            AetherTag(
+              key: const ValueKey('tag-unchecked-disabled'),
+              label: 'Unchecked Disabled',
+              checked: false,
+              enabled: false,
+              onChanged: (_) {},
+            ),
+          ],
+        ),
+      );
+
+      final colors = AetherTheme.colorsOf(
+        t.element(find.byKey(const ValueKey('tag-outlined-checked'))),
+      );
+
+      // Outlined + checked preserves ink.base foreground color.
+      final outlinedText = t.widget<AetherText>(
+        find.descendant(
+          of: find.byKey(const ValueKey('tag-outlined-checked')),
+          matching: find.byType(AetherText),
+        ),
+      );
+      expect(outlinedText.color, colors.danger);
+
+      // Checked + disabled uses distinct container and border vs unchecked + disabled.
+      final checkedDisabledBox = t.widget<AetherSurfaceBox>(
+        find.descendant(
+          of: find.byKey(const ValueKey('tag-checked-disabled')),
+          matching: find.byType(AetherSurfaceBox),
+        ),
+      );
+      final uncheckedDisabledBox = t.widget<AetherSurfaceBox>(
+        find.descendant(
+          of: find.byKey(const ValueKey('tag-unchecked-disabled')),
+          matching: find.byType(AetherSurfaceBox),
+        ),
+      );
+      expect(checkedDisabledBox.fill, colors.surfaceContainerHighest);
+      expect(uncheckedDisabledBox.fill, colors.surfaceContainer);
+      expect(checkedDisabledBox.fill, isNot(uncheckedDisabledBox.fill));
+      expect(checkedDisabledBox.borderColor, colors.outline);
+      expect(uncheckedDisabledBox.borderColor, colors.outlineVariant);
+      expect(
+        checkedDisabledBox.borderColor,
+        isNot(uncheckedDisabledBox.borderColor),
+      );
+    },
+  );
+
+  testWidgets(
+    'AetherInlineAlert and AetherToastBanner close buttons use ink.onContainer foreground on ink.container',
+    (t) async {
+      for (final tone in AetherFeedbackTone.values) {
+        await mount(
+          t,
+          SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 12,
+              children: [
+                AetherInlineAlert(
+                  message: 'Alert ${tone.name}',
+                  tone: tone,
+                  onClose: () {},
+                ),
+                AetherToastBanner(
+                  message: 'Toast ${tone.name}',
+                  tone: tone,
+                  onClose: () {},
+                ),
+              ],
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+
+        final colors = AetherTheme.colorsOf(
+          t.element(find.byType(AetherInlineAlert)),
+        );
+        final ink = tone.resolve(colors.semantic);
+
+        final alertClose = t.widget<AetherIconButton>(
+          find.descendant(
+            of: find.byType(AetherInlineAlert),
+            matching: find.byType(AetherIconButton),
+          ),
+        );
+        expect(alertClose.foregroundColor, ink.onContainer);
+        final alertCloseIcon = t.widget<AetherIcon>(
+          find.descendant(
+            of: find.descendant(
+              of: find.byType(AetherInlineAlert),
+              matching: find.byType(AetherIconButton),
+            ),
+            matching: find.byType(AetherIcon),
+          ),
+        );
+        expect(alertCloseIcon.color, ink.onContainer);
+
+        final toastClose = t.widget<AetherIconButton>(
+          find.descendant(
+            of: find.byType(AetherToastBanner),
+            matching: find.byType(AetherIconButton),
+          ),
+        );
+        expect(toastClose.foregroundColor, ink.onContainer);
+        final toastCloseIcon = t.widget<AetherIcon>(
+          find.descendant(
+            of: find.descendant(
+              of: find.byType(AetherToastBanner),
+              matching: find.byType(AetherIconButton),
+            ),
+            matching: find.byType(AetherIcon),
+          ),
+        );
+        expect(toastCloseIcon.color, ink.onContainer);
+      }
+    },
+  );
 }

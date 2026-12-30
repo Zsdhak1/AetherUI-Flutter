@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -423,9 +425,15 @@ class _AetherThemeState extends State<AetherTheme> {
   Widget build(BuildContext context) {
     final data = widget.data;
     final size = MediaQuery.maybeSizeOf(context);
+    final osHighContrast = MediaQuery.maybeHighContrastOf(context) ?? false;
+    final contrastLevel = math.max(
+      data.contrastLevel,
+      osHighContrast ? 1.0 : 0.0,
+    );
     final resolved = size == null
-        ? data
+        ? data.copyWith(contrastLevel: contrastLevel)
         : data.copyWith(
+            contrastLevel: contrastLevel,
             layout: AetherLayoutMetrics(
               width: size.width,
               dpr: MediaQuery.devicePixelRatioOf(context),

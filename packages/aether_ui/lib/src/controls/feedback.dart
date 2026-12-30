@@ -172,6 +172,7 @@ class _InlineAlertState extends State<AetherInlineAlert>
                   icon: AetherIcons.close,
                   semanticLabel: 'Close',
                   size: AetherControlSize.small,
+                  foregroundColor: ink.onContainer,
                   onPressed: () {
                     if (!_internallyClosed) {
                       setState(() => _internallyClosed = true);
@@ -827,6 +828,7 @@ class _ToastBannerState extends State<AetherToastBanner>
                         icon: AetherIcons.close,
                         semanticLabel: 'Close',
                         size: AetherControlSize.small,
+                        foregroundColor: ink.onContainer,
                         onPressed: _dismiss,
                       ),
                   ],

@@ -141,6 +141,7 @@ class AetherIconButton extends StatelessWidget {
     this.canRequestFocus = true,
     this.focusNode,
     this.backlight,
+    this.foregroundColor,
   }) : assert(
          icon != null || iconWidget != null,
          'Provide either icon or iconWidget',
@@ -161,6 +162,7 @@ class AetherIconButton extends StatelessWidget {
   final Widget? badge;
   final FocusNode? focusNode;
   final AetherBacklightStyle? backlight;
+  final Color? foregroundColor;
   @override
   Widget build(BuildContext context) {
     final useFlat = flat ?? AetherToolbarButtonScope.isFlat(context);
@@ -190,6 +192,7 @@ class AetherIconButton extends StatelessWidget {
         canRequestFocus: canRequestFocus,
         focusNode: focusNode,
         backlight: backlight,
+        foregroundColor: foregroundColor,
       ),
     );
     return wrapAetherControlTooltip(
@@ -223,6 +226,7 @@ class _ButtonSurface extends StatefulWidget {
     this.autofocus = false,
     this.semanticLabel,
     this.backlight,
+    this.foregroundColor,
   });
   final String label;
   final VoidCallback? onPressed;
@@ -244,6 +248,7 @@ class _ButtonSurface extends StatefulWidget {
   final FocusNode? focusNode;
   final String? semanticLabel;
   final AetherBacklightStyle? backlight;
+  final Color? foregroundColor;
   @override
   State<_ButtonSurface> createState() => _ButtonState();
 }
@@ -254,10 +259,8 @@ Widget _buildCustomIcon(
   required Color color,
   required bool disabled,
 }) {
-  final resolvedColor = disabled && color.a < 1.0
-      ? color.withValues(alpha: 1.0)
-      : color;
-  final disabledAlpha = color.a < 1.0 ? color.a : 0.38;
+  final applyOpacity = disabled && color.a < 1.0;
+  final resolvedColor = applyOpacity ? color.withValues(alpha: 1.0) : color;
   final themed = IconTheme.merge(
     data: IconThemeData(size: size, color: resolvedColor, opacity: 1.0),
     child: SizedBox.square(
@@ -265,7 +268,7 @@ Widget _buildCustomIcon(
       child: Center(child: child),
     ),
   );
-  return disabled ? Opacity(opacity: disabledAlpha, child: themed) : themed;
+  return applyOpacity ? Opacity(opacity: color.a, child: themed) : themed;
 }
 
 void _scale(
@@ -435,14 +438,14 @@ class _ButtonState extends State<_ButtonSurface>
             hover || down,
           );
           final disabled = !w.enabled || (w.onPressed == null && !w.loading);
-          final _Ink ink;
+          final _Ink baseInk;
           if (flatToolbar) {
             final effectiveTone = w.tone == AetherTone.neutral
                 ? AetherTone.primary
                 : w.tone;
             final toneColors = effectiveTone.resolve(c);
             final disabledFg = c.onSurfaceVariant.withValues(alpha: .38);
-            ink = w.selected == true
+            baseInk = w.selected == true
                 ? (
                     bg: enabled
                         ? toneColors.base.withValues(alpha: dark ? .22 : .14)
@@ -460,8 +463,11 @@ class _ButtonState extends State<_ButtonSurface>
                     border: outlined ? c.outlineVariant : null,
                   );
           } else {
-            ink = rawInk;
+            baseInk = rawInk;
           }
+          final ink = w.foregroundColor != null && enabled
+              ? (bg: baseInk.bg, fg: w.foregroundColor!, border: baseInk.border)
+              : baseInk;
           final targetBorder = ink.border ?? Colors.transparent;
           if (!_borderPrimed) {
             _borderPrimed = true;
