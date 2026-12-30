@@ -577,25 +577,30 @@ class _FabState extends State<_FabBody>
                 ),
               ),
               if (extended)
-                ListenableBuilder(
-                  listenable: width,
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 20),
-                    child: ExcludeSemantics(
-                      child: AetherText(
-                        w.label!,
-                        role: AetherTypeRole.labelLarge,
-                        color: fg,
+                Flexible(
+                  child: ListenableBuilder(
+                    listenable: width,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 20),
+                      child: ExcludeSemantics(
+                        child: Text(
+                          w.label!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AetherTheme.typographyOf(context)
+                              .style(AetherTypeRole.labelLarge)
+                              .copyWith(color: fg),
+                        ),
                       ),
                     ),
-                  ),
-                  builder: (_, child) => ClipRect(
-                    child: Align(
-                      widthFactor: width.value.clamp(0, 1),
-                      alignment: Alignment.centerLeft,
-                      child: Opacity(
-                        opacity: ((width.value - .25) / .55).clamp(0, 1),
-                        child: child,
+                    builder: (_, child) => ClipRect(
+                      child: Align(
+                        widthFactor: width.value.clamp(0, 1),
+                        alignment: Alignment.centerLeft,
+                        child: Opacity(
+                          opacity: ((width.value - .25) / .55).clamp(0, 1),
+                          child: child,
+                        ),
                       ),
                     ),
                   ),
@@ -849,7 +854,7 @@ class _FabMenuPillState extends State<_FabMenuPill> {
                         color: fg,
                         borderRadius: r,
                         child: SizedBox(
-                          height: 44,
+                          height: AetherTextScale.height(context, 44),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 14),
                             child: Row(
@@ -861,10 +866,15 @@ class _FabMenuPillState extends State<_FabMenuPill> {
                                   size: 18,
                                   color: fg,
                                 ),
-                                AetherText(
-                                  widget.item.label,
-                                  role: AetherTypeRole.labelLarge,
-                                  color: fg,
+                                Flexible(
+                                  child: Text(
+                                    widget.item.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AetherTheme.typographyOf(context)
+                                        .style(AetherTypeRole.labelLarge)
+                                        .copyWith(color: fg),
+                                  ),
                                 ),
                               ],
                             ),

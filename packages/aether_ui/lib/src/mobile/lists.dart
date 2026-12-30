@@ -662,10 +662,7 @@ class _Wheel extends State<AetherWheelPicker> {
     final highContrast = AetherTheme.contrastOf(context) >= 0.8;
     final radius = AetherTheme.shapesOf(context).md;
     final frameBg = dark ? c.surfaceContainerHigh : c.surfaceContainerLowest;
-    final scaledRowHeight = math.max(
-      widget.rowHeight,
-      MediaQuery.textScalerOf(context).scale(widget.rowHeight),
-    );
+    final scaledRowHeight = AetherTextScale.height(context, widget.rowHeight);
     final frameH = scaledRowHeight * widget.visibleRows;
     final fadeH = math.min(frameH * 0.34, scaledRowHeight * 1.15);
     return Focus(

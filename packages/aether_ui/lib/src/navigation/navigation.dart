@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../aether_ui.dart';
 import '../../surface_lab.dart';
 import '../core/motion_effects.dart';
+import '../core/text_scale.dart';
 import '../interaction/interactive_surface.dart';
 
 part 'strip.dart';

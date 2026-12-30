@@ -131,17 +131,20 @@ class _Rail extends State<AetherNavigationRail> {
         (!widget.collapsible || p > 0.12);
     final toggleLeftLimit = widget.collapsible ? toggleX : headerW;
     final titleX = innerW + 2;
+    final headerHeight = AetherTextScale.height(context, 36);
+    final brandTop = ((headerHeight - 28.0) * 0.5).roundToDouble();
+    final toggleTop = ((headerHeight - toggleSize) * 0.5).roundToDouble();
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
       child: SizedBox(
-        height: 36,
+        height: headerHeight,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
             if (showBrand)
               Positioned(
                 left: ((innerW - 28) * 0.5).roundToDouble(),
-                top: 4,
+                top: brandTop,
                 child: Opacity(
                   opacity: widget.collapsible ? labelOpacity : 1.0,
                   child: Container(
@@ -196,7 +199,7 @@ class _Rail extends State<AetherNavigationRail> {
             if (widget.collapsible)
               Positioned(
                 left: toggleX.roundToDouble(),
-                top: 4,
+                top: toggleTop,
                 child: AetherTooltip(
                   message: widget.expanded ? 'Collapse rail' : 'Expand rail',
                   placement: AetherTooltipPlacement.end,
@@ -223,7 +226,7 @@ class _Rail extends State<AetherNavigationRail> {
     final m = AetherTheme.metricsOf(context);
     final c = AetherTheme.colorsOf(context);
     final shapes = AetherTheme.shapesOf(context);
-    final h = m.controlHeight + 14;
+    final h = AetherTextScale.height(context, m.controlHeight + 14);
     final hasDefaultHeader =
         widget.header == null &&
         (widget.collapsible ||
@@ -236,7 +239,9 @@ class _Rail extends State<AetherNavigationRail> {
     double y = 0;
     for (var i = 0; i < widget.items.length; i++) {
       final hasSection = widget.items[i].section?.isNotEmpty ?? false;
-      final sh = hasSection ? (i > 0 ? 24.0 : 20.0) : 0.0;
+      final sh = hasSection
+          ? AetherTextScale.height(context, i > 0 ? 24.0 : 20.0)
+          : 0.0;
       sectionHeights.add(sh);
       y += sh;
       itemRectsBase.add((top: y, sectionH: sh));
@@ -492,7 +497,11 @@ class AetherNavigationBar extends StatelessWidget {
         ? color.withValues(alpha: dark ? 0.94 : 0.96)
         : color;
     final lab = floating ? AetherSurfaceLab.maybeOf(context) : null;
-    final barRadius = BorderRadius.circular(floating ? 36 : 0);
+    final barHeight = AetherTextScale.height(context, 72);
+    final floatingCornerRadius = barHeight / 2;
+    final barRadius = BorderRadius.circular(
+      floating ? floatingCornerRadius : 0,
+    );
     final selectedFg = _navOnContainer(c, tone, dockedPrimary: !floating);
     final strip = LayoutBuilder(
       builder: (context, constraints) {
@@ -501,7 +510,7 @@ class AetherNavigationBar extends StatelessWidget {
           floating ? _Kind.floating : _Kind.docked,
           [
             for (var i = 0; i < items.length; i++)
-              Rect.fromLTWH(i * w, 0, w, 72),
+              Rect.fromLTWH(i * w, 0, w, barHeight),
           ],
           selectedIndex,
           onChanged,
@@ -545,7 +554,7 @@ class AetherNavigationBar extends StatelessWidget {
           hapticEnabled: hapticEnabled,
           dragToSwitch: dragToSwitch,
           onReselected: onReselected,
-          floatingRadius: floating ? 36 : null,
+          floatingRadius: floating ? floatingCornerRadius : null,
         );
       },
     );
@@ -567,7 +576,7 @@ class AetherNavigationBar extends StatelessWidget {
                   : double.infinity,
             ),
             child: SizedBox(
-              height: 72,
+              height: barHeight,
               child: AetherSurfaceBox(
                 lab: lab,
                 borderRadius: barRadius,
