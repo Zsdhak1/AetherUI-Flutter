@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../aether_ui.dart';
+import '../core/directionality.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
 import '../interaction/interactive_surface.dart';
@@ -517,7 +518,7 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
                     child: IntrinsicWidth(
                       child: Stack(
                         clipBehavior: Clip.none,
-                        alignment: Alignment.centerLeft,
+                        alignment: AlignmentDirectional.centerStart,
                         children: [
                           Positioned.fill(
                             child: ListenableBuilder(
@@ -1373,7 +1374,8 @@ class _Grid extends State<_CalendarGrid> {
       i >= widget.start && i < widget.start + widget.count;
 
   int _cellAt(Offset p) {
-    final col = (p.dx / width).floor().clamp(0, columns - 1);
+    final rawCol = (p.dx / width).floor().clamp(0, columns - 1);
+    final col = isAetherRtl(context) ? (columns - 1 - rawCol) : rawCol;
     final maxRows = widget.months ? 4 : 6;
     final row = (p.dy / height).floor().clamp(0, maxRows - 1);
     return row * columns + col;
@@ -1444,7 +1446,8 @@ class _Grid extends State<_CalendarGrid> {
     if (isDown && !_isValidCell(i)) return;
     if (isDown) _setDragging(true);
     if (!_dragging) return;
-    x.animateTo((p.dx - width * 0.5).clamp(0.0, maxW));
+    final logicalDx = isAetherRtl(context) ? (width * columns - p.dx) : p.dx;
+    x.animateTo((logicalDx - width * 0.5).clamp(0.0, maxW));
     y.animateTo((p.dy - height * 0.5).clamp(0.0, maxH));
     if (_isValidCell(i)) {
       final n = i - widget.start + 1;
@@ -1537,8 +1540,9 @@ class _Grid extends State<_CalendarGrid> {
                         ? 0.0
                         : math.min(0.08, y.velocity.abs() / 4500.0);
                     final grabScale = 1.0 + grab.value * 0.14;
-                    return Positioned(
-                      left: x.value + 3,
+                    return Positioned.directional(
+                      textDirection: aetherTextDirectionOf(context),
+                      start: x.value + 3,
                       top: y.value + 3,
                       width: width - 6,
                       height: height - 6,
@@ -1582,8 +1586,9 @@ class _Grid extends State<_CalendarGrid> {
                         _cellNodes[clamped - 1].requestFocus();
                       }
 
-                      return Positioned(
-                        left: i % columns * width,
+                      return Positioned.directional(
+                        textDirection: aetherTextDirectionOf(context),
+                        start: i % columns * width,
                         top: i ~/ columns * height,
                         width: width,
                         height: height,
@@ -1604,12 +1609,12 @@ class _Grid extends State<_CalendarGrid> {
                                 return KeyEventResult.ignored;
                               }
                               final k = event.logicalKey;
-                              if (k == LogicalKeyboardKey.arrowLeft) {
-                                moveCellFocus(n - 1);
-                                return KeyEventResult.handled;
-                              }
-                              if (k == LogicalKeyboardKey.arrowRight) {
-                                moveCellFocus(n + 1);
+                              final hStep = aetherHorizontalArrowStep(
+                                k,
+                                aetherTextDirectionOf(context),
+                              );
+                              if (hStep != 0) {
+                                moveCellFocus(n + hStep);
                                 return KeyEventResult.handled;
                               }
                               if (k == LogicalKeyboardKey.arrowUp) {

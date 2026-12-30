@@ -110,8 +110,9 @@ class _InlineAlertState extends State<AetherInlineAlert>
     _syncOpen();
     final content = Stack(
       children: [
-        Positioned(
-          left: 5,
+        Positioned.directional(
+          textDirection: aetherTextDirectionOf(context),
+          start: 5,
           top: 8,
           bottom: 8,
           width: 3,
@@ -123,7 +124,7 @@ class _InlineAlertState extends State<AetherInlineAlert>
           ),
         ),
         Padding(
-          padding: EdgeInsets.fromLTRB(
+          padding: EdgeInsetsDirectional.fromSTEB(
             16,
             widget.compact ? 8 : 11,
             10,
@@ -766,7 +767,7 @@ class _ToastBannerState extends State<AetherToastBanner>
                 decorative: decorative,
               ),
               child: Padding(
-                padding: EdgeInsets.fromLTRB(
+                padding: EdgeInsetsDirectional.fromSTEB(
                   16,
                   widget.compact ? 8 : 11,
                   10,
@@ -1236,13 +1237,15 @@ class _ManagerState extends State<AetherToastManager> {
         widget.alignCenter || (widget.adaptToMobile && compact);
     final align = effectiveTop
         ? (effectiveCenter
-              ? Alignment.topCenter
-              : (widget.alignRight ? Alignment.topRight : Alignment.topLeft))
-        : (effectiveCenter
-              ? Alignment.bottomCenter
+              ? AlignmentDirectional.topCenter
               : (widget.alignRight
-                    ? Alignment.bottomRight
-                    : Alignment.bottomLeft));
+                    ? AlignmentDirectional.topEnd
+                    : AlignmentDirectional.topStart))
+        : (effectiveCenter
+              ? AlignmentDirectional.bottomCenter
+              : (widget.alignRight
+                    ? AlignmentDirectional.bottomEnd
+                    : AlignmentDirectional.bottomStart));
     return AetherOverlayAnchor(
       layer: AetherOverlayLayer.toast,
       passive: true,
@@ -1462,9 +1465,10 @@ class _ToastState extends State<_ToastSlot>
                   ),
                 ),
                 if (n.repeatCount > 1)
-                  Positioned(
+                  Positioned.directional(
+                    textDirection: aetherTextDirectionOf(context),
                     top: -6,
-                    right: -4,
+                    end: -4,
                     child: IgnorePointer(
                       child: ListenableBuilder(
                         listenable: _motionSync.notifier,

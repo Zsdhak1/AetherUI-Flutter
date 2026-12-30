@@ -49,9 +49,12 @@ class AetherTopAppBar extends StatelessWidget {
     final bandOpacity = (1.0 - p * 1.45).clamp(0.0, 1.0);
     final totalHeight = topInset + base + bandHeight;
 
+    final dir = aetherTextDirectionOf(context);
     final inlineHeadline = FittedBox(
       fit: BoxFit.scaleDown,
-      alignment: centered ? Alignment.center : Alignment.centerLeft,
+      alignment: centered
+          ? AlignmentDirectional.center
+          : AlignmentDirectional.centerStart,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: centered
@@ -69,7 +72,7 @@ class AetherTopAppBar extends StatelessWidget {
     );
 
     final expandedHeadline = Padding(
-      padding: EdgeInsets.fromLTRB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         16,
         0,
         16,
@@ -116,7 +119,7 @@ class AetherTopAppBar extends StatelessWidget {
             top: topInset,
             height: base,
             child: CustomMultiChildLayout(
-              delegate: _TitleLayout(base, centered),
+              delegate: _TitleLayout(base, centered, dir),
               children: [
                 if (leading != null) LayoutId(id: 0, child: leading!),
                 if (actions.isNotEmpty)
@@ -154,7 +157,7 @@ class AetherTopAppBar extends StatelessWidget {
                   child: OverflowBox(
                     minHeight: 0,
                     maxHeight: double.infinity,
-                    alignment: Alignment.bottomLeft,
+                    alignment: AlignmentDirectional.bottomStart,
                     child: expandedHeadline,
                   ),
                 ),
@@ -201,11 +204,13 @@ class AetherTopAppBar extends StatelessWidget {
 }
 
 class _TitleLayout extends MultiChildLayoutDelegate {
-  _TitleLayout(this.base, this.centered);
+  _TitleLayout(this.base, this.centered, this.direction);
   final double base;
   final bool centered;
+  final TextDirection direction;
   @override
   void performLayout(Size size) {
+    final isRtl = direction == TextDirection.rtl;
     final h = math.min(base, size.height);
     double side(int id, double limit) {
       if (!hasChild(id)) return 0;
@@ -213,38 +218,36 @@ class _TitleLayout extends MultiChildLayoutDelegate {
         id,
         BoxConstraints(maxHeight: h, maxWidth: limit),
       );
-      positionChild(
-        id,
-        Offset(id == 0 ? 0 : size.width - child.width, (h - child.height) / 2),
-      );
+      final atStart = id == 0;
+      final dx = (atStart != isRtl) ? 0.0 : size.width - child.width;
+      positionChild(id, Offset(dx, (h - child.height) / 2));
       return child.width + 8;
     }
 
     final leading = side(0, size.width * .25);
     final trailing = side(1, size.width * (centered ? .38 : .5));
     final reserved = centered ? math.max(leading, trailing) : leading;
-    final left = reserved;
-    final right = centered ? reserved : trailing;
+    final start = reserved;
+    final end = centered ? reserved : trailing;
     if (!hasChild(2)) return;
     final title = layoutChild(
       2,
       BoxConstraints(
-        maxWidth: math.max(0, size.width - left - right),
+        maxWidth: math.max(0, size.width - start - end),
         maxHeight: h,
       ),
     );
-    positionChild(
-      2,
-      Offset(
-        centered ? (size.width - title.width) / 2 : left,
-        (h - title.height) / 2,
-      ),
-    );
+    final titleX = centered
+        ? (size.width - title.width) / 2
+        : (isRtl ? size.width - start - title.width : start);
+    positionChild(2, Offset(titleX, (h - title.height) / 2));
   }
 
   @override
   bool shouldRelayout(_TitleLayout old) =>
-      old.base != base || old.centered != centered;
+      old.base != base ||
+      old.centered != centered ||
+      old.direction != direction;
 }
 
 Widget _overflow(List<AetherMenuEntry> entries) => AetherMenu(
@@ -301,13 +304,21 @@ class _BreadcrumbBarState extends State<AetherBreadcrumbBar> {
               total -= widths[first++] + gap;
             }
           }
+          final isRtl = isAetherRtl(context);
           final rects = <Rect>[];
           final children = <Widget>[];
           final enabledFlags = <bool>[];
           double x = 0;
+          Rect segRect(double start, double width) => Rect.fromLTWH(
+            isRtl ? constraints.maxWidth - start - width : start,
+            0,
+            width,
+            h,
+          );
           if (first > 0) {
-            x = math.min(constraints.maxWidth, m.controlHeight);
-            rects.add(Rect.fromLTWH(0, 0, x, h));
+            final overflowW = math.min(constraints.maxWidth, m.controlHeight);
+            rects.add(segRect(0, overflowW));
+            x = overflowW;
             enabledFlags.add(widget.enabled);
             children.add(
               _overflow([
@@ -329,7 +340,7 @@ class _BreadcrumbBarState extends State<AetherBreadcrumbBar> {
             final segIndex = rects.length;
             final interactive = widget.enabled && !isLast;
             final w = math.min(widths[i], constraints.maxWidth - x);
-            rects.add(Rect.fromLTWH(x, 0, w, h));
+            rects.add(segRect(x, w));
             enabledFlags.add(interactive);
             final isHovered = interactive && _hoveredIndex == segIndex;
             final textColor = !widget.enabled
@@ -365,7 +376,7 @@ class _BreadcrumbBarState extends State<AetherBreadcrumbBar> {
               ),
               for (final r in rects.skip(1))
                 Positioned(
-                  left: r.left - gap,
+                  left: isRtl ? r.right : r.left - gap,
                   width: gap,
                   height: h,
                   child: IgnorePointer(child: Center(child: widget.separator)),

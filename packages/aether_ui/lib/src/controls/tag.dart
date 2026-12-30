@@ -137,9 +137,9 @@ class _TagState extends State<AetherTag>
           borderRadius: r,
           child: Container(
             constraints: BoxConstraints(minHeight: h),
-            padding: EdgeInsets.only(
-              left: pad,
-              right: w.onClose == null ? pad : 0,
+            padding: EdgeInsetsDirectional.only(
+              start: pad,
+              end: w.onClose == null ? pad : 0,
               top: MediaQuery.textScalerOf(context).scale(1.0) > 1.0
                   ? 2.0
                   : 0.0,
@@ -175,7 +175,7 @@ class _TagState extends State<AetherTag>
                       final prog = check.value.clamp(0.0, 1.0);
                       if (prog <= .01) return const SizedBox.shrink();
                       return Padding(
-                        padding: EdgeInsets.only(right: rowGap * prog),
+                        padding: EdgeInsetsDirectional.only(end: rowGap * prog),
                         child: ClipRect(
                           child: SizedBox(
                             width: (glyph * prog).roundToDouble(),

@@ -125,9 +125,11 @@ class _SliderState extends State<AetherSlider>
   }
 
   void _at(double x) {
-    final raw = ((x - thumb / 2) / math.max(1, _trackWidth - thumb)).clamp(
-      0.0,
-      1.0,
+    final raw = aetherHorizontalProgress(
+      x,
+      thumb / 2,
+      math.max(1.0, _trackWidth - thumb),
+      aetherTextDirectionOf(context),
     );
     final stops = widget.snapIntervals;
     if (stops == null) {
@@ -219,10 +221,13 @@ class _SliderState extends State<AetherSlider>
       _change(widget.min);
     } else if (k == LogicalKeyboardKey.end) {
       _change(widget.max);
-    } else if (_direction(k) != 0) {
-      _change(widget.value + step * _direction(k));
     } else {
-      return KeyEventResult.ignored;
+      final stepDir = _direction(k, aetherTextDirectionOf(context));
+      if (stepDir != 0) {
+        _change(widget.value + step * stepDir);
+      } else {
+        return KeyEventResult.ignored;
+      }
     }
     return KeyEventResult.handled;
   }
@@ -445,11 +450,15 @@ class _SliderState extends State<AetherSlider>
                       final y = size.height / 2,
                           width = math.max(0.0, size.width - thumb),
                           h = 4 + w.size.index + press.value * 1.5;
-                      final t = position.value.clamp(0.0, 1.0),
-                          origin = w.bipolar ? .5 : 0.0;
-                      final x = thumb / 2 + width * t;
-                      final start = thumb / 2 + width * math.min(origin, t),
-                          end = thumb / 2 + width * math.max(origin, t);
+                      final t = position.value.clamp(0.0, 1.0);
+                      final isRtl = direction == TextDirection.rtl;
+                      final visualT = isRtl ? 1.0 - t : t;
+                      final visualOrigin = w.bipolar ? .5 : (isRtl ? 1.0 : 0.0);
+                      final x = thumb / 2 + width * visualT;
+                      final start =
+                          thumb / 2 + width * math.min(visualOrigin, visualT);
+                      final end =
+                          thumb / 2 + width * math.max(visualOrigin, visualT);
                       RRect track(Rect rect, Color color) {
                         final rrect = RRect.fromRectAndRadius(
                           rect,
@@ -641,7 +650,7 @@ class _SliderState extends State<AetherSlider>
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         child: Text(
           label,
-          textAlign: TextAlign.right,
+          textAlign: TextAlign.end,
           maxLines: 1,
           softWrap: false,
           overflow: TextOverflow.ellipsis,

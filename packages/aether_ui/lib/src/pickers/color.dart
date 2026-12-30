@@ -1928,7 +1928,7 @@ class _Well extends State<AetherColorWell> {
           children: [
             picker,
             Align(
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: TextFieldTapRegion(
                 child: AetherButton(
                   label: widget.clearLabel,

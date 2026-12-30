@@ -114,7 +114,11 @@ class _Swipe extends State<AetherSwipeListItem> {
       return;
     }
     _fullArmed = false;
-    final speed = details.velocity.pixelsPerSecond.dx * raw.sign;
+    final logicalVelocity = aetherHorizontalDelta(
+      details.velocity.pixelsPerSecond.dx,
+      aetherTextDirectionOf(context),
+    );
+    final speed = logicalVelocity * raw.sign;
     _settleTo(
       (armed && speed > -400 || speed > 400) && w > 0 ? raw.sign * w : 0,
     );
@@ -224,6 +228,7 @@ class _Swipe extends State<AetherSwipeListItem> {
   @override
   Widget build(BuildContext context) {
     final colors = AetherTheme.colorsOf(context);
+    final dir = aetherTextDirectionOf(context);
     x.reduceMotion = AetherTheme.motionOf(context).reduceMotion;
     final showOverflow = widget.showActionsButton && _hasAnyActions;
     return ClipRect(
@@ -237,7 +242,8 @@ class _Swipe extends State<AetherSwipeListItem> {
           armed = w > 0 && raw.abs() >= w * .5 && raw != 0;
           _fullArmed = false;
         },
-        onHorizontalDragUpdate: (d) => move(d.delta.dx),
+        onHorizontalDragUpdate: (d) =>
+            move(aetherHorizontalDelta(d.delta.dx, dir)),
         onHorizontalDragEnd: end,
         onHorizontalDragCancel: () {
           _dragging = false;
@@ -253,17 +259,18 @@ class _Swipe extends State<AetherSwipeListItem> {
             return Stack(
               children: [
                 if (x.value != 0 && trayW > 0)
-                  Positioned(
+                  Positioned.directional(
+                    textDirection: dir,
                     top: 0,
                     bottom: 0,
-                    left: leading ? 0 : null,
-                    right: leading ? null : 0,
+                    start: leading ? 0 : null,
+                    end: leading ? null : 0,
                     width: x.value.abs(),
                     child: ClipRect(
                       child: OverflowBox(
                         alignment: leading
-                            ? Alignment.centerLeft
-                            : Alignment.centerRight,
+                            ? AlignmentDirectional.centerStart
+                            : AlignmentDirectional.centerEnd,
                         minWidth: trayW,
                         maxWidth: math.max(trayW, x.value.abs()),
                         child: Row(
@@ -288,7 +295,7 @@ class _Swipe extends State<AetherSwipeListItem> {
                     ),
                   ),
                 Transform.translate(
-                  offset: Offset(x.value, 0),
+                  offset: Offset(aetherHorizontalDelta(x.value, dir), 0),
                   child: AetherInteractiveSurface.hover(
                     cursor: SystemMouseCursors.click,
                     onHoverChanged: (hovered) => setState(() {

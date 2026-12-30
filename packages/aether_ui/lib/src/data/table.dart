@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../aether_ui.dart';
+import '../core/directionality.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
 import '../interaction/interactive_surface.dart';
@@ -1067,8 +1068,9 @@ class _TableRowItemState<T> extends State<_TableRowItem<T>> {
                 ),
               ),
               if (widget.showSelectedIndicator && active)
-                Positioned(
-                  left: 0,
+                Positioned.directional(
+                  textDirection: aetherTextDirectionOf(context),
+                  start: 0,
                   top: (widget.rowHeight * 0.18).roundToDouble(),
                   width: 3,
                   height: math.max(

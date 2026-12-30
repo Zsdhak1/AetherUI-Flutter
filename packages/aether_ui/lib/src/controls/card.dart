@@ -263,9 +263,10 @@ class _CardState extends State<AetherCard>
               ),
               child: overlays,
             ),
-            Positioned(
+            Positioned.directional(
+              textDirection: aetherTextDirectionOf(context),
               top: 10,
-              right: 10,
+              end: 10,
               child: IgnorePointer(
                 child: ListenableBuilder(
                   listenable: selectBadge,

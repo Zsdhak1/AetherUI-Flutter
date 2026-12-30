@@ -138,12 +138,12 @@ class _Carousel extends State<AetherCarousel> {
         if (event is KeyUpEvent || count <= 1) return KeyEventResult.ignored;
         final k = event.logicalKey;
         if (horizontal) {
-          if (k == LogicalKeyboardKey.arrowLeft) {
-            _goTo(_currentIndex - 1, reduceMotion: reduce);
-            return KeyEventResult.handled;
-          }
-          if (k == LogicalKeyboardKey.arrowRight) {
-            _goTo(_currentIndex + 1, reduceMotion: reduce);
+          final step = aetherHorizontalArrowStep(
+            k,
+            aetherTextDirectionOf(context),
+          );
+          if (step != 0) {
+            _goTo(_currentIndex + step, reduceMotion: reduce);
             return KeyEventResult.handled;
           }
         } else {
@@ -259,11 +259,11 @@ class _Carousel extends State<AetherCarousel> {
                     Align(
                       alignment: horizontal
                           ? (next
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft)
+                                ? AlignmentDirectional.centerEnd
+                                : AlignmentDirectional.centerStart)
                           : (next
-                                ? Alignment.bottomCenter
-                                : Alignment.topCenter),
+                                ? AlignmentDirectional.bottomCenter
+                                : AlignmentDirectional.topCenter),
                       child: Padding(
                         padding: const EdgeInsets.all(8),
                         child: AetherIconButton(

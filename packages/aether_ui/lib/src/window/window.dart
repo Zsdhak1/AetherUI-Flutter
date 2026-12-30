@@ -131,6 +131,8 @@ class _WindowResizeOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
+    // Physical-only exception: desktop window resize hit zones map directly to
+    // screen-absolute OS window edges (left/right/top/bottom) regardless of RTL.
     children: [
       Positioned(
         left: 0,

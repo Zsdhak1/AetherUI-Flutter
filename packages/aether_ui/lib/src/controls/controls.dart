@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../aether_ui.dart';
 import '../../surface_lab.dart';
 import '../core/control_contract.dart';
+import '../core/directionality.dart';
 import '../core/motion_effects.dart';
 import '../interaction/interactive_surface.dart';
 import '../interaction/magnetic.dart';
@@ -196,14 +197,7 @@ class _Busy extends StatelessWidget {
   );
 }
 
-int _direction(LogicalKeyboardKey key) {
-  if (key == LogicalKeyboardKey.arrowLeft ||
-      key == LogicalKeyboardKey.arrowDown) {
-    return -1;
-  }
-  if (key == LogicalKeyboardKey.arrowRight ||
-      key == LogicalKeyboardKey.arrowUp) {
-    return 1;
-  }
-  return 0;
-}
+int _direction(
+  LogicalKeyboardKey key, [
+  TextDirection direction = TextDirection.ltr,
+]) => aetherStepDirection(key, direction);

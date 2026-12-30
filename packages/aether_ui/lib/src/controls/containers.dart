@@ -321,9 +321,11 @@ class _ListItemState extends State<AetherListItem>
                               if (widget.showSelectedIndicator &&
                                   _indicator.value > 0.02)
                                 Align(
-                                  alignment: Alignment.centerLeft,
+                                  alignment: AlignmentDirectional.centerStart,
                                   child: Padding(
-                                    padding: const EdgeInsets.only(left: 3),
+                                    padding: const EdgeInsetsDirectional.only(
+                                      start: 3,
+                                    ),
                                     child: Opacity(
                                       opacity: _indicator.value.clamp(0.0, 1.0),
                                       child: Transform.scale(

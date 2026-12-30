@@ -356,7 +356,7 @@ class AetherKbd extends StatelessWidget {
                 child: SizedBox(
                   height: capH,
                   child: Stack(
-                    alignment: Alignment.topLeft,
+                    alignment: AlignmentDirectional.topStart,
                     children: [
                       Positioned(
                         left: 0,

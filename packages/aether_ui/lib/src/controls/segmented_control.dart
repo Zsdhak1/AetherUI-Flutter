@@ -452,7 +452,7 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
       }
       return KeyEventResult.handled;
     }
-    var dir = _direction(key);
+    var dir = _direction(key, aetherTextDirectionOf(context));
     if (key == LogicalKeyboardKey.arrowUp ||
         key == LogicalKeyboardKey.arrowDown) {
       dir = -dir;

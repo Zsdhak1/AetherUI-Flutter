@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../aether_ui.dart';
+import '../core/directionality.dart';
 import '../core/motion_effects.dart';
 import '../interaction/cell_hover.dart';
 import '../interaction/interactive_surface.dart';
@@ -278,8 +279,9 @@ class _AetherTreeViewDelegateState extends State<AetherTreeViewDelegate> {
                   ),
                 ),
                 if (widget.selected && widget.enabled)
-                  Positioned(
-                    left: 7,
+                  Positioned.directional(
+                    textDirection: aetherTextDirectionOf(context),
+                    start: 7,
                     top: (box.maxHeight * 0.22).roundToDouble(),
                     width: 3,
                     height: math.max(
@@ -522,17 +524,18 @@ class _Tree<T> extends State<AetherTreeView<T>> {
     if (event is KeyUpEvent || rows.isEmpty) return KeyEventResult.ignored;
     var i = rows.indexWhere((r) => r.node.id == current);
     final row = rows[i < 0 ? 0 : i], id = row.node.id;
+    final hStep = aetherHorizontalArrowStep(k, aetherTextDirectionOf(context));
     if (k == LogicalKeyboardKey.arrowDown) {
       i++;
     } else if (k == LogicalKeyboardKey.arrowUp) {
       i--;
-    } else if (k == LogicalKeyboardKey.arrowRight) {
+    } else if (hStep > 0) {
       if (!model.isExpanded(id)) {
         model.expand(id);
       } else {
         i++;
       }
-    } else if (k == LogicalKeyboardKey.arrowLeft) {
+    } else if (hStep < 0) {
       if (model.isExpanded(id)) {
         model.collapse(id);
       } else if (row.parent != null) {
