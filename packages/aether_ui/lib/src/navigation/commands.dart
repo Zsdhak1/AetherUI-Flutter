@@ -237,10 +237,10 @@ class AetherCommandPalette extends StatefulWidget {
     required this.child,
     this.controller,
     this.enableShortcut = true,
-    this.searchHintText = 'Search commands',
-    this.emptyText = 'No matching commands',
+    this.searchHintText,
+    this.emptyText,
   });
-  final String searchHintText, emptyText;
+  final String? searchHintText, emptyText;
   final AetherCommandModel model;
 
   final Widget child;
@@ -352,7 +352,7 @@ class _PaletteState extends State<AetherCommandPalette> {
 
 class _Results extends StatefulWidget {
   const _Results(this.model, this.control, this.searchHintText, this.emptyText);
-  final String searchHintText, emptyText;
+  final String? searchHintText, emptyText;
   final AetherCommandModel model;
 
   final AetherOverlayController control;
@@ -617,7 +617,9 @@ class _ResultsState extends State<_Results> {
         children: [
           AetherTextField(
             focusNode: input,
-            hintText: widget.searchHintText,
+            hintText:
+                widget.searchHintText ??
+                AetherLocalizations.of(context).searchCommandsHintText,
             leadingIcon: AetherIcons.search,
             clearable: true,
             clearOnEscape: false,
@@ -637,7 +639,14 @@ class _ResultsState extends State<_Results> {
               builder: (_, box) {
                 _ensureLayoutCache(box.maxWidth, h);
                 if (rows.isEmpty) {
-                  return Center(child: Text(widget.emptyText));
+                  return Center(
+                    child: Text(
+                      widget.emptyText ??
+                          AetherLocalizations.of(
+                            context,
+                          ).noMatchingCommandsLabel,
+                    ),
+                  );
                 }
                 index = index.clamp(0, rows.length - 1);
                 return SingleChildScrollView(

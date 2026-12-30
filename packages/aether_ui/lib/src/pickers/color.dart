@@ -496,6 +496,7 @@ class _Picker extends State<AetherColorPicker> {
     ValueChanged<bool> setDrag,
     Widget fill,
     void Function(double, double) set, {
+    required String semanticLabel,
     required FocusNode focusNode,
     required String semanticValue,
     required String increasedValue,
@@ -533,7 +534,7 @@ class _Picker extends State<AetherColorPicker> {
               ]);
         return Semantics(
           slider: true,
-          label: name,
+          label: semanticLabel,
           value: semanticValue,
           increasedValue: increasedValue,
           decreasedValue: decreasedValue,
@@ -848,6 +849,7 @@ class _Picker extends State<AetherColorPicker> {
             _setCanvasDrag,
             CustomPaint(painter: _Plane(hue, hct)),
             (x, y) => adjust(hue, x, 1 - y),
+            semanticLabel: AetherLocalizations.of(context).colorPlaneLabel,
             focusNode: _planeFocus,
             semanticValue: _planeSemanticsValue(u, v),
             increasedValue: _planeSemanticsValue(u + 0.01, v),
@@ -873,6 +875,7 @@ class _Picker extends State<AetherColorPicker> {
               ),
             ),
             (x, _) => adjust(x * 360, u, v),
+            semanticLabel: AetherLocalizations.of(context).colorHueLabel,
             focusNode: _hueFocus,
             semanticValue: '${hue.round()}°',
             increasedValue: '${math.min(360, hue.round() + 1)}°',
@@ -914,6 +917,7 @@ class _Picker extends State<AetherColorPicker> {
                 if (!_hexFocus.hasFocus) _hexController.text = _hex(color);
                 widget.onChanged(color);
               },
+              semanticLabel: AetherLocalizations.of(context).colorAlphaLabel,
               focusNode: _alphaFocus,
               semanticValue: '${(color.a * 100).round()}%',
               increasedValue: '${math.min(100, (color.a * 100).round() + 1)}%',
@@ -940,7 +944,9 @@ class _Picker extends State<AetherColorPicker> {
                           value: channels[i].clamp(0.0, maxes[i]),
                           size: AetherControlSize.small,
                           showValueBubble: false,
-                          semanticLabel: '${labels[i]} slider',
+                          semanticLabel: AetherLocalizations.of(
+                            context,
+                          ).colorChannelSliderLabel(labels[i]),
                           onChangeStart: (_) {
                             _commitTextEdit();
                             _sliderDragging = true;
@@ -984,7 +990,7 @@ class _Picker extends State<AetherColorPicker> {
                   key: const ValueKey('Hex'),
                   controller: _hexController,
                   focusNode: _hexFocus,
-                  semanticLabel: 'Hex',
+                  semanticLabel: AetherLocalizations.of(context).colorHexLabel,
                   size: AetherControlSize.small,
                   monospace: true,
                   tabularFigures: true,
@@ -1583,7 +1589,7 @@ class AetherColorWell extends StatefulWidget {
     this.size = AetherControlSize.standard,
     this.swatches,
     this.onClear,
-    this.clearLabel = 'Reset',
+    this.clearLabel,
     this.isDefault = false,
     this.invalid = false,
   });
@@ -1595,7 +1601,7 @@ class AetherColorWell extends StatefulWidget {
   final AetherControlSize size;
   final List<Color>? swatches;
   final VoidCallback? onClear;
-  final String clearLabel;
+  final String? clearLabel;
   @override
   State<AetherColorWell> createState() => _Well();
 }
@@ -1807,9 +1813,11 @@ class _Well extends State<AetherColorWell> {
           widget.onClosed?.call(_latestColor);
         }
       },
-      trigger: (_, open) => Semantics(
+      trigger: (ctx, open) => Semantics(
         button: true,
-        label: widget.isDefault ? widget.clearLabel : _hex(color),
+        label: widget.isDefault
+            ? (widget.clearLabel ?? AetherLocalizations.of(ctx).resetLabel)
+            : _hex(color),
         child: AetherFocusRing(
           focused: focused,
           invalid: widget.invalid,
@@ -1901,7 +1909,7 @@ class _Well extends State<AetherColorWell> {
           ),
         ),
       ),
-      contentBuilder: (_) {
+      contentBuilder: (ctx) {
         final picker = AetherColorPicker(
           value: color,
           onChanged: (next) {
@@ -1931,7 +1939,9 @@ class _Well extends State<AetherColorWell> {
               alignment: Alignment.centerRight,
               child: TextFieldTapRegion(
                 child: AetherButton(
-                  label: widget.clearLabel,
+                  label:
+                      widget.clearLabel ??
+                      AetherLocalizations.of(ctx).resetLabel,
                   leadingIcon: AetherIcons.restartAlt,
                   variant: AetherButtonVariant.text,
                   tone: AetherTone.neutral,

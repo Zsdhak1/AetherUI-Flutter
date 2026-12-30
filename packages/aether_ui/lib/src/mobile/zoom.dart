@@ -218,7 +218,9 @@ class _Zoom extends State<AetherPinchZoomView> {
                                       AetherIconButton(
                                         icon: AetherIcons.zoomOut,
                                         size: AetherControlSize.small,
-                                        semanticLabel: 'Zoom out',
+                                        semanticLabel: AetherLocalizations.of(
+                                          context,
+                                        ).zoomOutLabel,
                                         onPressed: canOut
                                             ? () => scale(zoom.value / 1.35)
                                             : null,
@@ -243,7 +245,9 @@ class _Zoom extends State<AetherPinchZoomView> {
                                       AetherIconButton(
                                         icon: AetherIcons.zoomIn,
                                         size: AetherControlSize.small,
-                                        semanticLabel: 'Zoom in',
+                                        semanticLabel: AetherLocalizations.of(
+                                          context,
+                                        ).zoomInLabel,
                                         onPressed: canIn
                                             ? () => scale(zoom.value * 1.35)
                                             : null,
@@ -252,7 +256,9 @@ class _Zoom extends State<AetherPinchZoomView> {
                                         AetherIconButton(
                                           icon: AetherIcons.restartAlt,
                                           size: AetherControlSize.small,
-                                          semanticLabel: 'Reset zoom',
+                                          semanticLabel: AetherLocalizations.of(
+                                            context,
+                                          ).resetZoomLabel,
                                           onPressed: () => move(
                                             widget.minScale,
                                             Offset.zero,

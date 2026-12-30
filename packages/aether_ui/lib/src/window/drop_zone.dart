@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../surface_lab.dart';
 import '../core/motion_effects.dart';
 import '../foundation/icons.dart';
+import '../foundation/localizations.dart';
 import '../interaction/interactive_surface.dart';
 import '../motion/controller.dart';
 import '../motion/spring_spec.dart';
@@ -396,8 +397,12 @@ class AetherDropZoneState extends State<AetherDropZone>
                           const SizedBox(height: 10),
                           Text(
                             dragOver
-                                ? 'Release to add files'
-                                : 'Drop files or click to browse',
+                                ? AetherLocalizations.of(
+                                    context,
+                                  ).dropZoneReleaseLabel
+                                : AetherLocalizations.of(
+                                    context,
+                                  ).dropZoneIdleLabel,
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
@@ -422,7 +427,9 @@ class AetherDropZoneState extends State<AetherDropZone>
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Text(
-              'Unsupported file type — ${_rejected.map(_name).join(', ')}',
+              AetherLocalizations.of(
+                context,
+              ).dropZoneUnsupportedFileError(_rejected.map(_name).join(', ')),
               style: TextStyle(color: c.semantic.danger.base),
             ),
           ),
@@ -435,7 +442,9 @@ class AetherDropZoneState extends State<AetherDropZone>
                 child: Text(_name(path), overflow: TextOverflow.ellipsis),
               ),
               IconButton(
-                tooltip: 'Remove ${_name(path)}',
+                tooltip: AetherLocalizations.of(
+                  context,
+                ).removeItemLabel(_name(path)),
                 icon: Icon(AetherIcons.close.outline, size: 18),
                 onPressed: () {
                   setState(() => _files.remove(path));

@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/motion_effects.dart';
+import '../foundation/localizations.dart';
 import '../motion/controller.dart';
 import '../overlays/overlays.dart';
 import '../theme/theme.dart';
@@ -392,18 +393,40 @@ class _TitleBarState extends State<AetherTitleBar> with WidgetsBindingObserver {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          for (final (i, label, action) in [
-                            (3, 'Minimize', widget.onMinimize),
+                          for (final (i, kind, label, action) in [
+                            (
+                              3,
+                              _CaptionKind.minimize,
+                              AetherLocalizations.of(
+                                context,
+                              ).windowMinimizeLabel,
+                              widget.onMinimize,
+                            ),
                             (
                               4,
-                              widget.maximized ? 'Restore' : 'Maximize',
+                              widget.maximized
+                                  ? _CaptionKind.restore
+                                  : _CaptionKind.maximize,
+                              widget.maximized
+                                  ? AetherLocalizations.of(
+                                      context,
+                                    ).windowRestoreLabel
+                                  : AetherLocalizations.of(
+                                      context,
+                                    ).windowMaximizeLabel,
                               widget.onToggleMaximize,
                             ),
-                            (5, 'Close', widget.onClose),
+                            (
+                              5,
+                              _CaptionKind.close,
+                              AetherLocalizations.of(context).windowCloseLabel,
+                              widget.onClose,
+                            ),
                           ])
                             Expanded(
                               child: _Caption(
                                 key: slots[i],
+                                kind: kind,
                                 label: label,
                                 action: action,
                                 externalHover: i == 4 && widget.maximizeHovered,
@@ -425,14 +448,18 @@ class _TitleBarState extends State<AetherTitleBar> with WidgetsBindingObserver {
   }
 }
 
+enum _CaptionKind { minimize, maximize, restore, close }
+
 class _Caption extends StatefulWidget {
   const _Caption({
     super.key,
+    required this.kind,
     required this.label,
     required this.action,
     this.externalHover = false,
     this.externalPressed = false,
   });
+  final _CaptionKind kind;
   final String label;
   final VoidCallback? action;
   final bool externalHover, externalPressed;
@@ -446,7 +473,7 @@ class _CaptionState extends State<_Caption> {
   bool hover = false, pressed = false, focused = false;
   bool get _isHovered => hover || widget.externalHover;
   bool get _isPressed => pressed || widget.externalPressed;
-  bool get _isClose => widget.label == 'Close';
+  bool get _isClose => widget.kind == _CaptionKind.close;
 
   double _targetBgOpacity() {
     final active = _isHovered || _isPressed || focused;
@@ -569,7 +596,7 @@ class _CaptionState extends State<_Caption> {
                       Transform.scale(scale: scale.value, child: child),
                   child: CustomPaint(
                     size: const Size.square(10),
-                    painter: _Glyph(widget.label, glyphColor),
+                    painter: _Glyph(widget.kind, glyphColor),
                   ),
                 ),
               ),
@@ -582,8 +609,8 @@ class _CaptionState extends State<_Caption> {
 }
 
 class _Glyph extends CustomPainter {
-  _Glyph(this.label, this.color);
-  final String label;
+  _Glyph(this.kind, this.color);
+  final _CaptionKind kind;
   final Color color;
   @override
   void paint(Canvas canvas, Size size) {
@@ -591,12 +618,12 @@ class _Glyph extends CustomPainter {
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
-    switch (label) {
-      case 'Minimize':
+    switch (kind) {
+      case _CaptionKind.minimize:
         canvas.drawLine(const Offset(0, 5.5), const Offset(10, 5.5), p);
-      case 'Maximize':
+      case _CaptionKind.maximize:
         canvas.drawRect(const Rect.fromLTRB(.5, .5, 9.5, 9.5), p);
-      case 'Restore':
+      case _CaptionKind.restore:
         canvas.drawRect(const Rect.fromLTRB(.5, 2.5, 7.5, 9.5), p);
         canvas.drawPath(
           Path()
@@ -607,14 +634,14 @@ class _Glyph extends CustomPainter {
             ..lineTo(7.5, 7.5),
           p,
         );
-      case 'Close':
+      case _CaptionKind.close:
         canvas.drawLine(const Offset(.5, .5), const Offset(9.5, 9.5), p);
         canvas.drawLine(const Offset(.5, 9.5), const Offset(9.5, .5), p);
     }
   }
 
   @override
-  bool shouldRepaint(_Glyph old) => old.label != label || old.color != color;
+  bool shouldRepaint(_Glyph old) => old.kind != kind || old.color != color;
 }
 
 bool _rectNear(Rect a, Rect b) =>

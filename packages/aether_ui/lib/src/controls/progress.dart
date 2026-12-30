@@ -743,7 +743,9 @@ class _BusyState extends State<AetherBusyIndicator>
         ? 5332 * 1350
         : (morphing ? 3250 : 5332);
     return Semantics(
-      label: indeterminate ? 'Loading' : null,
+      label: indeterminate
+          ? AetherLocalizations.of(context).loadingLabel
+          : null,
       value: indeterminate ? null : '${(_fraction * 100).round()}%',
       child: ListenableBuilder(
         listenable: _showFactor,

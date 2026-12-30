@@ -557,7 +557,7 @@ class _FieldState extends State<AetherTextField>
                                   },
                                   child: action(
                                     AetherIcons.close,
-                                    'Clear',
+                                    AetherLocalizations.of(context).clearLabel,
                                     _clear,
                                   ),
                                 ),
@@ -566,7 +566,13 @@ class _FieldState extends State<AetherTextField>
                                   reveal
                                       ? AetherIcons.visibilityOff
                                       : AetherIcons.visibility,
-                                  reveal ? 'Hide password' : 'Show password',
+                                  reveal
+                                      ? AetherLocalizations.of(
+                                          context,
+                                        ).hidePasswordLabel
+                                      : AetherLocalizations.of(
+                                          context,
+                                        ).showPasswordLabel,
                                   () {
                                     setState(() => reveal = !reveal);
                                     node.requestFocus();

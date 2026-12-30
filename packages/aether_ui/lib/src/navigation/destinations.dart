@@ -198,13 +198,15 @@ class _Rail extends State<AetherNavigationRail> {
                 left: toggleX.roundToDouble(),
                 top: 4,
                 child: AetherTooltip(
-                  message: widget.expanded ? 'Collapse rail' : 'Expand rail',
+                  message: widget.expanded
+                      ? AetherLocalizations.of(context).collapseRailLabel
+                      : AetherLocalizations.of(context).expandRailLabel,
                   placement: AetherTooltipPlacement.end,
                   child: AetherIconButton(
                     icon: AetherIcons.viewSidebar,
                     semanticLabel: widget.expanded
-                        ? 'Collapse rail'
-                        : 'Expand rail',
+                        ? AetherLocalizations.of(context).collapseRailLabel
+                        : AetherLocalizations.of(context).expandRailLabel,
                     size: AetherControlSize.small,
                     variant: AetherIconButtonVariant.standard,
                     onPressed: () =>
@@ -848,7 +850,9 @@ class _TabButtonState extends State<AetherTabButton> {
                               ),
                               child: AetherIconButton(
                                 icon: AetherIcons.close,
-                                semanticLabel: 'Close ${widget.label}',
+                                semanticLabel: AetherLocalizations.of(
+                                  context,
+                                ).closeTabLabel(widget.label),
                                 size: AetherControlSize.small,
                                 tone: _closeHover
                                     ? AetherTone.danger

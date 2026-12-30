@@ -249,9 +249,9 @@ class _TitleLayout extends MultiChildLayoutDelegate {
 
 Widget _overflow(List<AetherMenuEntry> entries) => AetherMenu(
   items: entries,
-  trigger: (_, open) => AetherIconButton(
+  trigger: (context, open) => AetherIconButton(
     icon: AetherIcons.moreHoriz,
-    semanticLabel: 'More',
+    semanticLabel: AetherLocalizations.of(context).moreLabel,
     onPressed: open,
   ),
 );

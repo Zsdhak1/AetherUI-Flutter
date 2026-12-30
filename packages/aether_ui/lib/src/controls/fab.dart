@@ -284,7 +284,7 @@ class _SplitState extends State<AetherSplitButton>
                 1,
                 open,
                 Semantics(
-                  label: 'More options',
+                  label: AetherLocalizations.of(context).moreOptionsLabel,
                   child: ListenableBuilder(
                     listenable: angle,
                     builder: (_, _) => Opacity(
@@ -786,7 +786,9 @@ class _DialState extends State<AetherFabMenu>
             variant: w.variant,
             tone: w.tone,
             onPressed: () => _setExpanded(!_expanded),
-            semanticLabel: _expanded ? 'Close actions' : 'Open actions',
+            semanticLabel: _expanded
+                ? AetherLocalizations.of(context).closeActionsLabel
+                : AetherLocalizations.of(context).openActionsLabel,
           ),
         ),
       ),

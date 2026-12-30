@@ -170,7 +170,7 @@ class _InlineAlertState extends State<AetherInlineAlert>
               if (widget.onClose != null)
                 AetherIconButton(
                   icon: AetherIcons.close,
-                  semanticLabel: 'Close',
+                  semanticLabel: AetherLocalizations.of(context).closeLabel,
                   size: AetherControlSize.small,
                   onPressed: () {
                     if (!_internallyClosed) {
@@ -825,7 +825,9 @@ class _ToastBannerState extends State<AetherToastBanner>
                     if (widget.onClose != null)
                       AetherIconButton(
                         icon: AetherIcons.close,
-                        semanticLabel: 'Close',
+                        semanticLabel: AetherLocalizations.of(
+                          context,
+                        ).closeLabel,
                         size: AetherControlSize.small,
                         onPressed: _dismiss,
                       ),

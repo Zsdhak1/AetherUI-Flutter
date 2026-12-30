@@ -159,8 +159,8 @@ class AetherPopconfirm extends StatefulWidget {
     this.confirmLoading = false,
     this.onConfirm,
     this.onCancel,
-    this.confirmText = 'Confirm',
-    this.cancelText = 'Cancel',
+    this.confirmText,
+    this.cancelText,
     this.controller,
     this.preferredEdge = AetherPopoverEdge.auto,
     this.showArrow = true,
@@ -168,7 +168,8 @@ class AetherPopconfirm extends StatefulWidget {
     this.morphEnabled = true,
   });
   final AetherTriggerBuilder trigger;
-  final String title, confirmText, cancelText;
+  final String title;
+  final String? confirmText, cancelText;
   final String? description;
   final AetherIconName icon;
   final bool destructive, confirmLoading, showArrow, morphEnabled;
@@ -238,8 +239,8 @@ class _PopconfirmState extends State<AetherPopconfirm> {
             handle,
             widget.destructive,
             widget.confirmLoading,
-            widget.confirmText,
-            widget.cancelText,
+            widget.confirmText ?? AetherLocalizations.of(context).confirmLabel,
+            widget.cancelText ?? AetherLocalizations.of(context).cancelLabel,
             widget.onConfirm,
             widget.onCancel,
             onBusyChanged: (value) {
@@ -451,8 +452,8 @@ class AetherDialog extends StatefulWidget {
     this.footer,
     this.controller,
     this.width = 420,
-    this.acceptText = 'OK',
-    this.cancelText = 'Cancel',
+    this.acceptText,
+    this.cancelText,
     this.acceptLoading = false,
     this.destructive = false,
     this.dismissOnOutsideClick,
@@ -467,7 +468,7 @@ class AetherDialog extends StatefulWidget {
   final Widget body;
   final Widget? header, footer;
   final double width;
-  final String acceptText, cancelText;
+  final String? acceptText, cancelText;
   final String? subtitle;
   final AetherIconName? icon;
   final AetherTone tone;
@@ -535,7 +536,7 @@ class _AetherDialogState extends State<AetherDialog> {
               if (widget.showCloseButton)
                 AetherIconButton(
                   icon: AetherIcons.close,
-                  semanticLabel: 'Close',
+                  semanticLabel: AetherLocalizations.of(context).closeLabel,
                   size: AetherControlSize.small,
                   variant: AetherIconButtonVariant.standard,
                   onPressed: c.close,
@@ -602,8 +603,10 @@ class _AetherDialogState extends State<AetherDialog> {
                           c,
                           widget.destructive,
                           widget.acceptLoading,
-                          widget.acceptText,
-                          widget.cancelText,
+                          widget.acceptText ??
+                              AetherLocalizations.of(ctx).okLabel,
+                          widget.cancelText ??
+                              AetherLocalizations.of(ctx).cancelLabel,
                           widget.onAccept,
                           widget.onCancel,
                         ),
@@ -863,7 +866,12 @@ Future<T?> showAetherDialog<T>({
       MediaQuery.disableAnimationsOf(context);
   final resolvedLabel =
       barrierLabel ??
-      MaterialLocalizations.of(context).modalBarrierDismissLabel;
+      AetherLocalizations.maybeOf(context)?.modalBarrierDismissLabel ??
+      Localizations.of<MaterialLocalizations>(
+        context,
+        MaterialLocalizations,
+      )?.modalBarrierDismissLabel ??
+      AetherLocalizations.of(context).modalBarrierDismissLabel;
   return Navigator.of(context, rootNavigator: useRootNavigator).push<T>(
     _AetherDialogRoute<T>(
       contentBuilder: builder ?? (_) => body!,
@@ -893,8 +901,8 @@ Future<bool?> showAetherConfirmDialog({
   required String title,
   String? message,
   Widget? body,
-  String confirmText = 'Confirm',
-  String cancelText = 'Cancel',
+  String? confirmText,
+  String? cancelText,
   bool destructive = false,
   bool adaptToBottomSheet = false,
   bool? barrierDismissible,
@@ -904,6 +912,9 @@ Future<bool?> showAetherConfirmDialog({
   RouteSettings? routeSettings,
 }) {
   assert(message != null || body != null, 'Provide message or body');
+  final l10n = AetherLocalizations.of(context);
+  final resolvedConfirmText = confirmText ?? l10n.confirmLabel;
+  final resolvedCancelText = cancelText ?? l10n.cancelLabel;
   return showAetherDialog<bool>(
     context: context,
     width: width,
@@ -922,8 +933,8 @@ Future<bool?> showAetherConfirmDialog({
           Text(message, style: Theme.of(ctx).textTheme.bodyMedium),
         ?body,
         _ConfirmDialogActions(
-          confirmText: confirmText,
-          cancelText: cancelText,
+          confirmText: resolvedConfirmText,
+          cancelText: resolvedCancelText,
           destructive: destructive,
           onConfirm: onConfirm,
         ),

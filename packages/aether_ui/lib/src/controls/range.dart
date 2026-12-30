@@ -504,8 +504,19 @@ class _RangeState extends State<AetherRangeSlider>
                         child: Semantics(
                           slider: true,
                           label: w.semanticLabel == null
-                              ? (right ? 'Upper' : 'Lower')
-                              : '${w.semanticLabel} ${right ? 'upper' : 'lower'}',
+                              ? (right
+                                    ? AetherLocalizations.of(
+                                        context,
+                                      ).rangeUpperLabel
+                                    : AetherLocalizations.of(
+                                        context,
+                                      ).rangeLowerLabel)
+                              : AetherLocalizations.of(
+                                  context,
+                                ).rangeSliderLabel(
+                                  w.semanticLabel!,
+                                  isUpper: right,
+                                ),
                           enabled: enabled,
                           value: fmt(v),
                           increasedValue: fmt(

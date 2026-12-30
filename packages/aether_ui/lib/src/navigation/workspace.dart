@@ -213,7 +213,9 @@ class _DrawerState extends State<AetherDrawer> {
               if (widget.showCloseButton)
                 AetherIconButton(
                   icon: AetherIcons.close,
-                  semanticLabel: 'Close drawer',
+                  semanticLabel: AetherLocalizations.of(
+                    context,
+                  ).closeDrawerLabel,
                   size: AetherControlSize.small,
                   variant: AetherIconButtonVariant.standard,
                   onPressed: control.close,
@@ -1968,7 +1970,9 @@ class _AppShellState extends State<AetherAppShell> {
                   if (widget.inspectorClosable)
                     AetherIconButton(
                       icon: AetherIcons.close,
-                      semanticLabel: 'Close inspector',
+                      semanticLabel: AetherLocalizations.of(
+                        context,
+                      ).closeInspectorLabel,
                       size: AetherControlSize.small,
                       variant: AetherIconButtonVariant.standard,
                       onPressed: () => _setInspectorVisible(false),
@@ -2025,13 +2029,15 @@ class _AppShellState extends State<AetherAppShell> {
 
         final toggleButton = widget.showInspectorToggle
             ? AetherTooltip(
-                message: showInspector ? 'Hide inspector' : 'Show inspector',
+                message: showInspector
+                    ? AetherLocalizations.of(context).hideInspectorLabel
+                    : AetherLocalizations.of(context).showInspectorLabel,
                 placement: AetherTooltipPlacement.bottom,
                 child: AetherIconButton(
                   icon: AetherIcons.viewSidebar,
                   semanticLabel: showInspector
-                      ? 'Hide inspector'
-                      : 'Show inspector',
+                      ? AetherLocalizations.of(context).hideInspectorLabel
+                      : AetherLocalizations.of(context).showInspectorLabel,
                   size: AetherControlSize.small,
                   variant: showInspector
                       ? AetherIconButtonVariant.tonal

@@ -20,6 +20,7 @@ export 'src/core/touch_hit_area.dart';
 export 'src/data/table.dart';
 export 'src/data/tree.dart';
 export 'src/foundation/icons.dart';
+export 'src/foundation/localizations.dart';
 export 'src/foundation/overlay.dart';
 export 'src/input/haptics.dart';
 export 'src/input/modality.dart';

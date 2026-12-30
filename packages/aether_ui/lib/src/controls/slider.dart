@@ -652,7 +652,9 @@ class _SliderState extends State<AetherSlider>
     if (canReset) {
       readout = Semantics(
         button: true,
-        label: 'Reset to ${_format(w.defaultValue!)}',
+        label: AetherLocalizations.of(
+          context,
+        ).resetToValueLabel(_format(w.defaultValue!)),
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           onEnter: (_) => setState(() => _readoutHover = true),
