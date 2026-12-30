@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../aether_ui.dart';
 import '../../surface_lab.dart';
 import '../core/motion_effects.dart';
+import '../core/text_style_resolution.dart';
 import '../interaction/interactive_surface.dart';
 
 part 'strip.dart';
@@ -19,7 +20,10 @@ part 'commands.dart';
 
 double _measure(BuildContext context, String text, TextStyle style) {
   final painter = TextPainter(
-    text: TextSpan(text: text, style: style),
+    text: TextSpan(
+      text: text,
+      style: resolveAetherBoldTextStyle(context, style),
+    ),
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
     maxLines: 1,

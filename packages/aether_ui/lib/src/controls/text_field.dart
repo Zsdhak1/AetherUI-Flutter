@@ -356,7 +356,10 @@ class _FieldState extends State<AetherTextField>
                 if (w.maxLines > 1) {
                   final painter =
                       TextPainter(
-                        text: TextSpan(text: editor.text, style: style),
+                        text: TextSpan(
+                          text: editor.text,
+                          style: resolveAetherBoldTextStyle(context, style),
+                        ),
                         textDirection: Directionality.of(context),
                         textScaler: MediaQuery.textScalerOf(context),
                       )..layout(

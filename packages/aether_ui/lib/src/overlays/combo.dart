@@ -577,8 +577,10 @@ class _Chips extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final style = AetherTheme.typographyOf(context)
-          .style(AetherTypeRole.labelSmall);
+      final style = resolveAetherBoldTextStyle(
+        context,
+        AetherTheme.typographyOf(context).style(AetherTypeRole.labelSmall),
+      );
       final closable = enabled && onRemove != null;
       double measure(String text, {bool withClose = false}) {
         final painter = TextPainter(

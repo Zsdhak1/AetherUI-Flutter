@@ -745,4 +745,126 @@ void main() {
       expect(maybeQueue, same(queue));
     },
   );
+
+  testWidgets(
+    'AetherTheme bridges OS highContrast to contrastLevel 1.0 and preserves data.contrastLevel when off',
+    (tester) async {
+      late AetherThemeData resolved;
+      final base = AetherThemeData(contrastLevel: 0.4);
+
+      Widget harness({required bool highContrast}) => MediaQuery(
+        data: MediaQueryData(
+          size: const Size(1024, 768),
+          highContrast: highContrast,
+        ),
+        child: AetherTheme(
+          data: base,
+          child: capture((data) => resolved = data),
+        ),
+      );
+
+      await tester.pumpWidget(harness(highContrast: false));
+      expect(resolved.contrastLevel, 0.4);
+      expect(resolved.colors, same(base.colors));
+
+      await tester.pumpWidget(harness(highContrast: true));
+      expect(resolved.contrastLevel, 1.0);
+      expect(resolved.colors, isNot(same(base.colors)));
+
+      // Default contrastLevel (0.0) is also raised to 1.0 under OS high contrast.
+      final defaultData = AetherThemeData();
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(highContrast: true),
+          child: AetherTheme(
+            data: defaultData,
+            child: capture((data) => resolved = data),
+          ),
+        ),
+      );
+      expect(resolved.contrastLevel, 1.0);
+      expect(resolved.colors, isNot(same(defaultData.colors)));
+    },
+  );
+
+  testWidgets(
+    'AetherTheme bridges disableAnimations and highContrast without MediaQuery size and safely handles absent MediaQuery',
+    (tester) async {
+      late AetherThemeData resolved;
+      final base = AetherThemeData();
+
+      // Absent MediaQuery does not throw and preserves base data.
+      await tester.pumpWidget(
+        AetherTheme(data: base, child: capture((data) => resolved = data)),
+      );
+      expect(resolved.contrastLevel, 0.0);
+      expect(resolved.motion.reduceMotion, isFalse);
+
+      // Minimal MediaQueryData without explicit size still bridges both flags.
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            highContrast: true,
+            disableAnimations: true,
+          ),
+          child: AetherTheme(
+            data: base,
+            child: capture((data) => resolved = data),
+          ),
+        ),
+      );
+      expect(resolved.contrastLevel, 1.0);
+      expect(resolved.motion.reduceMotion, isTrue);
+      expect(resolved.accessibility.reduceMotion, isTrue);
+    },
+  );
+
+  testWidgets(
+    'toggling MediaQuery highContrast notifies contrast and colors subscribers without rebuilding metrics',
+    (tester) async {
+      var colorsBuilds = 0;
+      var contrastBuilds = 0;
+      var metricsBuilds = 0;
+      final listeners = Row(
+        textDirection: TextDirection.ltr,
+        children: [
+          Builder(
+            builder: (context) {
+              AetherTheme.colorsOf(context);
+              colorsBuilds++;
+              return const SizedBox.shrink();
+            },
+          ),
+          Builder(
+            builder: (context) {
+              AetherTheme.contrastOf(context);
+              contrastBuilds++;
+              return const SizedBox.shrink();
+            },
+          ),
+          Builder(
+            builder: (context) {
+              AetherTheme.metricsOf(context);
+              metricsBuilds++;
+              return const SizedBox.shrink();
+            },
+          ),
+        ],
+      );
+      final data = AetherThemeData();
+      Widget harness(bool highContrast) => MediaQuery(
+        data: MediaQueryData(
+          size: const Size(900, 600),
+          highContrast: highContrast,
+        ),
+        child: AetherTheme(data: data, child: listeners),
+      );
+
+      await tester.pumpWidget(harness(false));
+      expect((colorsBuilds, contrastBuilds, metricsBuilds), (1, 1, 1));
+
+      await tester.pumpWidget(harness(true));
+      expect((colorsBuilds, contrastBuilds, metricsBuilds), (2, 2, 1));
+    },
+  );
 }

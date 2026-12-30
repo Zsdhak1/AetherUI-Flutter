@@ -315,14 +315,18 @@ class _SliderState extends State<AetherSlider>
       );
     }
     final label = _format(w.value);
-    final style = AetherTheme.typographyOf(context)
-        .style(AetherTypeRole.labelSmall, tabularNumbers: true)
-        .copyWith(color: c.inverseOnSurface);
+    final style = resolveAetherBoldTextStyle(
+      context,
+      AetherTheme.typographyOf(context)
+          .style(AetherTypeRole.labelSmall, tabularNumbers: true)
+          .copyWith(color: c.inverseOnSurface),
+    );
     final tickIntervals = w.snapIntervals ?? w.divisions;
     final count = w.showTicks && tickIntervals != null
         ? math.min(25, tickIntervals + 1)
         : 0;
     final direction = Directionality.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
     final lab = enabled ? AetherSurfaceLab.maybeOf(context) : null;
     final fill = !enabled
         ? c.surfaceContainerLow
@@ -440,6 +444,7 @@ class _SliderState extends State<AetherSlider>
                       label,
                       style,
                       direction,
+                      textScaler,
                     ),
                     (canvas, size) {
                       final y = size.height / 2,
@@ -579,6 +584,7 @@ class _SliderState extends State<AetherSlider>
                       final text = TextPainter(
                         text: TextSpan(text: label, style: style),
                         textDirection: direction,
+                        textScaler: textScaler,
                       )..layout();
                       final bw = math.max(30.0, text.width + 14),
                           bh = math.max(22.0, text.height + 6);
