@@ -695,9 +695,11 @@ class _ResultsState extends State<_Results> {
                                     borderRadius: pillRadius,
                                   ),
                                   child: Align(
-                                    alignment: Alignment.centerLeft,
+                                    alignment: AlignmentDirectional.centerStart,
                                     child: Padding(
-                                      padding: const EdgeInsets.only(left: 3),
+                                      padding: const EdgeInsetsDirectional.only(
+                                        start: 3,
+                                      ),
                                       child: FractionallySizedBox(
                                         heightFactor: 0.52,
                                         child: Container(
@@ -715,14 +717,15 @@ class _ResultsState extends State<_Results> {
                                 ),
                               ),
                               for (var i = headerStart; i < headerEnd; i++)
-                                Positioned(
+                                Positioned.directional(
+                                  textDirection: aetherTextDirectionOf(context),
                                   key: ValueKey(('h', i)),
-                                  left: 12,
+                                  start: 12,
                                   top: _headers[i].top,
                                   height: _headers[i].height,
-                                  right: 8,
+                                  end: 8,
                                   child: Align(
-                                    alignment: Alignment.centerLeft,
+                                    alignment: AlignmentDirectional.centerStart,
                                     child: Text(
                                       _headers[i].label,
                                       style: t.labelMedium?.copyWith(

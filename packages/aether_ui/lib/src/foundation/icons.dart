@@ -124,21 +124,35 @@ enum AetherIcons {
   ),
   chevronLeft(
     'chevron_left',
-    IconData(0xe5cb, fontFamily: 'AetherRounded', fontPackage: 'aether_ui'),
+    IconData(
+      0xe5cb,
+      fontFamily: 'AetherRounded',
+      fontPackage: 'aether_ui',
+      matchTextDirection: true,
+    ),
     IconData(
       0xe5cb,
       fontFamily: 'AetherRoundedFilled',
       fontPackage: 'aether_ui',
+      matchTextDirection: true,
     ),
+    matchTextDirection: true,
   ),
   chevronRight(
     'chevron_right',
-    IconData(0xe5cc, fontFamily: 'AetherRounded', fontPackage: 'aether_ui'),
+    IconData(
+      0xe5cc,
+      fontFamily: 'AetherRounded',
+      fontPackage: 'aether_ui',
+      matchTextDirection: true,
+    ),
     IconData(
       0xe5cc,
       fontFamily: 'AetherRoundedFilled',
       fontPackage: 'aether_ui',
+      matchTextDirection: true,
     ),
+    matchTextDirection: true,
   ),
   expandMore(
     'expand_more',
@@ -160,21 +174,35 @@ enum AetherIcons {
   ),
   arrowBack(
     'arrow_back',
-    IconData(0xe5c4, fontFamily: 'AetherRounded', fontPackage: 'aether_ui'),
+    IconData(
+      0xe5c4,
+      fontFamily: 'AetherRounded',
+      fontPackage: 'aether_ui',
+      matchTextDirection: true,
+    ),
     IconData(
       0xe5c4,
       fontFamily: 'AetherRoundedFilled',
       fontPackage: 'aether_ui',
+      matchTextDirection: true,
     ),
+    matchTextDirection: true,
   ),
   arrowForward(
     'arrow_forward',
-    IconData(0xe5c8, fontFamily: 'AetherRounded', fontPackage: 'aether_ui'),
+    IconData(
+      0xe5c8,
+      fontFamily: 'AetherRounded',
+      fontPackage: 'aether_ui',
+      matchTextDirection: true,
+    ),
     IconData(
       0xe5c8,
       fontFamily: 'AetherRoundedFilled',
       fontPackage: 'aether_ui',
+      matchTextDirection: true,
     ),
+    matchTextDirection: true,
   ),
   arrowUpward(
     'arrow_upward',
@@ -430,21 +458,35 @@ enum AetherIcons {
   ),
   skipNext(
     'skip_next',
-    IconData(0xe044, fontFamily: 'AetherRounded', fontPackage: 'aether_ui'),
+    IconData(
+      0xe044,
+      fontFamily: 'AetherRounded',
+      fontPackage: 'aether_ui',
+      matchTextDirection: true,
+    ),
     IconData(
       0xe044,
       fontFamily: 'AetherRoundedFilled',
       fontPackage: 'aether_ui',
+      matchTextDirection: true,
     ),
+    matchTextDirection: true,
   ),
   skipPrevious(
     'skip_previous',
-    IconData(0xe045, fontFamily: 'AetherRounded', fontPackage: 'aether_ui'),
+    IconData(
+      0xe045,
+      fontFamily: 'AetherRounded',
+      fontPackage: 'aether_ui',
+      matchTextDirection: true,
+    ),
     IconData(
       0xe045,
       fontFamily: 'AetherRoundedFilled',
       fontPackage: 'aether_ui',
+      matchTextDirection: true,
     ),
+    matchTextDirection: true,
   ),
   volumeUp(
     'volume_up',
@@ -646,12 +688,19 @@ enum AetherIcons {
   ),
   openInNew(
     'open_in_new',
-    IconData(0xe89e, fontFamily: 'AetherRounded', fontPackage: 'aether_ui'),
+    IconData(
+      0xe89e,
+      fontFamily: 'AetherRounded',
+      fontPackage: 'aether_ui',
+      matchTextDirection: true,
+    ),
     IconData(
       0xe89e,
       fontFamily: 'AetherRoundedFilled',
       fontPackage: 'aether_ui',
+      matchTextDirection: true,
     ),
+    matchTextDirection: true,
   ),
   fullscreen(
     'fullscreen',
@@ -916,12 +965,19 @@ enum AetherIcons {
   ),
   backspace(
     'backspace',
-    IconData(0xe14a, fontFamily: 'AetherRounded', fontPackage: 'aether_ui'),
+    IconData(
+      0xe14a,
+      fontFamily: 'AetherRounded',
+      fontPackage: 'aether_ui',
+      matchTextDirection: true,
+    ),
     IconData(
       0xe14a,
       fontFamily: 'AetherRoundedFilled',
       fontPackage: 'aether_ui',
+      matchTextDirection: true,
     ),
+    matchTextDirection: true,
   ),
   batteryFull(
     'battery_full',
@@ -1186,12 +1242,19 @@ enum AetherIcons {
   ),
   logout(
     'logout',
-    IconData(0xe9ba, fontFamily: 'AetherRounded', fontPackage: 'aether_ui'),
+    IconData(
+      0xe9ba,
+      fontFamily: 'AetherRounded',
+      fontPackage: 'aether_ui',
+      matchTextDirection: true,
+    ),
     IconData(
       0xe9ba,
       fontFamily: 'AetherRoundedFilled',
       fontPackage: 'aether_ui',
+      matchTextDirection: true,
     ),
+    matchTextDirection: true,
   ),
   minimize(
     'minimize',
@@ -1258,12 +1321,19 @@ enum AetherIcons {
   ),
   redo(
     'redo',
-    IconData(0xe15a, fontFamily: 'AetherRounded', fontPackage: 'aether_ui'),
+    IconData(
+      0xe15a,
+      fontFamily: 'AetherRounded',
+      fontPackage: 'aether_ui',
+      matchTextDirection: true,
+    ),
     IconData(
       0xe15a,
       fontFamily: 'AetherRoundedFilled',
       fontPackage: 'aether_ui',
+      matchTextDirection: true,
     ),
+    matchTextDirection: true,
   ),
   security(
     'security',
@@ -1339,21 +1409,35 @@ enum AetherIcons {
   ),
   undo(
     'undo',
-    IconData(0xe166, fontFamily: 'AetherRounded', fontPackage: 'aether_ui'),
+    IconData(
+      0xe166,
+      fontFamily: 'AetherRounded',
+      fontPackage: 'aether_ui',
+      matchTextDirection: true,
+    ),
     IconData(
       0xe166,
       fontFamily: 'AetherRoundedFilled',
       fontPackage: 'aether_ui',
+      matchTextDirection: true,
     ),
+    matchTextDirection: true,
   ),
   viewSidebar(
     'view_sidebar',
-    IconData(0xf114, fontFamily: 'AetherRounded', fontPackage: 'aether_ui'),
+    IconData(
+      0xf114,
+      fontFamily: 'AetherRounded',
+      fontPackage: 'aether_ui',
+      matchTextDirection: true,
+    ),
     IconData(
       0xf114,
       fontFamily: 'AetherRoundedFilled',
       fontPackage: 'aether_ui',
+      matchTextDirection: true,
     ),
+    matchTextDirection: true,
   ),
   formatAlignLeft(
     'format_align_left',
@@ -1429,12 +1513,19 @@ enum AetherIcons {
   ),
   subdirectoryArrowRight(
     'subdirectory_arrow_right',
-    IconData(0xe5da, fontFamily: 'AetherRounded', fontPackage: 'aether_ui'),
+    IconData(
+      0xe5da,
+      fontFamily: 'AetherRounded',
+      fontPackage: 'aether_ui',
+      matchTextDirection: true,
+    ),
     IconData(
       0xe5da,
       fontFamily: 'AetherRoundedFilled',
       fontPackage: 'aether_ui',
+      matchTextDirection: true,
     ),
+    matchTextDirection: true,
   ),
   stickyNote2(
     'sticky_note_2',
@@ -1645,12 +1736,19 @@ enum AetherIcons {
   ),
   send(
     'send',
-    IconData(0xe163, fontFamily: 'AetherRounded', fontPackage: 'aether_ui'),
+    IconData(
+      0xe163,
+      fontFamily: 'AetherRounded',
+      fontPackage: 'aether_ui',
+      matchTextDirection: true,
+    ),
     IconData(
       0xe163,
       fontFamily: 'AetherRoundedFilled',
       fontPackage: 'aether_ui',
+      matchTextDirection: true,
     ),
+    matchTextDirection: true,
   ),
   chatBubble(
     'chat_bubble',
@@ -1699,12 +1797,19 @@ enum AetherIcons {
   ),
   login(
     'login',
-    IconData(0xea77, fontFamily: 'AetherRounded', fontPackage: 'aether_ui'),
+    IconData(
+      0xea77,
+      fontFamily: 'AetherRounded',
+      fontPackage: 'aether_ui',
+      matchTextDirection: true,
+    ),
     IconData(
       0xea77,
       fontFamily: 'AetherRoundedFilled',
       fontPackage: 'aether_ui',
+      matchTextDirection: true,
     ),
+    matchTextDirection: true,
   ),
   myLocation(
     'my_location',
@@ -1743,7 +1848,13 @@ enum AetherIcons {
     ),
   );
 
-  const AetherIcons(this.symbol, this.outline, this.filled);
+  const AetherIcons(
+    this.symbol,
+    this.outline,
+    this.filled, {
+    this.matchTextDirection = false,
+  });
   final String symbol;
   final IconData outline, filled;
+  final bool matchTextDirection;
 }

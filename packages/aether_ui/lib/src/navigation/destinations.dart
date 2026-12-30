@@ -131,16 +131,18 @@ class _Rail extends State<AetherNavigationRail> {
         (!widget.collapsible || p > 0.12);
     final toggleLeftLimit = widget.collapsible ? toggleX : headerW;
     final titleX = innerW + 2;
+    final dir = aetherTextDirectionOf(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 10, 4),
       child: SizedBox(
         height: 36,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
             if (showBrand)
-              Positioned(
-                left: ((innerW - 28) * 0.5).roundToDouble(),
+              Positioned.directional(
+                textDirection: dir,
+                start: ((innerW - 28) * 0.5).roundToDouble(),
                 top: 4,
                 child: Opacity(
                   opacity: widget.collapsible ? labelOpacity : 1.0,
@@ -163,8 +165,9 @@ class _Rail extends State<AetherNavigationRail> {
                 ),
               ),
             if (showTitle)
-              Positioned(
-                left: titleX,
+              Positioned.directional(
+                textDirection: dir,
+                start: titleX,
                 top: 0,
                 bottom: 0,
                 width: math.max(0.0, toggleLeftLimit - titleX - 6),
@@ -194,8 +197,9 @@ class _Rail extends State<AetherNavigationRail> {
                 ),
               ),
             if (widget.collapsible)
-              Positioned(
-                left: toggleX.roundToDouble(),
+              Positioned.directional(
+                textDirection: dir,
+                start: toggleX.roundToDouble(),
                 top: 4,
                 child: AetherTooltip(
                   message: widget.expanded ? 'Collapse rail' : 'Expand rail',
@@ -294,8 +298,12 @@ class _Rail extends State<AetherNavigationRail> {
                                       child: Stack(
                                         children: [
                                           if (labelOpacity > 0.02)
-                                            Positioned(
-                                              left: math.max(
+                                            Positioned.directional(
+                                              textDirection:
+                                                  aetherTextDirectionOf(
+                                                    context,
+                                                  ),
+                                              start: math.max(
                                                 8.0,
                                                 ((math.max(
                                                               24.0,
@@ -306,7 +314,7 @@ class _Rail extends State<AetherNavigationRail> {
                                                         0.5)
                                                     .roundToDouble(),
                                               ),
-                                              right: 8,
+                                              end: 8,
                                               bottom: 4,
                                               child: Opacity(
                                                 opacity: labelOpacity * 0.85,
@@ -443,11 +451,12 @@ class _Rail extends State<AetherNavigationRail> {
                   ?widget.footer,
                 ],
               ),
-              const Positioned(
+              Positioned.directional(
+                textDirection: aetherTextDirectionOf(context),
                 top: 0,
                 bottom: 0,
-                right: 0,
-                child: AetherDivider(axis: Axis.vertical),
+                end: 0,
+                child: const AetherDivider(axis: Axis.vertical),
               ),
             ],
           ),
@@ -497,11 +506,17 @@ class AetherNavigationBar extends StatelessWidget {
     final strip = LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth / math.max(1, items.length);
+        final isRtl = isAetherRtl(context);
         return _Strip(
           floating ? _Kind.floating : _Kind.docked,
           [
             for (var i = 0; i < items.length; i++)
-              Rect.fromLTWH(i * w, 0, w, 72),
+              Rect.fromLTWH(
+                isRtl ? constraints.maxWidth - (i + 1) * w : i * w,
+                0,
+                w,
+                72,
+              ),
           ],
           selectedIndex,
           onChanged,
@@ -1053,6 +1068,12 @@ class _TabBarState extends State<AetherTabBar> {
       rects.add(Rect.fromLTWH(x, 0, width, h));
       x += width;
     }
+    if (isAetherRtl(context)) {
+      for (var i = 0; i < rects.length; i++) {
+        final r = rects[i];
+        rects[i] = Rect.fromLTWH(x - r.right, r.top, r.width, r.height);
+      }
+    }
     final hasDoubleTap = widget.tabs.any((t) => t.onDoubleTap != null);
     final pillBackground = dark
         ? c.surfaceContainerLow
@@ -1155,7 +1176,7 @@ class _TabBarState extends State<AetherTabBar> {
             children: [
               Flexible(child: scrollStack),
               Padding(
-                padding: const EdgeInsets.only(left: 8, right: 4),
+                padding: const EdgeInsetsDirectional.only(start: 8, end: 4),
                 child: widget.trailing!,
               ),
             ],

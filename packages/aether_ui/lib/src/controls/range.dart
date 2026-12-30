@@ -150,9 +150,20 @@ class _RangeState extends State<AetherRangeSlider>
       }
       return;
     }
+    final dir = aetherTextDirectionOf(context);
     final travel = math.max(1.0, width - thumbSize);
-    final x = thumbSize / 2 + travel * a.value.clamp(0.0, 1.0);
-    final y = math.max(x, thumbSize / 2 + travel * b.value.clamp(0.0, 1.0));
+    final x = aetherHorizontalPosition(
+      a.value.clamp(0.0, 1.0),
+      thumbSize / 2,
+      travel,
+      dir,
+    );
+    final y = aetherHorizontalPosition(
+      b.value.clamp(0.0, 1.0),
+      thumbSize / 2,
+      travel,
+      dir,
+    );
     final hitR = thumbSize / 2 + 6;
     final cy = controlHeight / 2;
     final d1 = (local - Offset(x, cy)).distance;
@@ -265,6 +276,8 @@ class _RangeState extends State<AetherRangeSlider>
 
     return LayoutBuilder(
       builder: (_, constraints) {
+        final dir = aetherTextDirectionOf(context);
+        final isRtl = dir == TextDirection.rtl;
         final width = constraints.constrainWidth(220),
             travel = math.max(1.0, width - thumbSize);
 
@@ -272,12 +285,18 @@ class _RangeState extends State<AetherRangeSlider>
           if (ambiguous) {
             if (dx == origin) return;
             setState(() {
-              upper = dx > origin;
+              upper = isRtl ? dx < origin : dx > origin;
               lastActiveHandle = upper ? 1 : 0;
               ambiguous = false;
             });
           }
-          change(upper, w.min + span * (dx - thumbSize / 2) / travel);
+          final progress = aetherHorizontalProgress(
+            dx,
+            thumbSize / 2,
+            travel,
+            dir,
+          );
+          change(upper, w.min + span * progress);
         }
 
         void release(PointerEvent e) {
@@ -376,12 +395,16 @@ class _RangeState extends State<AetherRangeSlider>
                 : (e) {
                     if (pointer != null || e.buttons != kPrimaryButton) return;
                     origin = e.localPosition.dx;
-                    final mid =
-                        thumbSize / 2 + travel * (a.value + b.value) / 2;
+                    final mid = aetherHorizontalPosition(
+                      (a.value + b.value) / 2,
+                      thumbSize / 2,
+                      travel,
+                      dir,
+                    );
                     final nextAmbiguous =
                         (origin - mid).abs() < .5 &&
                         (a.value - b.value).abs() * travel < thumbSize;
-                    final nextUpper = origin > mid;
+                    final nextUpper = isRtl ? origin < mid : origin > mid;
                     setState(() {
                       pointer = e.pointer;
                       ambiguous = nextAmbiguous;
@@ -440,8 +463,18 @@ class _RangeState extends State<AetherRangeSlider>
                 builder: (_, _) {
                   final effA = a.value.clamp(0.0, 1.0);
                   final effB = b.value.clamp(0.0, 1.0);
-                  final x = thumbSize / 2 + travel * effA;
-                  final y = math.max(x, thumbSize / 2 + travel * effB);
+                  final x = aetherHorizontalPosition(
+                    effA,
+                    thumbSize / 2,
+                    travel,
+                    dir,
+                  );
+                  final y = aetherHorizontalPosition(
+                    effB,
+                    thumbSize / 2,
+                    travel,
+                    dir,
+                  );
                   final h =
                       baseTrackH +
                       math.max(firstPress.value, secondPress.value) * 1.5;
@@ -549,7 +582,7 @@ class _RangeState extends State<AetherRangeSlider>
                                 stepBy(1000000);
                                 return KeyEventResult.handled;
                               }
-                              final d = _direction(e.logicalKey);
+                              final d = _direction(e.logicalKey, dir);
                               if (d == 0) return KeyEventResult.ignored;
                               stepBy(d);
                               return KeyEventResult.handled;
@@ -637,8 +670,8 @@ class _RangeState extends State<AetherRangeSlider>
                         ),
                       ),
                       Positioned(
-                        left: x,
-                        width: math.max(0.0, y - x),
+                        left: math.min(x, y),
+                        width: (y - x).abs(),
                         top: (controlHeight - h) / 2,
                         height: h,
                         child: DecoratedBox(
@@ -651,8 +684,12 @@ class _RangeState extends State<AetherRangeSlider>
                       for (var i = 0; i < tickCount; i++)
                         Positioned(
                           left:
-                              thumbSize / 2 +
-                              i / (tickCount - 1) * travel -
+                              aetherHorizontalPosition(
+                                i / (tickCount - 1),
+                                thumbSize / 2,
+                                travel,
+                                dir,
+                              ) -
                               1.5,
                           top: (controlHeight - 3) / 2,
                           width: 3,

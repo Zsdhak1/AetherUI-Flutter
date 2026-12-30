@@ -163,16 +163,16 @@ class _SplitState extends State<AetherSplitButton>
           _syncSprings();
         }
         final activeHover = interactive && (hover || (i == 1 && _menuOpen));
-        final segRadius = BorderRadius.only(
-          topLeft: Radius.circular(i == 0 ? _outerR() : (down ? innerR() : 0)),
-          bottomLeft: Radius.circular(
+        final segRadius = BorderRadiusDirectional.only(
+          topStart: Radius.circular(i == 0 ? _outerR() : (down ? innerR() : 0)),
+          bottomStart: Radius.circular(
             i == 0 ? _outerR() : (down ? innerR() : 0),
           ),
-          topRight: Radius.circular(i == 1 ? _outerR() : (down ? innerR() : 0)),
-          bottomRight: Radius.circular(
+          topEnd: Radius.circular(i == 1 ? _outerR() : (down ? innerR() : 0)),
+          bottomEnd: Radius.circular(
             i == 1 ? _outerR() : (down ? innerR() : 0),
           ),
-        );
+        ).resolve(aetherTextDirectionOf(context));
         final hoverAlpha = down || !interactive || !activeHover
             ? 0.0
             : filled
@@ -580,7 +580,7 @@ class _FabState extends State<_FabBody>
                 ListenableBuilder(
                   listenable: width,
                   child: Padding(
-                    padding: const EdgeInsets.only(right: 20),
+                    padding: const EdgeInsetsDirectional.only(end: 20),
                     child: ExcludeSemantics(
                       child: AetherText(
                         w.label!,
@@ -592,7 +592,7 @@ class _FabState extends State<_FabBody>
                   builder: (_, child) => ClipRect(
                     child: Align(
                       widthFactor: width.value.clamp(0, 1),
-                      alignment: Alignment.centerLeft,
+                      alignment: AlignmentDirectional.centerStart,
                       child: Opacity(
                         opacity: ((width.value - .25) / .55).clamp(0, 1),
                         child: child,
@@ -728,6 +728,7 @@ class _DialState extends State<AetherFabMenu>
     final activeIcon = _expanded && w.icon != AetherIcons.add
         ? w.closeIcon
         : w.icon;
+    final dir = aetherTextDirectionOf(context);
     return OverlayPortal(
       controller: _overlay,
       overlayChildBuilder: (_) => Stack(
@@ -735,8 +736,8 @@ class _DialState extends State<AetherFabMenu>
           CompositedTransformFollower(
             link: _link,
             showWhenUnlinked: false,
-            targetAnchor: Alignment.topRight,
-            followerAnchor: Alignment.bottomRight,
+            targetAnchor: AlignmentDirectional.topEnd.resolve(dir),
+            followerAnchor: AlignmentDirectional.bottomEnd.resolve(dir),
             offset: const Offset(0, -10),
             child: ListenableBuilder(
               listenable: _open,
@@ -824,7 +825,9 @@ class _FabMenuPillState extends State<_FabMenuPill> {
         opacity: p.clamp(0.0, 1.0),
         child: Transform.scale(
           scale: .78 + .22 * p,
-          alignment: Alignment.bottomRight,
+          alignment: AlignmentDirectional.bottomEnd.resolve(
+            aetherTextDirectionOf(context),
+          ),
           child: Semantics(
             button: true,
             enabled: p >= .1,

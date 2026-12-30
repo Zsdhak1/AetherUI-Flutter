@@ -337,7 +337,11 @@ class _RowsState extends State<_Rows> {
   KeyEventResult keyEvent(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.arrowLeft) {
+    final hStep = aetherHorizontalArrowStep(
+      key,
+      aetherTextDirectionOf(context),
+    );
+    if (hStep < 0) {
       if (widget.mobileSheet && _stack.isNotEmpty) {
         _popSubmenu();
         return KeyEventResult.handled;
@@ -375,8 +379,7 @@ class _RowsState extends State<_Rows> {
     if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter ||
         key == LogicalKeyboardKey.space && widget.header == null ||
-        key == LogicalKeyboardKey.arrowRight &&
-            item(index)?.submenu.isNotEmpty == true) {
+        hStep > 0 && item(index)?.submenu.isNotEmpty == true) {
       invokeRow(index < 0 ? cursor : index);
       return KeyEventResult.handled;
     }
@@ -515,7 +518,7 @@ class _RowsState extends State<_Rows> {
     }
     if (e is AetherMenuSectionHeader) {
       return Align(
-        alignment: Alignment.centerLeft,
+        alignment: AlignmentDirectional.centerStart,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Text(
@@ -656,7 +659,7 @@ class _MenuRowState extends State<_MenuRow> {
             SizedBox(
               width: 26,
               child: Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: r.iconWidget != null
                     ? _buildMenuIconWidget(
                         r.iconWidget!,

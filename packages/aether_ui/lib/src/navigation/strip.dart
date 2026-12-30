@@ -293,6 +293,25 @@ class _StripState extends State<_Strip> {
   double fractional(double x) {
     if (widget.items.isEmpty) return 0.0;
     final last = widget.items.length - 1;
+    final reversed = !vertical && last > 0 && center(0) > center(last);
+    if (reversed) {
+      if (x > center(0) || x < center(last)) {
+        final edge = x > center(0) ? 0 : last;
+        final r = widget.items[edge];
+        final span = r.width;
+        if (span <= 0) return edge.toDouble();
+        final d = (center(edge) - x) / span;
+        return _rubberBandEdge(edge + d, edge, d, span);
+      }
+      for (var i = 1; i <= last; i++) {
+        if (x >= center(i)) {
+          final delta = center(i - 1) - center(i);
+          if (delta <= 0) return i.toDouble();
+          return i - 1 + (center(i - 1) - x) / delta;
+        }
+      }
+      return last.toDouble();
+    }
     if (x < center(0) || x > center(last)) {
       final edge = x < center(0) ? 0 : last;
       final r = widget.items[edge];
@@ -401,7 +420,8 @@ class _StripState extends State<_Strip> {
       final r = Rect.lerp(pill(v.floor()), pill(v.ceil()), v - v.floor())!;
       final slot = widget.items[v.round()];
       final slotSpan = vertical ? slot.height : slot.width;
-      final delta = (position.value - v) * slotSpan;
+      final reversed = !vertical && last > 0 && center(0) > center(last);
+      final delta = (position.value - v) * slotSpan * (reversed ? -1 : 1);
       final reduced = AetherTheme.motionOf(context).reduceMotion;
       final velPx = position.velocity.abs() * slotSpan;
 
@@ -509,7 +529,7 @@ class _StripState extends State<_Strip> {
                 motion: magnet.offset,
                 child: showRailAccent
                     ? Align(
-                        alignment: Alignment.centerLeft,
+                        alignment: AlignmentDirectional.centerStart,
                         child: Container(
                           width: 3,
                           height: math.max(10, (h * 0.56).roundToDouble()),
@@ -735,18 +755,13 @@ class _StripState extends State<_Strip> {
           if (last >= 0) _activate(last);
           return KeyEventResult.handled;
         }
-        final step =
-            key ==
-                (vertical
-                    ? LogicalKeyboardKey.arrowDown
-                    : LogicalKeyboardKey.arrowRight)
-            ? 1
-            : key ==
-                  (vertical
-                      ? LogicalKeyboardKey.arrowUp
-                      : LogicalKeyboardKey.arrowLeft)
-            ? -1
-            : 0;
+        final step = vertical
+            ? (key == LogicalKeyboardKey.arrowDown
+                  ? 1
+                  : key == LogicalKeyboardKey.arrowUp
+                  ? -1
+                  : 0)
+            : aetherHorizontalArrowStep(key, aetherTextDirectionOf(context));
         if (step == 0) return KeyEventResult.ignored;
         final next = _stepEnabled(step);
         if (next >= 0) _activate(next);

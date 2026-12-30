@@ -1937,7 +1937,7 @@ class _AppShellState extends State<AetherAppShell> {
         children: [
           if (hasHeader || widget.inspectorClosable) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 8, 8),
               child: Row(
                 spacing: 8,
                 children: [
@@ -2106,7 +2106,7 @@ class _AppShellState extends State<AetherAppShell> {
               return const SizedBox.shrink();
             }
             return Align(
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: SizedBox(
                 width: math.min(inspectorOverlayWidth, viewport.width),
                 height: viewport.height,

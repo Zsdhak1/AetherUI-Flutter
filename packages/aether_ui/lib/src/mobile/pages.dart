@@ -124,7 +124,8 @@ class _PageStack extends State<AetherPageStack> {
           }
           final k = event.logicalKey;
           if (k == LogicalKeyboardKey.escape ||
-              (k == LogicalKeyboardKey.arrowLeft &&
+              (aetherHorizontalArrowStep(k, aetherTextDirectionOf(context)) <
+                      0 &&
                   HardwareKeyboard.instance.isAltPressed)) {
             pop();
             return KeyEventResult.handled;
@@ -197,8 +198,10 @@ class _PageStack extends State<AetherPageStack> {
                                             ),
                                           ),
                                         if (showEdge)
-                                          Positioned(
-                                            left: 0,
+                                          Positioned.directional(
+                                            textDirection:
+                                                aetherTextDirectionOf(context),
+                                            start: 0,
                                             top: 0,
                                             bottom: 0,
                                             width: hairline,
@@ -212,6 +215,7 @@ class _PageStack extends State<AetherPageStack> {
                                       ],
                                     );
                                   }
+                                  final dir = aetherTextDirectionOf(context);
                                   return Offstage(
                                     offstage: diff.abs() >= 1,
                                     child: TickerMode(
@@ -222,7 +226,10 @@ class _PageStack extends State<AetherPageStack> {
                                           ignoring: i != top,
                                           child: FractionalTranslation(
                                             translation: Offset(
-                                              diff * (isUnder ? .28 : 1),
+                                              aetherHorizontalDelta(
+                                                diff * (isUnder ? .28 : 1),
+                                                dir,
+                                              ),
                                               0,
                                             ),
                                             child: page,
@@ -239,8 +246,9 @@ class _PageStack extends State<AetherPageStack> {
                     ),
                   ),
                   if (widget.swipeBackEnabled && top > 0)
-                    Positioned(
-                      left: 0,
+                    Positioned.directional(
+                      textDirection: aetherTextDirectionOf(context),
+                      start: 0,
                       top: 0,
                       bottom: 0,
                       width: widget.edgeSwipeWidth,
@@ -256,7 +264,10 @@ class _PageStack extends State<AetherPageStack> {
                         onHorizontalDragUpdate: (d) {
                           final dx = math.max(
                             0.0,
-                            d.localPosition.dx - _dragStartX,
+                            aetherHorizontalDelta(
+                              d.localPosition.dx - _dragStartX,
+                              aetherTextDirectionOf(context),
+                            ),
                           );
                           if (!_swipeActive && dx <= 6.0) return;
                           _swipeActive = true;
@@ -432,7 +443,7 @@ class _ListDetailPaneState extends State<AetherListDetailPane> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     child: AetherIconButton(
                       icon: AetherIcons.arrowBack,
                       semanticLabel: 'Back',

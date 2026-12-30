@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../interaction/interactive_surface.dart';
 import 'control_contract.dart';
+import 'directionality.dart';
 import 'focus_ring.dart';
 
 /// Shared keyboard-adjustable primitive for 1D and 2D value controls such as
@@ -197,13 +198,12 @@ class _AetherAdjustableState extends State<AetherAdjustable> {
       return KeyEventResult.handled;
     }
 
+    final dir = aetherTextDirectionOf(context);
+    final hStep = aetherHorizontalArrowStep(key, dir);
+
     if (widget.onStep2D != null) {
-      if (key == LogicalKeyboardKey.arrowRight) {
-        widget.onStep2D!(Offset(mult, 0));
-        return KeyEventResult.handled;
-      }
-      if (key == LogicalKeyboardKey.arrowLeft) {
-        widget.onStep2D!(Offset(-mult, 0));
+      if (hStep != 0) {
+        widget.onStep2D!(Offset(hStep * mult, 0));
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.arrowUp) {
@@ -243,26 +243,22 @@ class _AetherAdjustableState extends State<AetherAdjustable> {
         return KeyEventResult.handled;
       }
       if (widget.axis == Axis.horizontal) {
-        if (key == LogicalKeyboardKey.arrowRight ||
-            key == LogicalKeyboardKey.arrowUp) {
+        if (hStep > 0 || key == LogicalKeyboardKey.arrowUp) {
           widget.onStep!(mult);
           return KeyEventResult.handled;
         }
-        if (key == LogicalKeyboardKey.arrowLeft ||
-            key == LogicalKeyboardKey.arrowDown) {
+        if (hStep < 0 || key == LogicalKeyboardKey.arrowDown) {
           widget.onStep!(-mult);
           return KeyEventResult.handled;
         }
       } else {
         final upDelta = widget.invertVertical ? -mult : mult;
         final downDelta = widget.invertVertical ? mult : -mult;
-        if (key == LogicalKeyboardKey.arrowUp ||
-            key == LogicalKeyboardKey.arrowLeft) {
+        if (key == LogicalKeyboardKey.arrowUp || hStep < 0) {
           widget.onStep!(upDelta);
           return KeyEventResult.handled;
         }
-        if (key == LogicalKeyboardKey.arrowDown ||
-            key == LogicalKeyboardKey.arrowRight) {
+        if (key == LogicalKeyboardKey.arrowDown || hStep > 0) {
           widget.onStep!(downDelta);
           return KeyEventResult.handled;
         }

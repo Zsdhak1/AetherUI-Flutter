@@ -1157,9 +1157,9 @@ class _SheetState extends State<_Sheet> {
                                 child: Stack(
                                   children: [
                                     Padding(
-                                      padding: EdgeInsets.only(
-                                        left: anyIcon ? 14 : 18,
-                                        right: 16,
+                                      padding: EdgeInsetsDirectional.only(
+                                        start: anyIcon ? 14 : 18,
+                                        end: 16,
                                       ),
                                       child: Row(
                                         spacing: 12,
@@ -1231,9 +1231,12 @@ class _SheetState extends State<_Sheet> {
                                       ),
                                     ),
                                     if (i < a.items.length - 1)
-                                      Positioned(
-                                        left: anyIcon ? 58 : 16,
-                                        right: 16,
+                                      Positioned.directional(
+                                        textDirection: aetherTextDirectionOf(
+                                          context,
+                                        ),
+                                        start: anyIcon ? 58 : 16,
+                                        end: 16,
                                         bottom: 0,
                                         height: hairline,
                                         child: ColoredBox(

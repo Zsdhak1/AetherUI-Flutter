@@ -97,7 +97,7 @@ class _AetherTextState extends State<AetherText> {
         children: [
           Flexible(
             child: Padding(
-              padding: const EdgeInsets.only(right: 4),
+              padding: const EdgeInsetsDirectional.only(end: 4),
               child: textWidget,
             ),
           ),
