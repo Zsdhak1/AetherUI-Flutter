@@ -412,8 +412,18 @@ class AetherBacklightState extends State<AetherBacklight>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduce = AetherTheme.motionOf(context).reduceMotion;
-    _decorative = AetherTheme.performanceOf(context).decorativeMotionEnabled;
+    _reduce =
+        AetherTheme.maybeOf(
+          context,
+          AetherThemeAspect.motion,
+        )?.motion.reduceMotion ??
+        false;
+    _decorative =
+        AetherTheme.maybeOf(
+          context,
+          AetherThemeAspect.performance,
+        )?.performance.decorativeMotionEnabled ??
+        true;
     _syncFade();
     _syncTicker();
   }

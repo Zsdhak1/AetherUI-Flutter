@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -423,19 +425,23 @@ class _AetherThemeState extends State<AetherTheme> {
   Widget build(BuildContext context) {
     final data = widget.data;
     final size = MediaQuery.maybeSizeOf(context);
-    final resolved = size == null
-        ? data
-        : data.copyWith(
-            layout: AetherLayoutMetrics(
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final highContrast = MediaQuery.maybeHighContrastOf(context) ?? false;
+    final resolved = data.copyWith(
+      layout: size == null
+          ? null
+          : AetherLayoutMetrics(
               width: size.width,
               dpr: MediaQuery.devicePixelRatioOf(context),
               safeAreaBottom: MediaQuery.viewPaddingOf(context).bottom,
               keyboardHeight: MediaQuery.viewInsetsOf(context).bottom,
             ),
-            reduceMotion:
-                data.motion.reduceMotion ||
-                MediaQuery.disableAnimationsOf(context),
-          );
+      reduceMotion: data.motion.reduceMotion || disableAnimations,
+      contrastLevel: highContrast
+          ? math.max(data.contrastLevel, 1.0)
+          : data.contrastLevel,
+    );
     final input = _input;
     return _InputScope(
       input: input,

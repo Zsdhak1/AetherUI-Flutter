@@ -10,6 +10,7 @@ import 'src/core/backlight.dart';
 import 'src/core/elevation_shadow.dart';
 import 'src/motion/controller.dart';
 import 'src/motion/spring_spec.dart';
+import 'src/theme/theme.dart';
 import 'src/tokens/motion.dart';
 
 enum AetherFinish { flat, shadow, relief, dynamic }
@@ -633,6 +634,45 @@ class AetherSurfaceBox extends StatelessWidget {
     final activeLab =
         lab ?? (inheritLab ? AetherSurfaceLab.maybeOf(context) : null);
     final useLab = activeLab != null;
+    final reduceTransparency =
+        AetherTheme.maybeOf(
+          context,
+          AetherThemeAspect.accessibility,
+        )?.accessibility.reduceTransparency ??
+        false;
+    final contrast =
+        AetherTheme.maybeOf(
+          context,
+          AetherThemeAspect.contrast,
+        )?.contrastLevel ??
+        0.0;
+    final highContrast = contrast >= 0.8;
+    final effectiveFill =
+        reduceTransparency && paintFill && fill.a > 0 && fill.a < 1.0
+        ? fill.withValues(alpha: 1.0)
+        : fill;
+    final hasVisibleBorder =
+        borderColor != null && borderColor!.a > 0 && borderWidth > 0;
+    final hasVisibleFill = paintFill && effectiveFill.a > 0;
+    Color? effectiveBorderColor = borderColor;
+    double effectiveBorderWidth = borderWidth;
+    if (highContrast) {
+      if (hasVisibleBorder) {
+        effectiveBorderColor = borderColor!.a < 1.0
+            ? borderColor!.withValues(alpha: 1.0)
+            : borderColor;
+        effectiveBorderWidth = math.max(borderWidth, 2.0);
+      } else if (hasVisibleFill) {
+        final outline = AetherTheme.maybeOf(
+          context,
+          AetherThemeAspect.colors,
+        )?.colors.outline;
+        if (outline != null) {
+          effectiveBorderColor = outline;
+          effectiveBorderWidth = math.max(borderWidth, 2.0);
+        }
+      }
+    }
     return AetherElevationShadow(
       elevation: useLab ? 0 : elevation,
       borderRadius: borderRadius,
@@ -642,7 +682,7 @@ class AetherSurfaceBox extends StatelessWidget {
                 lab: activeLab,
                 anchor: context,
                 borderRadius: borderRadius,
-                fill: fill,
+                fill: effectiveFill,
                 height: height,
                 travel: travel,
                 motion: motion,
@@ -652,7 +692,8 @@ class AetherSurfaceBox extends StatelessWidget {
         child: AetherBacklight(
           style: backlight,
           borderRadius: borderRadius,
-          opaqueSurface: backlightOpaqueSurface ?? (paintFill && fill.a >= .85),
+          opaqueSurface:
+              backlightOpaqueSurface ?? (paintFill && effectiveFill.a >= .85),
           includeSemantics: backlightIncludeSemantics,
           child: CustomPaint(
             painter: useLab
@@ -660,9 +701,9 @@ class AetherSurfaceBox extends StatelessWidget {
                     lab: activeLab,
                     anchor: context,
                     borderRadius: borderRadius,
-                    fill: fill,
-                    borderColor: borderColor,
-                    borderWidth: borderWidth,
+                    fill: effectiveFill,
+                    borderColor: effectiveBorderColor,
+                    borderWidth: effectiveBorderWidth,
                     inset: inset,
                     castShadow: false,
                     paintFill: paintFill,
@@ -681,12 +722,14 @@ class AetherSurfaceBox extends StatelessWidget {
                             boxShadow: boxShadow,
                           ))
                   : BoxDecoration(
-                      color: paintFill ? fill : null,
+                      color: paintFill ? effectiveFill : null,
                       borderRadius: borderRadius,
-                      border: borderColor != null && borderWidth > 0
+                      border:
+                          effectiveBorderColor != null &&
+                              effectiveBorderWidth > 0
                           ? Border.all(
-                              color: borderColor!,
-                              width: borderWidth,
+                              color: effectiveBorderColor,
+                              width: effectiveBorderWidth,
                               strokeAlign: borderStrokeAlign,
                             )
                           : null,

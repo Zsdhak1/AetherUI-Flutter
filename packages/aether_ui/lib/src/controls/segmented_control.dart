@@ -472,8 +472,10 @@ class _SegmentState<T> extends State<AetherSegmentedControl<T>>
   }
 
   double _intrinsicWidth(BuildContext context, AetherMetrics m) {
-    final style = AetherTheme.typographyOf(context)
-        .style(AetherTypeRole.labelLarge);
+    final style = resolveAetherBoldTextStyle(
+      context,
+      AetherTheme.typographyOf(context).style(AetherTypeRole.labelLarge),
+    );
     final padH = widget.size == AetherControlSize.small ? 10.0 : 12.0;
     final iconSize = widget.size == AetherControlSize.small ? 14.0 : 16.0;
     final direction = Directionality.of(context);

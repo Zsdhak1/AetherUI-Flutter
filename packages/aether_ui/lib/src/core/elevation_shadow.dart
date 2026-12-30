@@ -35,11 +35,25 @@ class AetherElevationShadow extends StatefulWidget {
 class _ElevationState extends State<AetherElevationShadow> with RuntimeShader {
   @override
   Widget build(BuildContext context) {
-    final layers = AetherTheme.elevationOf(context).shadows(
-      widget.elevation.clamp(0, 4),
-      color: widget.shadowColor ?? AetherTheme.colorsOf(context).shadow,
-      keyBlur: widget.blur,
-    );
+    final clampedElevation = widget.elevation.clamp(0, 4);
+    final elevation = clampedElevation > 0
+        ? AetherTheme.maybeOf(context, AetherThemeAspect.elevation)?.elevation
+        : null;
+    final shadowColor =
+        widget.shadowColor ??
+        (elevation != null
+            ? AetherTheme.maybeOf(
+                context,
+                AetherThemeAspect.colors,
+              )?.colors.shadow
+            : null);
+    final layers = elevation != null && shadowColor != null
+        ? elevation.shadows(
+            clampedElevation,
+            color: shadowColor,
+            keyBlur: widget.blur,
+          )
+        : const <BoxShadow>[];
     CustomPainter? painter;
     if (layers.isNotEmpty) {
       final key = layers.first.copyWith(
