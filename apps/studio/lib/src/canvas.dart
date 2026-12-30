@@ -1,7 +1,10 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' show PointMode;
 
 import 'package:aether_designer/aether_designer.dart';
 import 'package:aether_ui/aether_ui.dart';
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -811,11 +814,23 @@ class ArtboardState extends State<Artboard> {
                 ),
                 Positioned.fill(
                   child: IgnorePointer(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _GridPainter(
+                          page: origin & Size(page.width * s, page.height * s),
+                          scale: s,
+                          grid: widget.grid,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
                     child: CustomPaint(
                       painter: _Guides(
                         page: origin & Size(page.width * s, page.height * s),
                         scale: s,
-                        grid: widget.grid,
                         rects: rects,
                         hover: !dragging && hovered != null && e.pending == null
                             ? project(hovered.rect)
@@ -856,11 +871,121 @@ class ArtboardState extends State<Artboard> {
   );
 }
 
+@visibleForTesting
+int debugGridPaintCount = 0;
+
+@visibleForTesting
+CustomPainter debugCreateGridPainter({
+  required Rect page,
+  required double scale,
+  required bool grid,
+}) => _GridPainter(page: page, scale: scale, grid: grid);
+
+@visibleForTesting
+CustomPainter debugCreateGuidesPainter({
+  required Rect page,
+  required double scale,
+  required List<Rect> rects,
+  required Rect? box,
+  required Color color,
+  required bool locked,
+  double? x,
+  double? y,
+  Rect? marquee,
+  required bool drop,
+  required List<GapMark> measure,
+  required bool dragging,
+  required bool copying,
+  String? flowPosition,
+  required Rect? refBox,
+  required Rect? hover,
+  required Rect? ghost,
+}) => _Guides(
+  page: page,
+  scale: scale,
+  rects: rects,
+  box: box,
+  color: color,
+  locked: locked,
+  x: x,
+  y: y,
+  marquee: marquee,
+  drop: drop,
+  measure: measure,
+  dragging: dragging,
+  copying: copying,
+  flowPosition: flowPosition,
+  refBox: refBox,
+  hover: hover,
+  ghost: ghost,
+);
+
+class _GridPainter extends CustomPainter {
+  _GridPainter({required this.page, required this.scale, required this.grid});
+
+  final Rect page;
+  final double scale;
+  final bool grid;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    assert(() {
+      debugGridPaintCount++;
+      return true;
+    }());
+    if (!grid || scale <= 0) return;
+    final clip = page.intersect(Offset.zero & size);
+    if (clip.isEmpty) return;
+    double step = 8 * scale;
+    while (step < 10) {
+      step *= 2;
+    }
+    final startX = page.left < 0 ? page.left % step : page.left;
+    final endX = math.min(size.width, page.right);
+    final startY = page.top < 0 ? page.top % step : page.top;
+    final endY = math.min(size.height, page.bottom);
+    var cols = 0;
+    for (var a = startX; a < endX; a += step) {
+      if (a >= 0) cols++;
+    }
+    var rows = 0;
+    for (var b = startY; b < endY; b += step) {
+      if (b >= 0) rows++;
+    }
+    if (cols == 0 || rows == 0) return;
+    final points = Float32List(cols * rows * 2);
+    var i = 0;
+    for (var a = startX; a < endX; a += step) {
+      if (a < 0) continue;
+      for (var b = startY; b < endY; b += step) {
+        if (b < 0) continue;
+        points[i++] = a;
+        points[i++] = b;
+      }
+    }
+    final dot = Paint()
+      ..color = const Color(0x507982a3)
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round;
+    canvas.save();
+    canvas.clipRect(clip);
+    canvas.drawRawPoints(PointMode.points, points, dot);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_GridPainter oldDelegate) {
+    if (!grid && !oldDelegate.grid) return false;
+    return grid != oldDelegate.grid ||
+        page != oldDelegate.page ||
+        scale != oldDelegate.scale;
+  }
+}
+
 class _Guides extends CustomPainter {
   _Guides({
     required this.page,
     required this.scale,
-    required this.grid,
     required this.rects,
     required this.box,
     required this.color,
@@ -879,7 +1004,7 @@ class _Guides extends CustomPainter {
   });
   final Rect page;
   final double scale;
-  final bool grid, locked, drop;
+  final bool locked, drop;
   final List<Rect> rects;
   final Rect? box, marquee;
   final Color color;
@@ -935,29 +1060,6 @@ class _Guides extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..color = color
       ..strokeWidth = 1.5;
-    if (grid) {
-      canvas.save();
-      canvas.clipRect(page.intersect(Offset.zero & size));
-      double step = 8 * scale;
-      while (step < 10) {
-        step *= 2;
-      }
-      final dot = Paint()..color = const Color(0x507982a3);
-      for (
-        var a = page.left < 0 ? page.left % step : page.left;
-        a < math.min(size.width, page.right);
-        a += step
-      ) {
-        for (
-          var b = page.top < 0 ? page.top % step : page.top;
-          b < math.min(size.height, page.bottom);
-          b += step
-        ) {
-          if (a >= 0 && b >= 0) canvas.drawCircle(Offset(a, b), .9, dot);
-        }
-      }
-      canvas.restore();
-    }
     if (drop) canvas.drawRect(page, p);
     if (ghost case final Rect r) {
       canvas.drawRect(r, Paint()..color = color.withValues(alpha: .17));
@@ -1047,5 +1149,22 @@ class _Guides extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Guides oldDelegate) => true;
+  bool shouldRepaint(_Guides oldDelegate) =>
+      page != oldDelegate.page ||
+      scale != oldDelegate.scale ||
+      locked != oldDelegate.locked ||
+      drop != oldDelegate.drop ||
+      box != oldDelegate.box ||
+      marquee != oldDelegate.marquee ||
+      color != oldDelegate.color ||
+      dragging != oldDelegate.dragging ||
+      copying != oldDelegate.copying ||
+      flowPosition != oldDelegate.flowPosition ||
+      refBox != oldDelegate.refBox ||
+      hover != oldDelegate.hover ||
+      ghost != oldDelegate.ghost ||
+      x != oldDelegate.x ||
+      y != oldDelegate.y ||
+      !listEquals(rects, oldDelegate.rects) ||
+      !listEquals(measure, oldDelegate.measure);
 }
