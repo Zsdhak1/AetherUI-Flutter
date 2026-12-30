@@ -280,13 +280,16 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
     _clearSpring.animateTo(showClear ? 1.0 : 0.0);
     if (!_primed) _clearSpring.snapTo(showClear ? 1.0 : 0.0);
 
+    final isInvalid =
+        widget.invalid ||
+        (AetherFormFieldScope.maybeOf(context)?.hasError ?? false);
     final active = widget.enabled && (_focused || _opened);
     final bgTarget = !widget.enabled
         ? colors.surfaceContainer
         : dark
         ? colors.surfaceContainerLow
         : colors.surfaceContainerLowest;
-    final borderTarget = widget.invalid
+    final borderTarget = isInvalid
         ? colors.danger
         : !widget.enabled
         ? colors.outlineVariant
@@ -297,7 +300,7 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
         : colors.outline;
     final iconTarget = !widget.enabled
         ? colors.outline
-        : widget.invalid
+        : isInvalid
         ? colors.danger
         : active
         ? colors.primary
@@ -354,8 +357,9 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
     final padH = widget.size == AetherControlSize.small ? 10.0 : 12.0;
     final iconSize = widget.size == AetherControlSize.small ? 14.0 : 16.0;
     final clearBtnSize = widget.size == AetherControlSize.small ? 18.0 : 20.0;
-    final haloColor = (widget.invalid ? colors.danger : colors.primary)
-        .withValues(alpha: dark ? 0.26 : 0.18);
+    final haloColor = (isInvalid ? colors.danger : colors.primary).withValues(
+      alpha: dark ? 0.26 : 0.18,
+    );
 
     final stacked = date && clock && MediaQuery.sizeOf(context).width < 540;
     final popW = date && clock && !stacked ? 500.0 : 274.0;
@@ -447,7 +451,7 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
           label: label,
           child: AetherFocusRing(
             focused: _focused,
-            invalid: widget.invalid,
+            invalid: isInvalid,
             borderRadius: BorderRadius.circular(
               widget.pill ? h * 0.5 : shapes.sm,
             ),
@@ -720,7 +724,7 @@ class AetherDateTimePickerState extends State<AetherDateTimePicker> {
                                     child: AetherIcon(
                                       AetherIcons.expandMore,
                                       size: 18,
-                                      color: widget.invalid
+                                      color: isInvalid
                                           ? colors.danger
                                           : widget.enabled
                                           ? colors.onSurfaceVariant

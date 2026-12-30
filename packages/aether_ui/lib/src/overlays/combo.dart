@@ -231,14 +231,16 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
     final selected = w.selectedValues ?? [if (w.value != null) w.value as T];
     final clear = w.enabled && w.clearable && selected.isNotEmpty;
     final active = w.enabled && (focused || open);
-    final accent = w.invalid ? c.danger : c.primary;
+    final isInvalid =
+        w.invalid || (AetherFormFieldScope.maybeOf(context)?.hasError ?? false);
+    final accent = isInvalid ? c.danger : c.primary;
 
     final targetFill = !w.enabled
         ? c.surfaceContainer
         : dark
         ? c.surfaceContainerLow
         : c.surfaceContainerLowest;
-    final targetBorder = w.invalid
+    final targetBorder = isInvalid
         ? c.danger
         : !w.enabled
         ? c.outlineVariant
@@ -247,12 +249,12 @@ class _ComboState<T> extends State<AetherComboBox<T>> {
         : c.outline;
     final targetLeadingColor = !w.enabled
         ? c.outline
-        : w.invalid
+        : isInvalid
         ? c.danger
         : active
         ? c.primary
         : c.onSurfaceVariant;
-    final chevronColor = w.invalid
+    final chevronColor = isInvalid
         ? c.danger
         : w.enabled
         ? c.onSurfaceVariant

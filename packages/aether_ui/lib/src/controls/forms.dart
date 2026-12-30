@@ -68,33 +68,204 @@ class AetherTextAreaState extends State<AetherTextArea> {
   }
 
   @override
-  Widget build(BuildContext context) => wrapAetherControlTooltip(
-    tooltip: widget.tooltip,
-    child: AetherTextField(
-      controller: widget.controller ?? local,
-      focusNode: widget.focusNode,
-      label: widget.label,
-      helperText: widget.helperText,
-      errorText: widget.errorText,
-      hintText: widget.hintText,
-      semanticLabel: widget.semanticLabel,
-      enabled: widget.enabled,
-      readOnly: widget.readOnly,
-      invalid: widget.invalid,
-      autofocus: widget.autofocus,
-      monospace: widget.monospace,
-      style: widget.style,
-      minLines: widget.minLines,
-      maxLines: widget.autoGrow ? widget.maxLines : widget.minLines,
-      keyboardType: TextInputType.multiline,
-      textInputAction: widget.textInputAction,
-      textCapitalization: widget.textCapitalization,
-      autofillHints: widget.autofillHints,
-      scrollPadding: widget.scrollPadding,
-      onChanged: widget.onChanged,
-      maxLength: widget.maxLength,
-      showCounter: widget.showCounter,
-    ),
+  Widget build(BuildContext context) {
+    final isInvalid =
+        widget.invalid ||
+        (AetherFormFieldScope.maybeOf(context)?.hasError ?? false);
+    return wrapAetherControlTooltip(
+      tooltip: widget.tooltip,
+      child: AetherTextField(
+        controller: widget.controller ?? local,
+        focusNode: widget.focusNode,
+        label: widget.label,
+        helperText: widget.helperText,
+        errorText: widget.errorText,
+        hintText: widget.hintText,
+        semanticLabel: widget.semanticLabel,
+        enabled: widget.enabled,
+        readOnly: widget.readOnly,
+        invalid: isInvalid,
+        autofocus: widget.autofocus,
+        monospace: widget.monospace,
+        style: widget.style,
+        minLines: widget.minLines,
+        maxLines: widget.autoGrow ? widget.maxLines : widget.minLines,
+        keyboardType: TextInputType.multiline,
+        textInputAction: widget.textInputAction,
+        textCapitalization: widget.textCapitalization,
+        autofillHints: widget.autofillHints,
+        scrollPadding: widget.scrollPadding,
+        onChanged: widget.onChanged,
+        maxLength: widget.maxLength,
+        showCounter: widget.showCounter,
+      ),
+    );
+  }
+}
+
+class AetherFormFieldScope extends InheritedWidget {
+  const AetherFormFieldScope({
+    super.key,
+    required this.hasError,
+    required this.errorText,
+    required this.enabled,
+    required super.child,
+  });
+
+  final bool hasError;
+  final String? errorText;
+  final bool enabled;
+
+  static AetherFormFieldScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AetherFormFieldScope>();
+
+  @override
+  bool updateShouldNotify(AetherFormFieldScope oldWidget) =>
+      hasError != oldWidget.hasError ||
+      errorText != oldWidget.errorText ||
+      enabled != oldWidget.enabled;
+}
+
+Widget _buildAetherFormFieldChrome({
+  required BuildContext context,
+  required Widget child,
+  required AetherSpringController statusSpring,
+  required AetherShakeController shake,
+  required bool hasError,
+  required String? effectiveError,
+  required bool enabled,
+  String? label,
+  bool requiredIndicator = false,
+  bool horizontal = false,
+  String? helper,
+  String? warning,
+  String? success,
+}) {
+  final c = AetherTheme.colorsOf(context);
+  final reduced = AetherTheme.motionOf(context).reduceMotion;
+  final hasWarning = !hasError && warning?.isNotEmpty == true;
+  final hasSuccess = !hasError && !hasWarning && success?.isNotEmpty == true;
+  final labelColor = hasError
+      ? c.danger
+      : hasWarning
+      ? c.semantic.warning.base
+      : c.onSurface;
+  final caption = label == null
+      ? null
+      : Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: AetherAnimatedColor(
+                color: labelColor,
+                duration: const Duration(milliseconds: 120),
+                curve: Curves.easeOutCubic,
+                reduceMotion: reduced,
+                builder: (_, color, _) =>
+                    AetherText(label, emphasized: true, color: color),
+              ),
+            ),
+            if (requiredIndicator) AetherText(' *', color: c.danger),
+          ],
+        );
+  final status = hasError
+      ? effectiveError
+      : hasWarning
+      ? warning
+      : hasSuccess
+      ? success
+      : helper;
+  final statusIcon = hasError
+      ? AetherIcons.error
+      : hasWarning
+      ? AetherIcons.warning
+      : hasSuccess
+      ? AetherIcons.checkCircle
+      : null;
+  final statusColor = hasError
+      ? c.danger
+      : hasWarning
+      ? c.semantic.warning.base
+      : hasSuccess
+      ? c.semantic.success.base
+      : c.onSurfaceVariant;
+  final scopedChild = AetherFormFieldScope(
+    hasError: hasError,
+    errorText: effectiveError,
+    enabled: enabled,
+    child: child,
+  );
+  final field = Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 7,
+    children: [
+      scopedChild,
+      if (status != null)
+        Semantics(
+          liveRegion: true,
+          child: ListenableBuilder(
+            listenable: statusSpring,
+            builder: (_, _) {
+              final v = reduced ? 1.0 : statusSpring.value;
+              final clamped = v.clamp(0.0, 1.0);
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 5,
+                children: [
+                  if (statusIcon != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1.5),
+                      child: Transform.scale(
+                        scale: math.max(0.0, v),
+                        child: AetherIcon(
+                          statusIcon,
+                          size: 14,
+                          color: statusColor,
+                        ),
+                      ),
+                    ),
+                  Flexible(
+                    child: Opacity(
+                      opacity: clamped,
+                      child: Transform.translate(
+                        offset: Offset(0, (1.0 - clamped) * 4.0),
+                        child: AetherText(
+                          status,
+                          role: AetherTypeRole.bodySmall,
+                          color: statusColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+    ],
+  );
+  final content = caption == null
+      ? field
+      : horizontal
+      ? Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            Flexible(child: caption),
+            Expanded(flex: 3, child: field),
+          ],
+        )
+      : Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [caption, field],
+        );
+  return MotionTransform(
+    motion: shake,
+    matrix: (size) => centeredMatrix(size, 1, Offset(shake.value, 0)),
+    child: content,
   );
 }
 
@@ -110,143 +281,36 @@ class AetherFormField<T> extends FormField<T> {
     super.autovalidateMode,
     bool requiredIndicator = false,
     bool horizontal = false,
-    String? helper,
-    String? warning,
-    String? success,
+    this.helper,
+    this.warning,
+    this.success,
     this.errorText,
     this.shakeOnError = true,
   }) : super(
          builder: (state) {
-           final context = state.context, c = AetherTheme.colorsOf(context);
-           final reduced = AetherTheme.motionOf(context).reduceMotion;
            final formState = state as AetherFormFieldState<T>;
            final effectiveError = state.errorText ?? errorText;
            final hasError = effectiveError?.isNotEmpty == true;
-           final hasWarning = !hasError && warning?.isNotEmpty == true;
-           final hasSuccess =
-               !hasError && !hasWarning && success?.isNotEmpty == true;
-           final statusKind = hasError
-               ? 3
-               : hasWarning
-               ? 2
-               : hasSuccess
-               ? 1
-               : 0;
-           formState._syncStatus(statusKind, reduced, shakeOnError);
-           final labelColor = hasError
-               ? c.danger
-               : hasWarning
-               ? c.semantic.warning.base
-               : c.onSurface;
-           final caption = Row(
-             mainAxisSize: MainAxisSize.min,
-             children: [
-               Flexible(
-                 child: AetherAnimatedColor(
-                   color: labelColor,
-                   duration: const Duration(milliseconds: 120),
-                   curve: Curves.easeOutCubic,
-                   reduceMotion: reduced,
-                   builder: (_, color, _) =>
-                       AetherText(label, emphasized: true, color: color),
-                 ),
-               ),
-               if (requiredIndicator) AetherText(' *', color: c.danger),
-             ],
-           );
-           final status = hasError
-               ? effectiveError
-               : hasWarning
-               ? warning
-               : hasSuccess
-               ? success
-               : helper;
-           final statusIcon = hasError
-               ? AetherIcons.error
-               : hasWarning
-               ? AetherIcons.warning
-               : hasSuccess
-               ? AetherIcons.checkCircle
-               : null;
-           final statusColor = hasError
-               ? c.danger
-               : hasWarning
-               ? c.semantic.warning.base
-               : hasSuccess
-               ? c.semantic.success.base
-               : c.onSurfaceVariant;
-           final statusSpring = formState._statusSpring;
-           final field = Column(
-             crossAxisAlignment: CrossAxisAlignment.start,
-             spacing: 7,
-             children: [
-               builder(state),
-               if (status != null)
-                 Semantics(
-                   liveRegion: true,
-                   child: ListenableBuilder(
-                     listenable: statusSpring,
-                     builder: (_, _) {
-                       final v = reduced ? 1.0 : statusSpring.value;
-                       final clamped = v.clamp(0.0, 1.0);
-                       return Row(
-                         crossAxisAlignment: CrossAxisAlignment.start,
-                         spacing: 5,
-                         children: [
-                           if (statusIcon != null)
-                             Padding(
-                               padding: const EdgeInsets.only(top: 1.5),
-                               child: Transform.scale(
-                                 scale: math.max(0.0, v),
-                                 child: AetherIcon(
-                                   statusIcon,
-                                   size: 14,
-                                   color: statusColor,
-                                 ),
-                               ),
-                             ),
-                           Flexible(
-                             child: Opacity(
-                               opacity: clamped,
-                               child: Transform.translate(
-                                 offset: Offset(0, (1.0 - clamped) * 4.0),
-                                 child: AetherText(
-                                   status,
-                                   role: AetherTypeRole.bodySmall,
-                                   color: statusColor,
-                                 ),
-                               ),
-                             ),
-                           ),
-                         ],
-                       );
-                     },
-                   ),
-                 ),
-             ],
-           );
-           final shake = formState._shake;
-           return MotionTransform(
-             motion: shake,
-             matrix: (size) => centeredMatrix(size, 1, Offset(shake.value, 0)),
-             child: horizontal
-                 ? Row(
-                     crossAxisAlignment: CrossAxisAlignment.start,
-                     spacing: 12,
-                     children: [
-                       Flexible(child: caption),
-                       Expanded(flex: 3, child: field),
-                     ],
-                   )
-                 : Column(
-                     crossAxisAlignment: CrossAxisAlignment.start,
-                     spacing: 8,
-                     children: [caption, field],
-                   ),
+           final statusKind = formState._computeStatusKind();
+           formState._observeStatusInBuild(statusKind);
+           return _buildAetherFormFieldChrome(
+             context: state.context,
+             child: builder(state),
+             statusSpring: formState._statusSpring,
+             shake: formState._shake,
+             hasError: hasError,
+             effectiveError: effectiveError,
+             enabled: state.widget.enabled,
+             label: label,
+             requiredIndicator: requiredIndicator,
+             horizontal: horizontal,
+             helper: helper,
+             warning: warning,
+             success: success,
            );
          },
        );
-  final String? errorText;
+  final String? helper, warning, success, errorText;
   final bool shakeOnError;
   @override
   AetherFormFieldState<T> createState() => AetherFormFieldState<T>();
@@ -263,25 +327,125 @@ class AetherFormFieldState<T> extends FormFieldState<T> {
   );
   int _lastStatusKind = 0;
   bool _statusInit = false;
+  bool _reduced = false;
+  bool _statusSyncScheduled = false;
 
-  void _syncStatus(int kind, bool reduced, bool shakeOnError) {
-    _shake.reduceMotion = reduced;
-    _statusSpring.reduceMotion = reduced;
+  int _computeStatusKind() {
+    final formWidget = widget as AetherFormField<T>;
+    final effectiveError = errorText ?? formWidget.errorText;
+    final hasError = effectiveError?.isNotEmpty == true;
+    final hasWarning = !hasError && formWidget.warning?.isNotEmpty == true;
+    final hasSuccess =
+        !hasError && !hasWarning && formWidget.success?.isNotEmpty == true;
+    return hasError
+        ? 3
+        : hasWarning
+        ? 2
+        : hasSuccess
+        ? 1
+        : 0;
+  }
+
+  void _observeStatusInBuild(int kind) {
     if (!_statusInit) {
       _statusInit = true;
       _lastStatusKind = kind;
       return;
     }
-    if (kind == _lastStatusKind) return;
+    if (kind != _lastStatusKind) {
+      _scheduleStatusSync();
+    }
+  }
+
+  void _scheduleStatusSync() {
+    if (_statusSyncScheduled) return;
+    _statusSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _statusSyncScheduled = false;
+      if (!mounted) return;
+      _shake.reduceMotion = _reduced;
+      _statusSpring.reduceMotion = _reduced;
+      _applyStatusTransition(_computeStatusKind());
+    });
+  }
+
+  void _applyStatusTransition(int kind, {bool forceShakeOnError = false}) {
+    final formWidget = widget as AetherFormField<T>;
+    _shake.reduceMotion = _reduced;
+    _statusSpring.reduceMotion = _reduced;
+    if (!_statusInit) {
+      _statusInit = true;
+      _lastStatusKind = kind;
+      return;
+    }
+    if (kind == _lastStatusKind) {
+      if (forceShakeOnError && kind == 3 && formWidget.shakeOnError) {
+        shake();
+      }
+      return;
+    }
     _lastStatusKind = kind;
-    if (!reduced && kind > 0) {
+    if (!_reduced && kind > 0) {
       _statusSpring
         ..snapTo(0.45)
         ..animateTo(1.0);
-      if (kind == 3 && shakeOnError) {
+      if (kind == 3 && formWidget.shakeOnError) {
         shake();
       }
     }
+  }
+
+  void _syncStatusNow({bool forceShakeOnError = false}) {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      _scheduleStatusSync();
+      return;
+    }
+    _applyStatusTransition(
+      _computeStatusKind(),
+      forceShakeOnError: forceShakeOnError,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduced = AetherTheme.motionOf(context).reduceMotion;
+    _reduced = reduced;
+    if (_shake.reduceMotion != reduced) {
+      if (!reduced || _shake.value == 0.0) {
+        _shake.reduceMotion = reduced;
+      } else {
+        _scheduleStatusSync();
+      }
+    }
+    if (_statusSpring.reduceMotion != reduced) {
+      if (!reduced || !_statusSpring.isAnimating) {
+        _statusSpring.reduceMotion = reduced;
+      } else {
+        _scheduleStatusSync();
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(AetherFormField<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_statusInit && _computeStatusKind() != _lastStatusKind) {
+      _scheduleStatusSync();
+    }
+  }
+
+  @override
+  void didChange(T? value) {
+    super.didChange(value);
+    _syncStatusNow();
+  }
+
+  @override
+  void reset() {
+    super.reset();
+    _syncStatusNow();
   }
 
   /// Triggers the 250 ms 5-segment left-first rejection shake.
@@ -293,12 +457,8 @@ class AetherFormFieldState<T> extends FormFieldState<T> {
 
   @override
   bool validate() {
-    final prevKind = _lastStatusKind;
     final valid = super.validate();
-    final formWidget = widget as AetherFormField<T>;
-    if (!valid && formWidget.shakeOnError && prevKind == 3) {
-      shake();
-    }
+    _syncStatusNow(forceShakeOnError: !valid);
     return valid;
   }
 

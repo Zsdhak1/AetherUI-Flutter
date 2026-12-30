@@ -127,7 +127,9 @@ class AetherSpinBoxState extends State<AetherSpinBox> {
     scrubbable: false,
     wrap: widget.wrap,
     editable: widget.editable,
-    invalid: widget.invalid,
+    invalid:
+        widget.invalid ||
+        (AetherFormFieldScope.maybeOf(context)?.hasError ?? false),
     pill: widget.pill,
     enabled: widget.enabled,
     focusNode: widget.focusNode,
@@ -441,7 +443,9 @@ class AetherDoubleSpinBoxState extends State<AetherDoubleSpinBox>
         ),
         enabled: enabled,
         readOnly: !w.editable,
-        invalid: w.invalid,
+        invalid:
+            w.invalid ||
+            (AetherFormFieldScope.maybeOf(context)?.hasError ?? false),
         pill: w.pill,
         tabularFigures: true,
         valueOffset: kick,

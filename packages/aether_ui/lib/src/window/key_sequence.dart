@@ -296,10 +296,13 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
         widget.enabled &&
         !recording &&
         _capture.value.isNotEmpty;
+    final isInvalid =
+        widget.invalid ||
+        (AetherFormFieldScope.maybeOf(context)?.hasError ?? false);
     final targetBg = !widget.enabled
         ? c.surfaceContainer
         : (dark ? c.surfaceContainerLow : c.surfaceContainerLowest);
-    final targetBorder = widget.invalid
+    final targetBorder = isInvalid
         ? c.semantic.danger.base
         : issue != null
         ? c.semantic.warning.base
@@ -310,7 +313,7 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
         : _hovered
         ? c.outline
         : c.outlineVariant;
-    final haloAccent = widget.invalid
+    final haloAccent = isInvalid
         ? c.semantic.danger.base
         : issue != null
         ? c.semantic.warning.base
@@ -396,7 +399,7 @@ class AetherKeySequenceInputState extends State<AetherKeySequenceInput>
                             AetherIcons.keyboard.outline,
                             color: !widget.enabled
                                 ? c.outline
-                                : widget.invalid
+                                : isInvalid
                                 ? c.semantic.danger.base
                                 : focused
                                 ? c.primary

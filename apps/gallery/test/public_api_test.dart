@@ -133,4 +133,27 @@ void main() {
       expect(infrastructure.expand((group) => group).toSet(), hasLength(32));
     },
   );
+
+  test(
+    'FormField wrappers and AetherFormFieldScope are exported from aether_ui',
+    () {
+      const formFieldExports = <Type>[
+        AetherFormFieldScope,
+        AetherTextFormField,
+        AetherTextAreaFormField,
+        AetherComboBoxFormField,
+        AetherSpinBoxFormField,
+        AetherDoubleSpinBoxFormField,
+        AetherDateTimeFormField,
+        AetherColorWellFormField,
+        AetherCheckBoxFormField,
+        AetherRadioFormField,
+        AetherSwitchFormField,
+        AetherSliderFormField,
+        AetherRangeSliderFormField,
+        AetherKeySequenceFormField,
+      ];
+      expect(formFieldExports.toSet(), hasLength(14));
+    },
+  );
 }

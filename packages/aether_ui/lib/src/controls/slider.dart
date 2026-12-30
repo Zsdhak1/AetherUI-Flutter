@@ -22,6 +22,7 @@ class AetherSlider extends StatefulWidget {
     this.decimals = 0,
     this.size = AetherControlSize.standard,
     this.tone = AetherTone.primary,
+    this.invalid = false,
     this.focusNode,
     this.semanticLabel,
     this.showValueLabel = false,
@@ -52,7 +53,8 @@ class AetherSlider extends StatefulWidget {
       showValueBubble,
       alwaysShowBubble,
       showValueLabel,
-      tapValueToReset;
+      tapValueToReset,
+      invalid;
   final String prefix, suffix;
   final String? semanticLabel;
   final int decimals;
@@ -268,9 +270,13 @@ class _SliderState extends State<AetherSlider>
         c = AetherTheme.colorsOf(context),
         m = AetherTheme.metricsOf(context),
         shapes = AetherTheme.shapesOf(context);
-    final ink = w.tone.resolve(c),
+    final isInvalid =
+        w.invalid || (AetherFormFieldScope.maybeOf(context)?.hasError ?? false);
+    final ink = (isInvalid ? AetherTone.danger : w.tone).resolve(c),
         accent = enabled ? ink.base : c.outlineVariant;
-    final focusColor = w.tone == AetherTone.neutral ? c.primary : accent;
+    final focusColor = isInvalid
+        ? c.danger
+        : (w.tone == AetherTone.neutral ? c.primary : accent);
     final shadow = AetherTheme.elevationOf(context)
         .shadows(enabled ? (down ? 3 : 1) : 0, color: c.shadow);
     final bubbleShadow = AetherTheme.elevationOf(context)
